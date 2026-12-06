@@ -38,8 +38,8 @@
         "@spotify-to-plex/slskd-music-search": "workspace:*",
         "@spotify-to-plex/tidal-music-search": "workspace:*",
         "@spotify/web-api-ts-sdk": "^1.2.0",
-        "axios": "^1.21.1",
-        "mqtt": "^5.16.1",
+        "axios": "^1.22.0",
+        "mqtt": "^5.17.0",
         "node-cron": "^4.6.0",
         "tsx": "^4.23.15"
     },
