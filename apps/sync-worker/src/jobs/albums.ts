@@ -103,9 +103,9 @@ async function runAlbums(force: boolean) {
             };
             const { result, add, unanswered } = await matchAlbumTracks(plexConfig, data.tracks);
 
-            // Keep the last sync until Plex answers: an unanswered album would list every track missing, a hand pick lose its place
+            // Keep the last sync until Plex answers: an unanswered album would list every track missing, a hand pick or ISRC match lose its place
             if (unanswered) {
-                logError(itemLog, `Plex did not answer for the album or a track matched by hand; the album syncs next time`)
+                logError(itemLog, `Plex did not answer for the album, a hand pick or an ISRC match; the album syncs next time`)
                 continue;
             }
 

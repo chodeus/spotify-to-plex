@@ -111,13 +111,23 @@ describe('matchByIsrc', () => {
         expect(lookupMock).not.toHaveBeenCalled();
     });
 
-    it('leaves the track unmatched when MusicBrainz has no answer', async () => {
+    it('marks the track unanswered when MusicBrainz has no answer', async () => {
         lookupMock.mockResolvedValue({ status: 'unavailable' });
+        vi.spyOn(console, 'warn').mockImplementation(() => { /* expected */ });
 
         const [result] = await matchByIsrc(config, [unmatched], [spotifyTrack]);
 
-        expect(result?.result).toEqual([]);
+        expect(result).toMatchObject({ result: [], failed: true });
         expect(findMock).not.toHaveBeenCalled();
+    });
+
+    it('marks the track unanswered when Plex does not answer the ISRC search', async () => {
+        findMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
+        vi.spyOn(console, 'warn').mockImplementation(() => { /* expected */ });
+
+        const [result] = await matchByIsrc(config, [unmatched], [spotifyTrack]);
+
+        expect(result).toMatchObject({ result: [], failed: true });
     });
 
     it('leaves the track unmatched when the one candidate is a different length', async () => {

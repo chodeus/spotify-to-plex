@@ -184,6 +184,26 @@ describe('matchPlaylistTracks answered', () => {
         expect(ids(answered)).toEqual([['/library/metadata/2']]);
     });
 
+    it('keeps an ISRC link Plex did not answer for against a title match, and leaves it out', async () => {
+        writeLink({ plex_matched_by: 'isrc' });
+        getByIdMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
+        searchFinds(plexTrack('/library/metadata/2'));
+
+        const { answered } = await matchPlaylistTracks(config, [track]);
+
+        expect(answered).toEqual([]);
+        expect(savedLink()).toMatchObject({ plex_id: ['/library/metadata/1'], plex_matched_by: 'isrc' });
+    });
+
+    it('leaves out a track whose ISRC lookup MusicBrainz did not answer', async () => {
+        lookupMock.mockResolvedValue({ status: 'unavailable' });
+        vi.spyOn(console, 'warn').mockImplementation(() => { /* expected */ });
+
+        const { answered } = await matchPlaylistTracks(config, [track]);
+
+        expect(answered).toEqual([]);
+    });
+
     it('leaves out an unanswered hand pick', async () => {
         writeLink({ manual: true });
         getByIdMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
@@ -274,6 +294,18 @@ describe('POST /api/plex/tracks', () => {
         expect(savedLink().plex_id).toEqual(['/library/metadata/1']);
     });
 
+    it('leaves a link Plex did not answer for unsearched on a fast load', async () => {
+        writeLink({});
+        getByIdMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
+        searchFinds(plexTrack('/library/metadata/2'));
+
+        const { json } = await postTracks({ items: [track], type: 'spotify-playlist', fast: true });
+
+        expect(searchMock).not.toHaveBeenCalled();
+        expect(json).toEqual([]);
+        expect(savedLink().plex_id).toEqual(['/library/metadata/1']);
+    });
+
     it('searches a saved link again on Refresh', async () => {
         writeLink({});
         searchFinds(plexTrack('/library/metadata/2'));
@@ -319,6 +351,19 @@ describe('POST /api/plex/tracks', () => {
         const { json } = await postTracks({ items: [track], type: 'spotify-album', album: 'album-1' });
 
         expect(ids(json as { result: PlexTrack[] }[])).toEqual([['/library/metadata/1']]);
+        expect(savedLink()).toMatchObject({ plex_id: ['/library/metadata/1'], plex_matched_by: 'isrc' });
+    });
+
+    it('fails an album whose ISRC link Plex did not answer for, and keeps the link', async () => {
+        writeLink({ plex_matched_by: 'isrc' });
+        getByIdMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
+        searchAlbumMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map(item => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [plexTrack('/library/metadata/2')] }
+        )));
+
+        const { status } = await postTracks({ items: [track], type: 'spotify-album', album: 'album-1' });
+
+        expect(status).toBe(500);
         expect(savedLink()).toMatchObject({ plex_id: ['/library/metadata/1'], plex_matched_by: 'isrc' });
     });
 

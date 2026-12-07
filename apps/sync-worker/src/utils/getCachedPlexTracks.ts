@@ -117,11 +117,9 @@ export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfi
             if (standIn)
                 standIns.set(searchItem.id, standIn);
 
-            // A manual pick Plex left unanswered is no evidence of a bad link: kept out of the re-search so a hiccup cannot replace it
-            if (!trackLink.manual)
-                continue;
-
-            manualUnanswered = true;
+            // A link Plex left unanswered is no evidence of a bad link: it stays in the result with no tracks, so a hiccup cannot replace it
+            if (trackLink.manual)
+                manualUnanswered = true;
         }
 
         const response: SearchResponse = {
@@ -149,7 +147,9 @@ export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfi
             changed = true;
         }
 
-        if (recheckMode == 'all' || (recheckMode == 'due' && now - trackLink.plex_checked_at >= RECHECK_AFTER_MS))
+        // An unanswered one is due now: as a re-check only a match replaces it, and a title match never an ISRC link
+        const due = tracks.length == 0 || now - trackLink.plex_checked_at >= RECHECK_AFTER_MS;
+        if (recheckMode == 'all' || (recheckMode == 'due' && due))
             recheck.push(searchItem);
     }
 

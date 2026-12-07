@@ -147,7 +147,7 @@ async function runPlaylists(force: boolean) {
                 // status, and the lists are still rewritten for every other track
                 const unsearched = result.filter((track: SearchResponse) => track.failed && track.result.length == 0)
                 if (unsearched.length > 0)
-                    console.log(`Could not search Plex for ${unsearched.length} tracks; they keep their status from the last missing list`)
+                    console.log(`Plex or MusicBrainz did not answer for ${unsearched.length} tracks; they keep their status from the last missing list`)
 
                 const missingTracks = findMissingTracks(toSearchItems, result, lastMissing, standIns)
                 if (missingTracks.length > 0)

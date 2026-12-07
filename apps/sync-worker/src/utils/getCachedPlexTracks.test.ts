@@ -108,13 +108,14 @@ describe('getCachedPlexTracks', () => {
         expect(manualUnanswered).toBe(true);
     });
 
-    it('leaves an automatic link whose lookup failed to the search, with its key standing in', async () => {
+    it('keeps an automatic link whose lookup failed, with no tracks, due a re-check and its key standing in', async () => {
         writeLink({});
         getByIdMock.mockRejectedValue(new Error('connect ECONNREFUSED'));
 
-        const { result, manualUnanswered, standIns } = await getCachedPlexTracks(config, playlist);
+        const { result, recheck, manualUnanswered, standIns } = await getCachedPlexTracks(config, playlist);
 
-        expect(result).toEqual([]);
+        expect(result).toEqual([expect.objectContaining({ id: 'spotify-1', result: [] })]);
+        expect(recheck.map(track => track.id)).toEqual(['spotify-1']);
         expect(manualUnanswered).toBe(false);
         expect([...standIns]).toEqual([['spotify-1', '/library/metadata/1']]);
     });

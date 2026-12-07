@@ -67,9 +67,9 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 }
 
                 const { result, add, unanswered } = await matchAlbumTracks(plexConfig, searchItems)
-                // Saved, it would empty the album's link or put the search's match where a hand pick belongs
+                // Saved, it would empty the album's link or put the search's match where a hand pick or ISRC match belongs
                 if (unanswered)
-                    throw new Error('Plex did not answer for the album or a track matched by hand')
+                    throw new Error('Plex did not answer for the album, a hand pick or an ISRC match')
 
                 add(result, 'plex', album ? { id: album } : undefined)
 
