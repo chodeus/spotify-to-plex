@@ -96,14 +96,15 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
     const abortController = useRef<AbortController>(new AbortController())
 
-    const loadPlaylistTracks = useCallback(async (items: Track[]) => {
+    const loadPlaylistTracks = useCallback(async (items: Track[], refresh: boolean, signal: AbortSignal) => {
         const pageSize = 5;
         let curPage = 0;
         const pages = Math.ceil(items.length / pageSize);
 
         setTracksToLoad(items.length);
 
-        while (curPage < pages) {
+        // A cancelled or replaced load stops, so two loads never fill one list
+        while (curPage < pages && !signal.aborted) {
             const startIndex = curPage * pageSize;
             const endIndex = startIndex + pageSize;
             const tracksToLoad = items.slice(startIndex, endIndex);
@@ -111,8 +112,11 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                 const result = await axios.post<SearchResponse[]>('/api/plex/tracks', {
                     items: tracksToLoad,
                     type: playlist.type,
-                    fast
-                }, { signal: abortController.current.signal })
+                    fast,
+                    refresh
+                }, { signal })
+                if (signal.aborted)
+                    break;
 
                 setTracks(prev => prev.concat(result.data));
                 setTracksLoaded(prev => [...prev, ...tracksToLoad.map(item => item.id)])
@@ -126,16 +130,18 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
         abortController.current.abort();
     }, [])
 
-    // Load tracks
-    useEffect(() => {
-        if (!playlist) return;
-
+    // First load and Refresh alike: refresh searches again every track not matched by hand
+    const loadTracks = useCallback((refresh: boolean) => {
         setTracks([])
         setTracksLoaded([])
         setTrackSelections([])
         setLoadingTracks(true);
 
-        abortController.current = new AbortController();
+        abortController.current.abort();
+        const controller = new AbortController();
+        abortController.current = controller;
+        // A load replaced by another leaves the page to it
+        const isCurrent = () => abortController.current === controller
 
         errorBoundary(async () => {
             // Whole tracks: a duration: match filter scores a track without duration_ms as 0
@@ -148,48 +154,37 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                         items: tracks,
                         type: playlist.type,
                         album: playlist.id,
-                    }, { signal: abortController.current.signal })
+                    }, { signal: controller.signal })
+                    if (!isCurrent())
+                        return;
 
                     setTracks(result.data);
                     setTracksLoaded(tracks.map(item => item.id))
                     break;
                 case "spotify-playlist":
-
-                    // Load cached tracks
-                    let cachedTracks: SearchResponse[] = [];
-                    const cachedResult = await axios.post<SearchResponse[]>('/api/plex/cached', {
-                        items: tracks,
-                    }, { signal: abortController.current.signal })
-                    cachedTracks = cachedResult.data;
-
-                    if (cachedTracks && cachedTracks.length > 0)
-                        setTracks(prev => prev.concat(cachedTracks));
-
-
-                    setTracksToLoad(tracks.length);
-                    const toLoadTracks = cachedTracks ? tracks.filter(item => !cachedTracks.some(cachedItem => cachedItem.id === item.id)) : tracks;
-                    if (toLoadTracks.length > 0)
-                        await loadPlaylistTracks(toLoadTracks)
-
+                    await loadPlaylistTracks(tracks, refresh, controller.signal)
                     break;
             }
-            setLoadingTracks(false);
+            if (isCurrent())
+                setLoadingTracks(false);
         }, (e: Error) => {
+            if (!isCurrent())
+                return;
 
-            const message = getErrorMessage(e)
-            setError(message)
+            setError(getErrorMessage(e))
             setLoadingTracks(false);
         }, true)
-
-
-        // Ensure requests get cancled
-        const controller = abortController.current;
-
-        return () => {
-            controller.abort()
-        }
-
     }, [loadPlaylistTracks, playlist])
+
+    // Load tracks
+    useEffect(() => {
+        if (!playlist) return;
+
+        loadTracks(false)
+
+        // Ends whichever load is running, a refresh's included
+        return onCancelClick
+    }, [loadTracks, onCancelClick, playlist])
 
     useEffect(() => {
         const handleBeforeUnload = (_event: BeforeUnloadEvent) => {
@@ -207,40 +202,8 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     // Force reloading
     ///////////////////////////////////
     const onForceRefreshClick = useCallback(() => {
-        setTracks([])
-        setTracksLoaded([])
-        setTrackSelections([])
-        setLoadingTracks(true);
-
-        abortController.current = new AbortController();
-
-        errorBoundary(async () => {
-            // Whole tracks: a duration: match filter scores a track without duration_ms as 0
-            const { tracks } = playlist
-            switch (playlist.type) {
-                case "spotify-album":
-                    const result = await axios.post<SearchResponse[]>('/api/plex/tracks', {
-                        items: tracks,
-                        type: playlist.type,
-                        album: playlist.id,
-                    }, { signal: abortController.current.signal })
-
-                    setTracks(result.data);
-                    setTracksLoaded(tracks.map(item => item.id))
-                    break;
-
-                case "spotify-playlist":
-                    await loadPlaylistTracks(tracks)
-                    break;
-            }
-            setLoadingTracks(false);
-        }, () => {
-            setLoadingTracks(false);
-
-        }, true)
-
-
-    }, [loadPlaylistTracks, playlist])
+        loadTracks(true)
+    }, [loadTracks])
 
     ///////////////////////////////////
     // Set selected track index
@@ -481,8 +444,8 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
     }, [playlist, findMatchFor])
 
-    // A batch that failed or was cancelled leaves tracks with no entry, and saving
-    // then would rewrite the Plex playlist without them
+    // A batch that failed or was cancelled, or a track Plex gave no answer for, has no entry,
+    // and saving then would rewrite the Plex playlist without them
     const notLoaded = useMemo(() => playlist.tracks.filter(track => !findMatchFor(track)), [playlist.tracks, findMatchFor])
 
     if (error) {
@@ -539,7 +502,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                 }
 
                 {!loadingTracks &&
-                    <Tooltip title='Refresh all songs (ignoring cache).'>
+                    <Tooltip title='Search again for every song not matched by hand.'>
                         <IconButton size="small" sx={{ position: 'absolute', right: 2, top: 2 }} disabled={pendingManualSaves > 0} onClick={onForceRefreshClick}><Refresh /></IconButton>
                     </Tooltip>
                 }
@@ -608,7 +571,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                         <Box sx={{ p: 1 }}>
                             <Typography variant="h6" sx={{ mb: 0.5 }} color="warning">{notLoaded.length} tracks not loaded</Typography>
                             <Typography variant="body2">
-                                Loading stopped before these tracks were searched. Reload the page to try again; saving stays off until every track has loaded.
+                                Loading stopped or a request failed before these tracks were matched. Reload the page to try again; saving stays off until every track has loaded.
                             </Typography>
                         </Box>
                     </Alert>

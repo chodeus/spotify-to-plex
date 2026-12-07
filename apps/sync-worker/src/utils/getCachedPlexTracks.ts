@@ -2,8 +2,6 @@ import { getCachedTrackLinks } from "@spotify-to-plex/shared-utils/cache/getCach
 import { durationSimilarity, durationsContradict } from "@spotify-to-plex/shared-utils/music/durationSimilarity";
 import { versionsMatch } from "@spotify-to-plex/music-search/utils/compareVersions";
 import { Track as SpotifyTrack } from "@spotify-to-plex/shared-types/spotify/Track";
-import { GetSpotifyAlbum } from "@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum";
-import { GetSpotifyPlaylist } from "@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist";
 import { TrackLink } from "@spotify-to-plex/shared-types/common/track";
 import { PlexTrack } from "@spotify-to-plex/plex-music-search/types/PlexTrack";
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
@@ -69,7 +67,8 @@ async function loadLinkedTracks(config: PlexMusicSearchConfig, trackLink: TrackL
     return { tracks, keptIds, failed };
 }
 
-export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfig, data: GetSpotifyPlaylist | GetSpotifyAlbum) {
+/** recheckAll makes every automatic link in the result due a fresh search, as a week-old one is. */
+export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfig, data: { tracks: SpotifyTrack[] }, recheckAll = false) {
     const { add, save, markChecked, found: cachedTrackLinks } = getCachedTrackLinks(data.tracks, 'plex');
     const result: SearchResponse[] = [];
     // Hand picks on their own: a search that ran anyway must not replace them
@@ -148,7 +147,7 @@ export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfi
             changed = true;
         }
 
-        if (now - trackLink.plex_checked_at >= RECHECK_AFTER_MS)
+        if (recheckAll || now - trackLink.plex_checked_at >= RECHECK_AFTER_MS)
             recheck.push(searchItem);
     }
 

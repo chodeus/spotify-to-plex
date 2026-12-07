@@ -1,7 +1,6 @@
-import { searchAlbum } from "@spotify-to-plex/plex-music-search/functions/searchAlbum";
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
 import { getMusicSearchConfig } from "@spotify-to-plex/music-search/functions/getMusicSearchConfig";
-import { getCachedPlexTracks } from "../utils/getCachedPlexTracks";
+import { matchAlbumTracks } from "./matchAlbumTracks";
 import { getSavedAlbums } from "../utils/getSavedAlbums";
 import { getNestedSyncLogsForType } from "../utils/getNestedSyncLogsForType";
 import { startSyncType } from "../utils/startSyncType";
@@ -17,7 +16,6 @@ import { ALBUMS_STATE_FILE, clearSyncState, openSyncState } from "../utils/syncS
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 import { ensurePlexConnection } from "@spotify-to-plex/plex-helpers/utils/ensurePlexConnection";
 import { withoutHandMatched } from "../utils/handMatches";
-import { preferHandPicks } from "@spotify-to-plex/plex-music-search/utils/preferHandPicks";
 
 
 /** Syncs every enrolled album that is due; force syncs them all, whatever their interval. */
@@ -103,18 +101,13 @@ async function runAlbums(force: boolean) {
                 musicSearchConfig,
                 searchApproaches
             };
-            const searched = await searchAlbum(plexConfig, data.tracks);
-
-            //@ts-ignore
-            const { add, manual, manualUnanswered } = await getCachedPlexTracks(plexConfig, data);
+            const { result, add, manualUnanswered } = await matchAlbumTracks(plexConfig, data.tracks);
 
             // Without the hand pick the search's own match would be saved as the album's: keep the last sync until Plex answers
             if (manualUnanswered) {
                 logError(itemLog, `Plex did not answer for a track matched by hand; the album syncs next time`)
                 continue;
             }
-
-            const result = preferHandPicks(searched, manual);
 
             const missingTracks = data.tracks.filter(item => {
                 const { title: trackTitle, artists: trackArtists } = item;
