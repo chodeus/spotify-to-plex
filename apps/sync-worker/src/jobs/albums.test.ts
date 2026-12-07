@@ -13,18 +13,19 @@ const albumData = (uri: string) => {
     return { type: 'spotify-album', id, title: id, image: '', tracks: albumTracks[id] ?? [] };
 };
 
-const { loadSpotifyData, manualPicks, cache, connection } = vi.hoisted(() => ({ loadSpotifyData: vi.fn(), manualPicks: [] as object[], cache: { manualUnanswered: false, add: vi.fn() }, connection: { checked: false } }));
+const { loadSpotifyData, manualPicks, cache, connection } = vi.hoisted(() => ({ loadSpotifyData: vi.fn(), manualPicks: [] as object[], cache: { manualUnanswered: false, searchFailed: false, add: vi.fn() }, connection: { checked: false } }));
 
 // The job finds its Plex connection only after the connection check has run
 vi.mock('@spotify-to-plex/plex-config/functions/getSettings', () => ({ getSettings: async () => ({ uri: connection.checked ? 'http://plex.test:32400' : '', token: 'token' }) }));
 vi.mock('@spotify-to-plex/plex-helpers/utils/ensurePlexConnection', () => ({ ensurePlexConnection: vi.fn(async () => { connection.checked = true }) }));
 vi.mock('@spotify-to-plex/music-search/functions/getMusicSearchConfig', () => ({ getMusicSearchConfig: async () => ({ searchApproaches: [{ id: 'normal' }] }) }));
 vi.mock('../utils/loadSpotifyData', () => ({ loadSpotifyData }));
-vi.mock('../utils/getCachedPlexTracks', () => ({ getCachedPlexTracks: async () => ({ add: cache.add, manual: manualPicks, manualUnanswered: cache.manualUnanswered }) }));
+vi.mock('../utils/getCachedPlexTracks', () => ({ getCachedPlexTracks: async () => ({ result: manualPicks, add: cache.add, manual: manualPicks, manualUnanswered: cache.manualUnanswered }) }));
 vi.mock('../utils/findMissingTidalAlbums', () => ({ findMissingTidalAlbums: async () => [] }));
 vi.mock('@spotify-to-plex/plex-music-search/functions/searchAlbum', () => ({
     searchAlbum: async (_config: unknown, tracks: { id: string; title: string; artists: string[]; album: string }[]) => tracks.map(track => ({
-        id: track.id, title: track.title, artist: track.artists[0], album: track.album, result: track.id == 't1' ? [] : [{ id: `/library/metadata/${track.id}` }]
+        id: track.id, title: track.title, artist: track.artists[0], album: track.album,
+        ...(cache.searchFailed ? { result: [], failed: true } : { result: track.id == 't1' ? [] : [{ id: `/library/metadata/${track.id}` }] })
     }))
 }));
 
@@ -53,6 +54,7 @@ beforeEach(() => {
     loadSpotifyData.mockReset().mockImplementation(async (uri: string) => albumData(uri));
     manualPicks.length = 0;
     cache.manualUnanswered = false;
+    cache.searchFailed = false;
     cache.add.mockReset();
     vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 });
@@ -88,6 +90,18 @@ describe('syncAlbums missing lists', () => {
 
         expect(cache.add).not.toHaveBeenCalled();
         expect(readState().a1.missing.spotify).toEqual(['a1']);
+    });
+
+    // Saved now, every track would be listed missing
+    it('leaves an album alone while Plex does not answer its search', async () => {
+        saveState({ a2: stored([], Date.now() - 2 * DAY) });
+        cache.searchFailed = true;
+        vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });
+
+        await syncAlbums(false);
+
+        expect(cache.add).not.toHaveBeenCalled();
+        expect(readState().a2.missing.spotify).toEqual([]);
     });
 
     it('drops an album that is complete now from the lists', async () => {

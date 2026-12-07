@@ -36,6 +36,8 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     const pageSize = 30;
     const [page, setPage] = useState<number>(0);
     const [error, setError] = useState('')
+    // Why a batch failed: the not-loaded alert shows it
+    const [loadError, setLoadError] = useState('')
     const [query, setQuery] = useState<string>('')
     const [showReview, setShowReview] = useState<boolean>(false)
     const reviewPageSize = 10;
@@ -120,7 +122,9 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
                 setTracks(prev => prev.concat(result.data));
                 setTracksLoaded(prev => [...prev, ...tracksToLoad.map(item => item.id)])
-            } catch (_error) {
+            } catch (batchError) {
+                if (!signal.aborted)
+                    setLoadError(prev => prev || getErrorMessage(batchError))
             }
             curPage++;
         }
@@ -135,6 +139,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
         setTracks([])
         setTracksLoaded([])
         setTrackSelections([])
+        setLoadError('')
         setLoadingTracks(true);
 
         abortController.current.abort();
@@ -171,7 +176,10 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
             if (!isCurrent())
                 return;
 
-            setError(getErrorMessage(e))
+            // Cancel stops the load where it stands, as a playlist's does
+            if (!controller.signal.aborted)
+                setError(getErrorMessage(e))
+
             setLoadingTracks(false);
         }, true)
     }, [loadPlaylistTracks, playlist])
@@ -314,7 +322,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
         // To name a track Plex refuses, by the key it was sent under
         const titles = new Map<string, string>()
 
-        // Spotify's order: `tracks` holds the cached matches first, then each batch as it loaded
+        // Spotify's order, from the playlist: `tracks` lacks every track not loaded
         for (const track of playlist.tracks) {
             const item = findMatchFor(track)
             if (!item)
@@ -573,6 +581,9 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                             <Typography variant="body2">
                                 Loading stopped or a request failed before these tracks were matched. Reload the page to try again; saving stays off until every track has loaded.
                             </Typography>
+                            {!!loadError &&
+                                <Typography variant="body2" sx={{ mt: 0.5 }}>First error: {loadError}</Typography>
+                            }
                         </Box>
                     </Alert>
                 </Box>

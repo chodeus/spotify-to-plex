@@ -2,14 +2,16 @@ import { search as plexMusicSearch } from "@spotify-to-plex/plex-music-search/fu
 import { PlexMusicSearchConfig } from "@spotify-to-plex/plex-music-search/types/PlexMusicSearchConfig";
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
 import { Track as SpotifyTrack } from "@spotify-to-plex/shared-types/spotify/Track";
-import { getCachedPlexTracks } from "../utils/getCachedPlexTracks";
+import { getCachedPlexTracks, RecheckMode } from "../utils/getCachedPlexTracks";
 import { isUnanswered } from "../utils/isUnanswered";
 import { matchByIsrc } from "../utils/matchByIsrc";
 import { mergeSearchResults } from "../utils/mergeSearchResults";
 
-/** Matches tracks as the playlist sync does and saves the links. The playlist page runs it too, so both agree. */
-export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks: SpotifyTrack[], recheckAll = false) {
-    const { result: cached, add, markChecked, recheck, standIns } = await getCachedPlexTracks(config, { tracks }, recheckAll);
+export type { RecheckMode } from "../utils/getCachedPlexTracks";
+
+/** Matches tracks by the playlist sync's rules and saves the links. The playlist page runs it too. */
+export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks: SpotifyTrack[], recheckMode: RecheckMode = 'due') {
+    const { result: cached, add, markChecked, recheck, standIns } = await getCachedPlexTracks(config, { tracks }, recheckMode);
     const toSearchItems = tracks.filter(track => !cached.some(item => item.id === track.id));
     const searchItems = [...toSearchItems, ...recheck];
     if (searchItems.length == 0)

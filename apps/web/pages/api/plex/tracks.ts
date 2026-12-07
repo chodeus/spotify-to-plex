@@ -4,6 +4,7 @@ import { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 import { getMusicSearchConfig } from "@spotify-to-plex/music-search/functions/getMusicSearchConfig";
 import { matchAlbumTracks } from 'cronjob/matchAlbumTracks';
 import { matchPlaylistTracks } from 'cronjob/matchPlaylistTracks';
+import type { RecheckMode } from 'cronjob/matchPlaylistTracks';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
@@ -24,6 +25,10 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             try {
                 const searchItems: Track[] = req.body.items;
                 const { type = 'spotify-playlist', fast = false, album, refresh } = req.body;
+                // A fast search tries one approach: on a plain load it must not replace a link the sync's full search made
+                let recheckMode: RecheckMode = fast ? 'none' : 'due';
+                if (refresh === true)
+                    recheckMode = 'all';
 
                 if (!Array.isArray(searchItems) || searchItems.length === 0)
                     return res.status(400).json({ msg: "No items given" });
@@ -56,15 +61,15 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 };
 
                 if (type !== "spotify-album") {
-                    const { answered } = await matchPlaylistTracks(plexConfig, searchItems, refresh === true)
+                    const { answered } = await matchPlaylistTracks(plexConfig, searchItems, recheckMode)
 
                     return res.status(200).json(answered);
                 }
 
-                const { result, add, manualUnanswered } = await matchAlbumTracks(plexConfig, searchItems)
-                // The page would show the search's match where the hand pick belongs
-                if (manualUnanswered)
-                    throw new Error('Plex did not answer for a track matched by hand')
+                const { result, add, unanswered } = await matchAlbumTracks(plexConfig, searchItems)
+                // Saved, it would empty the album's link or put the search's match where a hand pick belongs
+                if (unanswered)
+                    throw new Error('Plex did not answer for the album or a track matched by hand')
 
                 add(result, 'plex', album ? { id: album } : undefined)
 

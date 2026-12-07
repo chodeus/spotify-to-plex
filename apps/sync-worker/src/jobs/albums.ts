@@ -101,11 +101,11 @@ async function runAlbums(force: boolean) {
                 musicSearchConfig,
                 searchApproaches
             };
-            const { result, add, manualUnanswered } = await matchAlbumTracks(plexConfig, data.tracks);
+            const { result, add, unanswered } = await matchAlbumTracks(plexConfig, data.tracks);
 
-            // Without the hand pick the search's own match would be saved as the album's: keep the last sync until Plex answers
-            if (manualUnanswered) {
-                logError(itemLog, `Plex did not answer for a track matched by hand; the album syncs next time`)
+            // Keep the last sync until Plex answers: an unanswered album would list every track missing, a hand pick lose its place
+            if (unanswered) {
+                logError(itemLog, `Plex did not answer for the album or a track matched by hand; the album syncs next time`)
                 continue;
             }
 

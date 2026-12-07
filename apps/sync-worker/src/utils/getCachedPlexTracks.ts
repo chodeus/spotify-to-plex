@@ -67,8 +67,10 @@ async function loadLinkedTracks(config: PlexMusicSearchConfig, trackLink: TrackL
     return { tracks, keptIds, failed };
 }
 
-/** recheckAll makes every automatic link in the result due a fresh search, as a week-old one is. */
-export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfig, data: { tracks: SpotifyTrack[] }, recheckAll = false) {
+/** Which automatic links in the result are due a fresh search: a week-old one (due), every one (all) or none. */
+export type RecheckMode = 'due' | 'all' | 'none';
+
+export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfig, data: { tracks: SpotifyTrack[] }, recheckMode: RecheckMode = 'due') {
     const { add, save, markChecked, found: cachedTrackLinks } = getCachedTrackLinks(data.tracks, 'plex');
     const result: SearchResponse[] = [];
     // Hand picks on their own: a search that ran anyway must not replace them
@@ -147,7 +149,7 @@ export async function getCachedPlexTracks(plexSearchConfig: PlexMusicSearchConfi
             changed = true;
         }
 
-        if (recheckAll || now - trackLink.plex_checked_at >= RECHECK_AFTER_MS)
+        if (recheckMode == 'all' || (recheckMode == 'due' && now - trackLink.plex_checked_at >= RECHECK_AFTER_MS))
             recheck.push(searchItem);
     }
 

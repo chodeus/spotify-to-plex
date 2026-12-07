@@ -36,8 +36,8 @@ const lookupMock = getMusicBrainzTrackIdsByIsrc as unknown as Mock;
 const config = { uri: 'http://plex.test:32400', token: 'token', musicSearchConfig: { textProcessing: { filterOutWords: [] } } } as unknown as PlexMusicSearchConfig;
 const track: Track = { id: 'spotify-1', title: 'Song', album: 'Album', artists: ['Artist'], album_id: 'album-1', duration_ms: 200_000, isrc: 'XXA000000001' };
 
-function plexTrack(id: string, durationMs = 200_000): PlexTrack {
-    return { id, guid: `plex://track/${id}`, title: 'Song', image: '', src: '', artist: { id: 'artist', title: 'Artist' }, duration_ms: durationMs };
+function plexTrack(id: string, durationMs = 200_000, album?: PlexTrack['album']): PlexTrack {
+    return { id, guid: `plex://track/${id}`, title: 'Song', image: '', src: '', artist: { id: 'artist', title: 'Artist' }, album, duration_ms: durationMs };
 }
 
 // The title search answers every track with these Plex tracks
@@ -47,6 +47,7 @@ function searchFinds(...found: PlexTrack[]) {
     )));
 }
 
+const DAY = 24 * 60 * 60 * 1000;
 let dir: string;
 const link = (extra: object, spotifyId = 'spotify-1', plexId = '/library/metadata/1') => ({ spotify_id: spotifyId, plex_id: [plexId], plex_checked_at: Date.now(), ...extra });
 const writeLinks = (...links: object[]) => { writeFileSync(join(dir, 'track_links.json'), JSON.stringify(links)) };
@@ -124,7 +125,7 @@ describe('matchPlaylistTracks', () => {
         writeLink({});
         searchFinds(plexTrack('/library/metadata/2'));
 
-        const { result } = await matchPlaylistTracks(config, [track], true);
+        const { result } = await matchPlaylistTracks(config, [track], 'all');
 
         expect(ids(result)).toEqual([['/library/metadata/2']]);
         expect(savedLink().plex_id).toEqual(['/library/metadata/2']);
@@ -133,8 +134,9 @@ describe('matchPlaylistTracks', () => {
     it('keeps the saved link on a refresh whose search finds nothing', async () => {
         writeLink({});
 
-        const { result } = await matchPlaylistTracks(config, [track], true);
+        const { result } = await matchPlaylistTracks(config, [track], 'all');
 
+        expect(searchMock).toHaveBeenCalledOnce();
         expect(ids(result)).toEqual([['/library/metadata/1']]);
         expect(savedLink().plex_id).toEqual(['/library/metadata/1']);
     });
@@ -143,8 +145,9 @@ describe('matchPlaylistTracks', () => {
         writeLink({ plex_matched_by: 'isrc' });
         searchFinds(plexTrack('/library/metadata/2'));
 
-        const { result } = await matchPlaylistTracks(config, [track], true);
+        const { result } = await matchPlaylistTracks(config, [track], 'all');
 
+        expect(searchMock).toHaveBeenCalledOnce();
         expect(ids(result)).toEqual([['/library/metadata/1']]);
         expect(savedLink()).toMatchObject({ plex_id: ['/library/metadata/1'], plex_matched_by: 'isrc' });
     });
@@ -217,19 +220,19 @@ describe('matchAlbumTracks', () => {
     it('puts a hand pick in place of the search match', async () => {
         writeLink({ manual: true });
 
-        const { result, manualUnanswered } = await matchAlbumTracks(config, [track]);
+        const { result, unanswered } = await matchAlbumTracks(config, [track]);
 
         expect(ids(result)).toEqual([['/library/metadata/1']]);
-        expect(manualUnanswered).toBe(false);
+        expect(unanswered).toBe(false);
     });
 
     it('says so when Plex did not answer for a hand pick', async () => {
         writeLink({ manual: true });
         getByIdMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
 
-        const { manualUnanswered } = await matchAlbumTracks(config, [track]);
+        const { unanswered } = await matchAlbumTracks(config, [track]);
 
-        expect(manualUnanswered).toBe(true);
+        expect(unanswered).toBe(true);
     });
 });
 
@@ -249,6 +252,26 @@ describe('POST /api/plex/tracks', () => {
 
         expect(status).toBe(200);
         expect((json as { id: string }[]).map(item => item.id)).toEqual(['spotify-1']);
+    });
+
+    it('searches a link due its weekly search on a plain load', async () => {
+        writeLink({ plex_checked_at: Date.now() - 8 * DAY });
+        searchFinds(plexTrack('/library/metadata/2'));
+
+        const { json } = await postTracks({ items: [track], type: 'spotify-playlist' });
+
+        expect(ids(json as { result: PlexTrack[] }[])).toEqual([['/library/metadata/2']]);
+    });
+
+    it('leaves a link due its weekly search to the sync on a fast load', async () => {
+        writeLink({ plex_checked_at: Date.now() - 8 * DAY });
+        searchFinds(plexTrack('/library/metadata/2'));
+
+        const { json } = await postTracks({ items: [track], type: 'spotify-playlist', fast: true });
+
+        expect(searchMock).not.toHaveBeenCalled();
+        expect(ids(json as { result: PlexTrack[] }[])).toEqual([['/library/metadata/1']]);
+        expect(savedLink().plex_id).toEqual(['/library/metadata/1']);
     });
 
     it('searches a saved link again on Refresh', async () => {
@@ -271,6 +294,32 @@ describe('POST /api/plex/tracks', () => {
 
         expect(status).toBe(500);
         expect(savedLinks()).toEqual([expect.objectContaining({ spotify_id: 'spotify-1', plex_id: ['/library/metadata/1'], manual: true })]);
+    });
+
+    it('saves an album\'s matches and its album link', async () => {
+        searchAlbumMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map(item => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [plexTrack('/library/metadata/2', 200_000, { id: '/library/metadata/100', title: 'Album' })] }
+        )));
+
+        const { status } = await postTracks({ items: [track], type: 'spotify-album', album: 'album-1' });
+
+        expect(status).toBe(200);
+        expect(savedLinks()).toEqual(expect.arrayContaining([
+            expect.objectContaining({ spotify_id: 'spotify-1', plex_id: ['/library/metadata/2'] }),
+            expect.objectContaining({ spotify_id: 'album-1', plex_id: ['/library/metadata/100'] })
+        ]));
+    });
+
+    it('keeps an ISRC link on an album whose title search finds another recording', async () => {
+        writeLink({ plex_matched_by: 'isrc' });
+        searchAlbumMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map(item => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [plexTrack('/library/metadata/2')] }
+        )));
+
+        const { json } = await postTracks({ items: [track], type: 'spotify-album', album: 'album-1' });
+
+        expect(ids(json as { result: PlexTrack[] }[])).toEqual([['/library/metadata/1']]);
+        expect(savedLink()).toMatchObject({ plex_id: ['/library/metadata/1'], plex_matched_by: 'isrc' });
     });
 
     it('refuses items that are not a list', async () => {

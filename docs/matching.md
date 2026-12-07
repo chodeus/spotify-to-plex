@@ -68,8 +68,8 @@ Most API requests to Plex and Tidal take time, so data is cached extensively.
 
 ### How Caching Works
 
-- When a song is matched once, it will not try to match it again
-- When reloading an existing playlist, only missing songs are searched
+- A saved match is reused: each load checks it against Plex, and it is searched again once a week
+- When reloading an existing playlist, songs with no saved match are searched, and saved matches due their weekly search
 - Requests are made in sets of 5 tracks at a time
 - You can interrupt the process - matched songs are saved immediately
 
@@ -79,13 +79,13 @@ All cached data is stored in `track_links.json` in the storage folder.
 
 **Options:**
 1. Delete `track_links.json` to remove all cached matches
-2. Click the refresh icon on the playlist screen to reload ignoring cache
+2. Click the refresh icon on the playlist screen to search again for every song not matched by hand. A saved match stays when the new search finds nothing, and an ISRC match (the exact recording) stays unless another ISRC match replaces it
 
 ![Clear Cache](assets/images/clear_cache.jpg)
 
 ### Large Playlists
 
-For extremely large playlists (200+ songs), you're prompted to use the `fast` search option. This scans your library using only the first search approach for better performance.
+For extremely large playlists (200+ songs), you're prompted to use the `fast` search option. This scans your library using only the first search approach for better performance. A fast load leaves saved matches due their weekly search to the next sync, so a one-approach search cannot replace them; Refresh still searches every song not matched by hand.
 
 {: .note }
-Any matched songs are cached, so there is little harm to interrupting the process. Matched songs will be skipped on the next sync.
+Any matched songs are cached, so there is little harm to interrupting the process. The next sync reuses them.

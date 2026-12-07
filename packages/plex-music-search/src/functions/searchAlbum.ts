@@ -52,6 +52,8 @@ export async function searchAlbum(config: PlexMusicSearchConfig, tracks: PlexMus
         return [];
     };
 
+    let failed = false;
+
     for (let j = 0; j < artists.length; j++) {
         const artist = artists[j];
         try {
@@ -80,7 +82,8 @@ export async function searchAlbum(config: PlexMusicSearchConfig, tracks: PlexMus
                 });
             }
         } catch (_e) {
-            // Continue to next artist
+            // Continue to next artist; the album may have been under this one
+            failed = true;
         }
     }
 
@@ -89,6 +92,7 @@ export async function searchAlbum(config: PlexMusicSearchConfig, tracks: PlexMus
         title: item.title, 
         artist: item.artists[0] || '', 
         album: item.album || "", 
-        result: [] 
+        result: [],
+        ...(failed ? { failed: true } : {})
     }));
 }
