@@ -63,6 +63,8 @@ export async function searchAlbum(config: PlexMusicSearchConfig, tracks: PlexMus
                 const [albumResult] = foundAlbums;
                 const albumTracks = await getAlbumTracks(config.uri, config.token, albumResult?.id || '');
                 const reformedAlbumTracks = searchResultToTracks(albumTracks)
+                // An earlier artist Plex did not answer for may hold the album: no match here proves nothing
+                const earlierFailed = failed;
 
                 return tracks.map(item => {
                     const result = getMusicSearchResult(item, reformedAlbumTracks);
@@ -77,7 +79,8 @@ export async function searchAlbum(config: PlexMusicSearchConfig, tracks: PlexMus
                         ...item,
                         artist: artists[0] || '',
                         album: albumResult?.title || '',
-                        result: plexTracks
+                        result: plexTracks,
+                        ...(earlierFailed && plexTracks.length === 0 ? { failed: true } : {})
                     };
                 });
             }
