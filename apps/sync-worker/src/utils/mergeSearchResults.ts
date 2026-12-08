@@ -1,6 +1,6 @@
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
 
-/** Folds a search into the cached results, in Spotify's order. A re-checked link is only replaced by a match. */
+/** Folds a search into the cached results, in Spotify's order. A re-checked link is only replaced by a match. `cached` and `searched` hold a track once (matchPlaylistTracks), `order` every listing. */
 export function mergeSearchResults(cached: SearchResponse[], searched: SearchResponse[], recheck: { id: string }[], order: { id: string }[]) {
     const isRecheck = (spotifyId: string) => recheck.some(track => track.id == spotifyId);
     const cachedByIsrc = (spotifyId: string) => cached.some(item => item.id == spotifyId && item.matched_by == 'isrc');
@@ -11,13 +11,11 @@ export function mergeSearchResults(cached: SearchResponse[], searched: SearchRes
         && (item.result.length == 0 || (cachedByIsrc(item.id) && item.matched_by != 'isrc'));
     const found = searched.filter(item => !keepsCached(item));
 
-    // Every listing of a track takes its best answer: the last match (the link add() saves), a cached link with
-    // tracks, its cached entry, an answered search, a failed one. A listing with no id keeps its own search
-    const hasTracks = (item: SearchResponse) => item.result.length > 0;
-    const ranked = [...found.filter(hasTracks).reverse(), ...cached.filter(hasTracks), ...cached, ...found.filter(item => !item.failed), ...found];
+    // Every listing of a track takes the search's answer, else its cached entry: keepsCached already left out an
+    // answer that must not replace the cached one. A listing with no id keeps its own search
     const best = new Map<string, SearchResponse>();
 
-    for (const item of ranked) {
+    for (const item of [...found, ...cached]) {
         if (item.id && !best.has(item.id))
             best.set(item.id, item);
     }

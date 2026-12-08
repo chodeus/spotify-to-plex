@@ -6,7 +6,6 @@ import type { PlexMusicSearchConfig } from '@spotify-to-plex/plex-music-search/t
 import type { PlexTrack } from '@spotify-to-plex/plex-music-search/types/PlexTrack';
 import type { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 import { DEFAULT_MATCH_FILTERS, DEFAULT_SEARCH_APPROACHES, DEFAULT_TEXT_PROCESSING } from '@spotify-to-plex/music-search/config/default-config';
-import { PlexItemMissingError } from '@spotify-to-plex/plex-music-search/utils/PlexItemMissingError';
 
 // Plex and MusicBrainz are stubbed; the cache file, the ISRC step, the merge and the re-check rules are real
 vi.mock('@spotify-to-plex/plex-music-search/functions/getById', () => ({ getById: vi.fn() }));
@@ -167,47 +166,55 @@ describe('matchPlaylistTracks', () => {
 });
 
 describe('matchPlaylistTracks listed twice', () => {
-    it('keeps both listings when Plex timed out for one lookup of the saved link and no longer had it for the other', async () => {
+    it('looks up the saved link of a track listed twice once, and gives both listings its match', async () => {
         writeLink({});
-        getByIdMock.mockRejectedValueOnce(new Error('connect ETIMEDOUT'))
-            .mockRejectedValueOnce(new PlexItemMissingError('/library/metadata/1'));
-        searchFinds(plexTrack('/library/metadata/2'));
 
         const { result } = await matchPlaylistTracks(config, [track, track]);
 
-        expect(ids(result)).toEqual([['/library/metadata/2'], ['/library/metadata/2']]);
+        expect(getByIdMock).toHaveBeenCalledOnce();
+        expect(ids(result)).toEqual([['/library/metadata/1'], ['/library/metadata/1']]);
     });
 
-    it('keeps both listings on a fast load when Plex timed out for one lookup of the saved link and no longer had it for the other', async () => {
-        writeLink({});
-        getByIdMock.mockRejectedValueOnce(new Error('connect ETIMEDOUT'))
-            .mockRejectedValueOnce(new PlexItemMissingError('/library/metadata/1'));
+    it('searches a new track listed twice once, and gives both listings its match', async () => {
+        const other: Track = { ...track, id: 'spotify-2' };
+        searchFinds(plexTrack('/library/metadata/2'));
 
-        const { result } = await matchPlaylistTracks(config, [track, track], 'none');
+        const { result } = await matchPlaylistTracks(config, [track, other, track]);
 
-        expect(searchMock).not.toHaveBeenCalled();
-        expect(result.map(item => item.id)).toEqual(['spotify-1', 'spotify-1']);
+        expect(searchMock.mock.calls.map(call => call[1])).toEqual([[track, other]]);
+        expect(ids(result)).toEqual([['/library/metadata/2'], ['/library/metadata/2'], ['/library/metadata/2']]);
     });
 
-    it('lists a new track as missing in both places when Plex did not answer one search and the other found nothing', async () => {
-        searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map((item, index) => (
-            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [], failed: index == 0 }
-        )));
-
-        const { result, answered, searched, standIns } = await matchPlaylistTracks(config, [track, track]);
-
-        expect(answered.map(item => item.id)).toEqual(['spotify-1', 'spotify-1']);
-        expect(findMissingTracks(searched, result, new Set(), standIns)).toEqual([track, track]);
-    });
-
-    it('gives both listings of a new track the match when Plex did not answer the first search', async () => {
+    it('gives both listings of a new track its ISRC match, and saves it, when Plex did not answer the title search', async () => {
+        // Only a second search of the track would find a title match
         searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map((item, index) => (
             { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: index == 0 ? [] : [plexTrack('/library/metadata/2')], failed: index == 0 }
         )));
+        lookupMock.mockResolvedValue({ status: 'found', trackIds: ['mb-1'], releaseTitles: ['Album'] });
+        findMock.mockImplementation(async (_config: unknown, _artist: string, album: string) => (album == 'Album' ? [plexTrack('/library/metadata/7')] : []));
 
         const { result } = await matchPlaylistTracks(config, [track, track]);
 
-        expect(ids(result)).toEqual([['/library/metadata/2'], ['/library/metadata/2']]);
+        expect(ids(result)).toEqual([['/library/metadata/7'], ['/library/metadata/7']]);
+        expect(savedLink()).toMatchObject({ plex_id: ['/library/metadata/7'], plex_matched_by: 'isrc' });
+    });
+
+    it('searches each track with no id on its own', async () => {
+        const noIds: Track[] = [{ ...track, id: '', title: 'One' }, { ...track, id: '', title: 'Two' }];
+        searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map(item => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [plexTrack(`/library/metadata/${item.title}`)] }
+        )));
+
+        const { result } = await matchPlaylistTracks(config, noIds);
+
+        expect(ids(result)).toEqual([['/library/metadata/One'], ['/library/metadata/Two']]);
+    });
+
+    it('lists a new track listed twice as missing once', async () => {
+        const { result, answered, searched, standIns } = await matchPlaylistTracks(config, [track, track]);
+
+        expect(answered.map(item => item.id)).toEqual(['spotify-1', 'spotify-1']);
+        expect(findMissingTracks(searched, result, new Set(), standIns)).toEqual([track]);
     });
 });
 

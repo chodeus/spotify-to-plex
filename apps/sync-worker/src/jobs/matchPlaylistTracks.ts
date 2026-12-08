@@ -11,10 +11,12 @@ export type { RecheckMode } from "../utils/getCachedPlexTracks";
 
 /** Matches tracks by the playlist sync's rules and saves the links. The playlist page runs it too. */
 export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks: SpotifyTrack[], recheckMode: RecheckMode = 'due') {
-    const { result: cached, add, markChecked, recheck, standIns } = await getCachedPlexTracks(config, { tracks }, recheckMode);
-    const toSearchItems = tracks.filter(track => !cached.some(item => item.id === track.id));
+    // A track listed twice is looked up and searched once, so its listings cannot get different answers
+    const listedOnce = onePerTrack(tracks);
+    const { result: cached, add, markChecked, recheck, standIns } = await getCachedPlexTracks(config, { tracks: listedOnce }, recheckMode);
+    const toSearchItems = listedOnce.filter(track => !cached.some(item => item.id === track.id));
     const searchItems = [...toSearchItems, ...recheck];
-    // Merged even with nothing to search: the cache can hold one entry for a track listed twice
+    // Merged even with nothing to search: every listing of a track takes its one cached entry
     if (searchItems.length == 0)
         return withAnswered(mergeSearchResults(cached, [], [], tracks).merged, standIns, searchItems);
 
@@ -26,6 +28,23 @@ export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks:
     markChecked(confirmed);
 
     return withAnswered(merged, standIns, searchItems);
+}
+
+// A track with no id cannot be told from another, so each keeps its own search
+function onePerTrack(tracks: SpotifyTrack[]) {
+    const seen = new Set<string>();
+
+    return tracks.filter(track => {
+        if (!track.id)
+            return true;
+
+        if (seen.has(track.id))
+            return false;
+
+        seen.add(track.id);
+
+        return true;
+    });
 }
 
 // answered: what the page shows; a track left out reads there as not loaded rather than missing.

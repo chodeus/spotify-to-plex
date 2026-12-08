@@ -57,60 +57,29 @@ describe('mergeSearchResults', () => {
     });
 
     it('keeps a track Spotify lists twice in both of its places', () => {
-        const { merged } = mergeSearchResults([response('a', ['1']), response('a', ['1'])], [response('b', ['2'])], [], [{ id: 'a' }, { id: 'b' }, { id: 'a' }]);
+        const { merged } = mergeSearchResults([response('a', ['1'])], [response('b', ['2'])], [], [{ id: 'a' }, { id: 'b' }, { id: 'a' }]);
 
-        expect(merged.map(item => item.id)).toEqual(['a', 'b', 'a']);
+        expect(idsOf(merged)).toEqual(['a:1', 'b:2', 'a:1']);
     });
 
-    it('gives both listings of a track the match one re-check found when the other search failed', () => {
+    it('gives every listing of a track the match its re-check found', () => {
         const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
-        const { merged } = mergeSearchResults([response('a', []), response('b', ['2']), response('a', [])], [response('a', ['new']), response('a', [], { failed: true })], listedTwice, listedTwice);
+        const { merged } = mergeSearchResults([response('a', ['old']), response('b', ['2'])], [response('a', ['new'])], [{ id: 'a' }], listedTwice);
 
         expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
     });
 
-    it('gives both listings of a track the match found when only one listing was due its re-check', () => {
+    it('gives every listing of a track its cached link when the re-check finds nothing', () => {
         const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
-        const { merged } = mergeSearchResults([response('a', []), response('b', ['2']), response('a', ['old'])], [response('a', ['new'])], [{ id: 'a' }], listedTwice);
-
-        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
-    });
-
-    it('gives both listings of an uncached track the match one search found when the other failed', () => {
-        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
-        const { merged } = mergeSearchResults([], [response('a', [], { failed: true }), response('b', ['2']), response('a', ['new'])], [], listedTwice);
-
-        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
-    });
-
-    it('gives every listing of a track the match its re-check found when the cache kept only one listing', () => {
-        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
-        const { merged } = mergeSearchResults([response('a', []), response('b', ['2'])], [response('a', ['new'])], [{ id: 'a' }], listedTwice);
-
-        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
-    });
-
-    it('gives every listing of a track its cached link over one Plex did not answer for, when the re-check finds nothing', () => {
-        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
-        const { merged } = mergeSearchResults([response('a', []), response('b', ['2']), response('a', ['old'])], [response('a', [])], [{ id: 'a' }], listedTwice);
+        const { merged } = mergeSearchResults([response('a', ['old']), response('b', ['2'])], [response('a', [])], [{ id: 'a' }], listedTwice);
 
         expect(idsOf(merged)).toEqual(['a:old', 'b:2', 'a:old']);
     });
 
-    it('gives every listing of a track the last match, the link the cache saves', () => {
-        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
-        const { merged } = mergeSearchResults([], [response('a', ['first']), response('b', ['2']), response('a', ['last'])], [], listedTwice);
+    it('gives both listings of an uncached track its search, a failed one too', () => {
+        const { merged } = mergeSearchResults([], [response('a', [], { failed: true })], [], [{ id: 'a' }, { id: 'a' }]);
 
-        expect(idsOf(merged)).toEqual(['a:last', 'b:2', 'a:last']);
-    });
-
-    it('gives every listing of an uncached track the answered no-match over a failed search, in either order', () => {
-        const listedTwice = [{ id: 'a' }, { id: 'a' }];
-        const failedFirst = mergeSearchResults([], [response('a', [], { failed: true }), response('a', [])], [], listedTwice);
-        const failedLast = mergeSearchResults([], [response('a', []), response('a', [], { failed: true })], [], listedTwice);
-
-        expect(failedFirst.merged.map(item => item.failed)).toEqual([undefined, undefined]);
-        expect(failedLast.merged.map(item => item.failed)).toEqual([undefined, undefined]);
+        expect(merged.map(item => item.failed)).toEqual([true, true]);
     });
 
     it('keeps each search of a track with no id to its own listing', () => {
