@@ -38,12 +38,12 @@ export async function searchAlbum(config: PlexMusicSearchConfig, tracks: PlexMus
     }
 
     const getMusicSearchResult = (find: PlexMusicSearchTrack, tracks: Track[]): Track[] => {
-        const { id, title, album, duration_ms } = find;
+        const { id, title, duration_ms } = find;
 
         for (let i = 0; i < find.artists.length; i++) {
             const artist = find.artists[i];
             // Without it, a "duration:similarity>=" condition scores 0 and fails
-            const result = search({ id, title, album: album || '', artist: artist || '', artists: find.artists, duration_ms }, tracks);
+            const result = search({ id, title, album: find.album || '', artist: artist || '', artists: find.artists, duration_ms }, tracks);
             if (result.length > 0) {
                 return result;
             }

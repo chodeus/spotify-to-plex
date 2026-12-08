@@ -21,6 +21,8 @@ export type PlexPlaylistProps = {
     readonly fast: boolean
 }
 
+const UNANSWERED_ERROR = 'Plex or MusicBrainz did not answer for some tracks'
+
 type TrackSelection = {
     artist: string
     title: string
@@ -123,7 +125,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
                 // The answer leaves out a track whose lookup went unanswered
                 if (tracksToLoad.some(item => !result.data.some(answer => answer.id == item.id)))
-                    setLoadError(prev => prev || 'Plex or MusicBrainz did not answer for some tracks')
+                    setLoadError(prev => prev || UNANSWERED_ERROR)
 
                 setTracks(prev => prev.concat(result.data));
                 setTracksLoaded(prev => [...prev, ...tracksToLoad.map(item => item.id)])
