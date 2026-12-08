@@ -15,6 +15,13 @@ describe('findMissingTracks', () => {
         expect(findMissingTracks([track('a')], [searched('a')], new Set(['a']), standIn)).toEqual([track('a')]);
     });
 
+    it('does not report a track listed twice when one listing matched and the other went unanswered', () => {
+        const standIn = new Map([['a', '/library/metadata/1']]);
+        const responses = [searched('a'), searched('a', { result: [plexTrack] })];
+
+        expect(findMissingTracks([track('a')], responses, new Set(['a']), standIn)).toEqual([]);
+    });
+
     it('reports a track Plex answered with no match', () => {
         expect(findMissingTracks([track('a')], [searched('a')], new Set(), none)).toEqual([track('a')]);
     });
