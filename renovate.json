@@ -9,6 +9,11 @@
       "minimumReleaseAge": "1 day"
     },
     {
+      "description": "Lock file maintenance has no release date, so the hold above would keep it pending forever. pnpm 12 already resolves only day-old releases when it rebuilds the lock.",
+      "matchUpdateTypes": ["lockFileMaintenance"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "description": "typescript-eslint 8 supports TypeScript below 6.1.0. Hold TypeScript there until a typescript-eslint release widens its peer range.",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<6.1.0"
