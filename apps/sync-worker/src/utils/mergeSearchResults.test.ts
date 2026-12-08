@@ -62,6 +62,20 @@ describe('mergeSearchResults', () => {
         expect(merged.map(item => item.id)).toEqual(['a', 'b', 'a']);
     });
 
+    it('gives both listings of a track the match one re-check found when the other search failed', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([response('a', []), response('b', ['2']), response('a', [])], [response('a', ['new']), response('a', [], { failed: true })], listedTwice, listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
+    });
+
+    it('gives both listings of a track the match found when only one listing was due its re-check', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([response('a', []), response('b', ['2']), response('a', ['old'])], [response('a', ['new'])], [{ id: 'a' }], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
+    });
+
     it('keeps an uncached track the search found nothing for, so it is reported missing', () => {
         const { merged } = mergeSearchResults([], [response('b', [])], [], order);
 

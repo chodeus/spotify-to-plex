@@ -68,7 +68,7 @@ Most API requests to Plex and Tidal take time, so data is cached extensively.
 
 ### How Caching Works
 
-- A saved match is reused: each load checks it against Plex, and it is searched again once a week
+- A saved match is reused: each load checks it against Plex, and one not matched by hand is searched again once a week
 - When reloading an existing playlist, songs with no saved match are searched, and saved matches due their weekly search
 - Requests are made in sets of 5 tracks at a time
 - You can interrupt the process - matched songs are saved immediately

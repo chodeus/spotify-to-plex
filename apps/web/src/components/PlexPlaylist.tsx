@@ -183,8 +183,10 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
             if (!isCurrent())
                 return;
 
-            // Cancel stops the load where it stands, as a playlist's does
-            if (!controller.signal.aborted)
+            // Cancel stops the load where it stands, as a playlist's does; a failed Refresh keeps the page and its Refresh button
+            if (!controller.signal.aborted && refresh)
+                setLoadError(getErrorMessage(e))
+            else if (!controller.signal.aborted)
                 setError(getErrorMessage(e))
 
             setLoadingTracks(false);
@@ -506,7 +508,12 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                         </Typography>
                     </>
                 }
-                {!loadingTracks &&
+                {!loadingTracks && notLoaded.length > 0 &&
+                    <Typography variant="h6" sx={{ mb: 0.5 }}>
+                        Playlist not fully loaded
+                    </Typography>
+                }
+                {!loadingTracks && notLoaded.length === 0 &&
                     <>
                         <Typography variant="h6" sx={{ mb: 0.5 }}>Playlist loaded</Typography>
                         <Typography variant="body2" sx={{ mb: 1 }}>
