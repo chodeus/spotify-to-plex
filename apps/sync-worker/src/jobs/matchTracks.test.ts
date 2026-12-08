@@ -178,6 +178,17 @@ describe('matchPlaylistTracks listed twice', () => {
         expect(ids(result)).toEqual([['/library/metadata/2'], ['/library/metadata/2']]);
     });
 
+    it('keeps both listings on a fast load when Plex timed out for one lookup of the saved link and no longer had it for the other', async () => {
+        writeLink({});
+        getByIdMock.mockRejectedValueOnce(new Error('connect ETIMEDOUT'))
+            .mockRejectedValueOnce(new PlexItemMissingError('/library/metadata/1'));
+
+        const { result } = await matchPlaylistTracks(config, [track, track], 'none');
+
+        expect(searchMock).not.toHaveBeenCalled();
+        expect(result.map(item => item.id)).toEqual(['spotify-1', 'spotify-1']);
+    });
+
     it('gives both listings of a new track the match when Plex did not answer the first search', async () => {
         searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map((item, index) => (
             { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: index == 0 ? [] : [plexTrack('/library/metadata/2')], failed: index == 0 }

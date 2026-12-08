@@ -14,8 +14,9 @@ export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks:
     const { result: cached, add, markChecked, recheck, standIns } = await getCachedPlexTracks(config, { tracks }, recheckMode);
     const toSearchItems = tracks.filter(track => !cached.some(item => item.id === track.id));
     const searchItems = [...toSearchItems, ...recheck];
+    // Merged even with nothing to search: the cache can hold one entry for a track listed twice
     if (searchItems.length == 0)
-        return withAnswered(cached, standIns, searchItems);
+        return withAnswered(mergeSearchResults(cached, [], [], tracks).merged, standIns, searchItems);
 
     console.log(`Searching for ${toSearchItems.length} tracks, re-checking ${recheck.length} cached links`);
     const searchResult = await matchByIsrc(config, await plexMusicSearch(config, searchItems), searchItems);

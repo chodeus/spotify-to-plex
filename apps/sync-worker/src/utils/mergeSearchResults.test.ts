@@ -90,6 +90,20 @@ describe('mergeSearchResults', () => {
         expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
     });
 
+    it('gives every listing of a track its cached link over one Plex did not answer for, when the re-check finds nothing', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([response('a', []), response('b', ['2']), response('a', ['old'])], [response('a', [])], [{ id: 'a' }], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:old', 'b:2', 'a:old']);
+    });
+
+    it('gives every listing of a track the last match, the link the cache saves', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([], [response('a', ['first']), response('b', ['2']), response('a', ['last'])], [], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:last', 'b:2', 'a:last']);
+    });
+
     it('keeps each search of a track with no id to its own listing', () => {
         const { merged } = mergeSearchResults([], [response('', ['1']), response('', ['2'])], [], [{ id: '' }, { id: '' }]);
 
