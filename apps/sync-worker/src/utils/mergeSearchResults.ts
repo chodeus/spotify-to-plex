@@ -11,12 +11,13 @@ export function mergeSearchResults(cached: SearchResponse[], searched: SearchRes
         && (item.result.length == 0 || (cachedByIsrc(item.id) && item.matched_by != 'isrc'));
     const found = searched.filter(item => !keepsCached(item));
 
-    // Every listing of a track takes its best answer: the last match (the link add() saves), else a cached
-    // link with tracks, else what it got. A listing with no id keeps its own search: nothing ties it to another
+    // Every listing of a track takes its best answer: the last match (the link add() saves), a cached link with
+    // tracks, its cached entry, an answered search, a failed one. A listing with no id keeps its own search
     const hasTracks = (item: SearchResponse) => item.result.length > 0;
+    const ranked = [...found.filter(hasTracks).reverse(), ...cached.filter(hasTracks), ...cached, ...found.filter(item => !item.failed), ...found];
     const best = new Map<string, SearchResponse>();
 
-    for (const item of [...found.filter(hasTracks).reverse(), ...cached.filter(hasTracks), ...cached, ...found]) {
+    for (const item of ranked) {
         if (item.id && !best.has(item.id))
             best.set(item.id, item);
     }

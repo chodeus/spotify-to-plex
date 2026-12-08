@@ -15,6 +15,7 @@ import ExportMissingTracks from "./ExportMissingTracks";
 import PlexTrack from "./PlexTrack";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
 import { withManualPick } from "@/helpers/plex/withManualPick";
+import { matchesById } from "@/helpers/plex/matchesById";
 
 export type PlexPlaylistProps = {
     readonly playlist: GetSpotifyAlbum | GetSpotifyPlaylist
@@ -297,16 +298,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     }, [playlist, newPlaylistName])
     // The one owner of a track's search result, so the filter and the rows agree. By spotify id:
     // title+artist finds the same entry for both rows when a playlist holds a song twice
-    const matchById = useMemo(() => {
-        const byId = new Map<string, SearchResponse>()
-
-        for (const item of tracks) {
-            if (!byId.has(item.id))
-                byId.set(item.id, item)
-        }
-
-        return byId
-    }, [tracks])
+    const matchById = useMemo(() => matchesById(tracks), [tracks])
 
     const findMatchFor = useCallback((track: { id: string }) =>
         matchById.get(track.id)

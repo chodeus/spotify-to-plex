@@ -189,6 +189,17 @@ describe('matchPlaylistTracks listed twice', () => {
         expect(result.map(item => item.id)).toEqual(['spotify-1', 'spotify-1']);
     });
 
+    it('lists a new track as missing in both places when Plex did not answer one search and the other found nothing', async () => {
+        searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map((item, index) => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [], failed: index == 0 }
+        )));
+
+        const { result, answered, searched, standIns } = await matchPlaylistTracks(config, [track, track]);
+
+        expect(answered.map(item => item.id)).toEqual(['spotify-1', 'spotify-1']);
+        expect(findMissingTracks(searched, result, new Set(), standIns)).toEqual([track, track]);
+    });
+
     it('gives both listings of a new track the match when Plex did not answer the first search', async () => {
         searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map((item, index) => (
             { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: index == 0 ? [] : [plexTrack('/library/metadata/2')], failed: index == 0 }

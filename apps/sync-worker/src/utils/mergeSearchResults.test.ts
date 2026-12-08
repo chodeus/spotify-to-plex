@@ -104,6 +104,15 @@ describe('mergeSearchResults', () => {
         expect(idsOf(merged)).toEqual(['a:last', 'b:2', 'a:last']);
     });
 
+    it('gives every listing of an uncached track the answered no-match over a failed search, in either order', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'a' }];
+        const failedFirst = mergeSearchResults([], [response('a', [], { failed: true }), response('a', [])], [], listedTwice);
+        const failedLast = mergeSearchResults([], [response('a', []), response('a', [], { failed: true })], [], listedTwice);
+
+        expect(failedFirst.merged.map(item => item.failed)).toEqual([undefined, undefined]);
+        expect(failedLast.merged.map(item => item.failed)).toEqual([undefined, undefined]);
+    });
+
     it('keeps each search of a track with no id to its own listing', () => {
         const { merged } = mergeSearchResults([], [response('', ['1']), response('', ['2'])], [], [{ id: '' }, { id: '' }]);
 
