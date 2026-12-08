@@ -25,6 +25,7 @@ const { findTracksByMusicBrainzIds } = await import('@spotify-to-plex/plex-music
 const { getMusicBrainzTrackIdsByIsrc } = await import('@spotify-to-plex/shared-utils/musicbrainz/getMusicBrainzTrackIdsByIsrc');
 const { matchPlaylistTracks } = await import('./matchPlaylistTracks');
 const { matchAlbumTracks } = await import('./matchAlbumTracks');
+const { findMissingTracks } = await import('../utils/findMissingTracks');
 const { default: tracksHandler } = await import('../../../web/pages/api/plex/tracks');
 
 const getByIdMock = getById as unknown as Mock;
@@ -227,6 +228,34 @@ describe('matchPlaylistTracks answered', () => {
         const { answered } = await matchPlaylistTracks(config, [track]);
 
         expect(answered).toEqual([]);
+    });
+});
+
+// Through the sync's own missing-list step, with the tracks the sync hands it
+describe('matchPlaylistTracks missing lists', () => {
+    const plexDown = () => {
+        getByIdMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
+        searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map(item => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: [], failed: true }
+        )));
+    };
+
+    it('keeps a saved link Plex did not answer for on the missing list the last sync gave it', async () => {
+        writeLink({});
+        plexDown();
+
+        const { result, searched, standIns } = await matchPlaylistTracks(config, [track]);
+
+        expect(findMissingTracks(searched, result, new Set(['spotify-1']), standIns)).toEqual([track]);
+    });
+
+    it('drops a hand pick Plex did not answer for from the missing list', async () => {
+        writeLink({ manual: true });
+        plexDown();
+
+        const { result, searched, standIns } = await matchPlaylistTracks(config, [track]);
+
+        expect(findMissingTracks(searched, result, new Set(['spotify-1']), standIns)).toEqual([]);
     });
 });
 

@@ -15,7 +15,7 @@ export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks:
     const toSearchItems = tracks.filter(track => !cached.some(item => item.id === track.id));
     const searchItems = [...toSearchItems, ...recheck];
     if (searchItems.length == 0)
-        return withAnswered(cached, standIns, toSearchItems);
+        return withAnswered(cached, standIns, searchItems);
 
     console.log(`Searching for ${toSearchItems.length} tracks, re-checking ${recheck.length} cached links`);
     const searchResult = await matchByIsrc(config, await plexMusicSearch(config, searchItems), searchItems);
@@ -24,10 +24,11 @@ export async function matchPlaylistTracks(config: PlexMusicSearchConfig, tracks:
     add(found, 'plex');
     markChecked(confirmed);
 
-    return withAnswered(merged, standIns, toSearchItems);
+    return withAnswered(merged, standIns, searchItems);
 }
 
-// answered: what the page shows; a track left out reads there as not loaded rather than missing
-function withAnswered(result: SearchResponse[], standIns: Map<string, string>, toSearchItems: SpotifyTrack[]) {
-    return { result, standIns, toSearchItems, answered: result.filter(item => !isUnanswered(item, standIns)) };
+// answered: what the page shows; a track left out reads there as not loaded rather than missing.
+// searched: the tracks the missing lists judge, re-checked links included; a hand pick is never one
+function withAnswered(result: SearchResponse[], standIns: Map<string, string>, searched: SpotifyTrack[]) {
+    return { result, standIns, searched, answered: result.filter(item => !isUnanswered(item, standIns)) };
 }

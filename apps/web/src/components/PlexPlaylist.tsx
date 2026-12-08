@@ -14,6 +14,7 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 import ExportMissingTracks from "./ExportMissingTracks";
 import PlexTrack from "./PlexTrack";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
+import { withManualPick } from "@/helpers/plex/withManualPick";
 
 export type PlexPlaylistProps = {
     readonly playlist: GetSpotifyAlbum | GetSpotifyPlaylist
@@ -246,16 +247,15 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
                 // Shown only once saved: a failed save leaves the track as it was
                 await save
-                setTracks(prev => prev.map(item => item.id === spotifyId
-                    ? { ...item, result: [plexTrack] }
-                    : item))
+                const album = playlist.tracks.find(item => item.id === spotifyId)?.album ?? ""
+                setTracks(prev => withManualPick(prev, { id: spotifyId, title, artist, album, result: [plexTrack] }))
                 onSetSongIndex(artist, title, spotifyId, 0)
                 enqueueSnackbar(`${title} matched manually`)
             } finally {
                 setPendingManualSaves(count => count - 1)
             }
         }, () => enqueueSnackbar(`Couldn't save the match for ${title}`, { variant: 'error' }), true)
-    }, [onSetSongIndex])
+    }, [onSetSongIndex, playlist.tracks])
 
     const onMissingTrackManualSelect = useCallback((track: Track, plexTrack: SearchResponse['result'][0]) => {
         onManualTrackSelect(track.id, track.title, track.artists[0] ?? 'Unknown', plexTrack)

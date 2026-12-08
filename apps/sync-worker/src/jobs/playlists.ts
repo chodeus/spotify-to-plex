@@ -124,7 +124,7 @@ async function runPlaylists(force: boolean) {
                     searchApproaches
                 };
 
-                const { result, standIns, toSearchItems } = await matchPlaylistTracks(plexSearchConfig, data.tracks)
+                const { result, standIns, searched } = await matchPlaylistTracks(plexSearchConfig, data.tracks)
                 const items = plexItemsFor(result, standIns)
 
                 ////////////
@@ -149,7 +149,7 @@ async function runPlaylists(force: boolean) {
                 if (unsearched.length > 0)
                     console.log(`Plex or MusicBrainz did not answer for ${unsearched.length} tracks; they keep their status from the last missing list`)
 
-                const missingTracks = findMissingTracks(toSearchItems, result, lastMissing, standIns)
+                const missingTracks = findMissingTracks(searched, result, lastMissing, standIns)
                 if (missingTracks.length > 0)
                     console.log(`Missing ${missingTracks.length} tracks`)
 
