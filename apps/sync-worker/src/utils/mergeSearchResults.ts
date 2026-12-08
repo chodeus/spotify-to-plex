@@ -11,31 +11,17 @@ export function mergeSearchResults(cached: SearchResponse[], searched: SearchRes
         && (item.result.length == 0 || (cachedByIsrc(item.id) && item.matched_by != 'isrc'));
     const found = searched.filter(item => !keepsCached(item));
 
-    // A track listed twice has a result per listing: each takes the next of its id's positions
-    const positions = new Map<string, number[]>();
-    order.forEach((track, index) => positions.set(track.id, [...positions.get(track.id) ?? [], index]));
-    // A track's matches go to its listings in order, and a listing left over takes the last (the link add() saves);
-    // a track no search matched keeps its cached results
-    const taken = new Map<string, number>();
-    const withFound = (item: SearchResponse) => {
-        const matches = found.filter(foundItem => foundItem.id == item.id);
-        const next = taken.get(item.id) ?? 0;
-        taken.set(item.id, next + 1);
+    // Every listing of a track takes its best answer: the last match (the link add() saves), else a cached
+    // link with tracks, else what it got. A listing with no id keeps its own search: nothing ties it to another
+    const hasTracks = (item: SearchResponse) => item.result.length > 0;
+    const best = new Map<string, SearchResponse>();
 
-        return matches[next] ?? matches.at(-1) ?? item;
-    };
-    const placed = new Map<string, number>();
-    const merged = cached
-        .map(withFound)
-        .concat(found.filter(foundItem => !cached.some(item => item.id == foundItem.id)))
-        .map(item => {
-            const occurrence = placed.get(item.id) ?? 0;
-            placed.set(item.id, occurrence + 1);
-
-            return { item, at: positions.get(item.id)?.[occurrence] ?? 0 };
-        })
-        .sort((a, b) => a.at - b.at)
-        .map(({ item }) => item);
+    for (const item of [...found.filter(hasTracks).reverse(), ...cached.filter(hasTracks), ...cached, ...found]) {
+        if (item.id && !best.has(item.id))
+            best.set(item.id, item);
+    }
+    const unnamed = found.filter(item => !item.id);
+    const merged = order.flatMap(track => (track.id ? best.get(track.id) : unnamed.shift()) ?? []);
 
     // Confirmed for another week, unless a Plex request failed: then it stays due
     const confirmed = searched

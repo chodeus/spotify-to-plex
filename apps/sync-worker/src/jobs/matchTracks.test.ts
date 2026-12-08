@@ -6,6 +6,7 @@ import type { PlexMusicSearchConfig } from '@spotify-to-plex/plex-music-search/t
 import type { PlexTrack } from '@spotify-to-plex/plex-music-search/types/PlexTrack';
 import type { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 import { DEFAULT_MATCH_FILTERS, DEFAULT_SEARCH_APPROACHES, DEFAULT_TEXT_PROCESSING } from '@spotify-to-plex/music-search/config/default-config';
+import { PlexItemMissingError } from '@spotify-to-plex/plex-music-search/utils/PlexItemMissingError';
 
 // Plex and MusicBrainz are stubbed; the cache file, the ISRC step, the merge and the re-check rules are real
 vi.mock('@spotify-to-plex/plex-music-search/functions/getById', () => ({ getById: vi.fn() }));
@@ -162,6 +163,29 @@ describe('matchPlaylistTracks', () => {
 
         expect(ids(result)).toEqual([['/library/metadata/2']]);
         expect(savedLink().plex_id).toEqual(['/library/metadata/2']);
+    });
+});
+
+describe('matchPlaylistTracks listed twice', () => {
+    it('keeps both listings when Plex timed out for one lookup of the saved link and no longer had it for the other', async () => {
+        writeLink({});
+        getByIdMock.mockRejectedValueOnce(new Error('connect ETIMEDOUT'))
+            .mockRejectedValueOnce(new PlexItemMissingError('/library/metadata/1'));
+        searchFinds(plexTrack('/library/metadata/2'));
+
+        const { result } = await matchPlaylistTracks(config, [track, track]);
+
+        expect(ids(result)).toEqual([['/library/metadata/2'], ['/library/metadata/2']]);
+    });
+
+    it('gives both listings of a new track the match when Plex did not answer the first search', async () => {
+        searchMock.mockImplementation(async (_config: unknown, items: Track[]) => items.map((item, index) => (
+            { id: item.id, artist: item.artists[0], title: item.title, album: item.album, result: index == 0 ? [] : [plexTrack('/library/metadata/2')], failed: index == 0 }
+        )));
+
+        const { result } = await matchPlaylistTracks(config, [track, track]);
+
+        expect(ids(result)).toEqual([['/library/metadata/2'], ['/library/metadata/2']]);
     });
 });
 

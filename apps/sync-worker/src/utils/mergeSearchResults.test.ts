@@ -76,6 +76,26 @@ describe('mergeSearchResults', () => {
         expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
     });
 
+    it('gives both listings of an uncached track the match one search found when the other failed', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([], [response('a', [], { failed: true }), response('b', ['2']), response('a', ['new'])], [], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
+    });
+
+    it('gives every listing of a track the match its re-check found when the cache kept only one listing', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([response('a', []), response('b', ['2'])], [response('a', ['new'])], [{ id: 'a' }], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
+    });
+
+    it('keeps each search of a track with no id to its own listing', () => {
+        const { merged } = mergeSearchResults([], [response('', ['1']), response('', ['2'])], [], [{ id: '' }, { id: '' }]);
+
+        expect(idsOf(merged)).toEqual([':1', ':2']);
+    });
+
     it('keeps an uncached track the search found nothing for, so it is reported missing', () => {
         const { merged } = mergeSearchResults([], [response('b', [])], [], order);
 
