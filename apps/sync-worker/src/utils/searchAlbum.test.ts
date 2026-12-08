@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { PlexMusicSearchConfig } from '@spotify-to-plex/plex-music-search/types/PlexMusicSearchConfig';
 
-// plex-music-search has no test runner; the worker's vitest aliases reach its source
+// The worker's vitest aliases reach plex-music-search's source
 vi.mock('@spotify-to-plex/plex-music-search/utils/searching/searchForAlbum', () => ({ searchForAlbum: vi.fn() }));
 vi.mock('@spotify-to-plex/plex-music-search/actions/getAlbumTracks', () => ({ default: vi.fn() }));
 
@@ -54,5 +54,29 @@ describe('searchAlbum', () => {
         const [result] = await searchAlbum(config, [{ id: 'spotify-1', title: 'Song', artists: ['Artist'], album: 'Album', duration_ms: 201_000 }]);
 
         expect(result?.result).toEqual([]);
+    });
+
+    it('marks a track unanswered when Plex did not answer the album search', async () => {
+        albumMock.mockRejectedValue(new Error('connect ETIMEDOUT'));
+
+        const results = await searchAlbum(config, [{ id: 'spotify-1', title: 'Song', artists: ['Artist'], album: 'Album', duration_ms: 201_000 }]);
+
+        expect(results.map(item => ({ result: item.result, failed: item.failed }))).toEqual([{ result: [], failed: true }]);
+    });
+
+    it('marks a track unanswered, not missing, when a later artist\'s album lacks it and Plex did not answer an earlier artist', async () => {
+        albumMock.mockRejectedValueOnce(new Error('connect ETIMEDOUT'));
+        tracksMock.mockResolvedValue([albumTrack('/library/metadata/101', 'Song', 200_000)]);
+        const artists = ['Guest', 'Artist'];
+
+        const results = await searchAlbum(config, [
+            { id: 'spotify-1', title: 'Song', artists, album: 'Album', duration_ms: 201_000 },
+            { id: 'spotify-2', title: 'Unrelated Tune', artists, album: 'Album', duration_ms: 180_000 }
+        ]);
+
+        expect(results.map(item => ({ ids: item.result.map(track => track.id), failed: item.failed }))).toEqual([
+            { ids: ['/library/metadata/101'], failed: undefined },
+            { ids: [], failed: true }
+        ]);
     });
 });

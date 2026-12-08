@@ -57,9 +57,35 @@ describe('mergeSearchResults', () => {
     });
 
     it('keeps a track Spotify lists twice in both of its places', () => {
-        const { merged } = mergeSearchResults([response('a', ['1']), response('a', ['1'])], [response('b', ['2'])], [], [{ id: 'a' }, { id: 'b' }, { id: 'a' }]);
+        const { merged } = mergeSearchResults([response('a', ['1'])], [response('b', ['2'])], [], [{ id: 'a' }, { id: 'b' }, { id: 'a' }]);
 
-        expect(merged.map(item => item.id)).toEqual(['a', 'b', 'a']);
+        expect(idsOf(merged)).toEqual(['a:1', 'b:2', 'a:1']);
+    });
+
+    it('gives every listing of a track the match its re-check found', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([response('a', ['old']), response('b', ['2'])], [response('a', ['new'])], [{ id: 'a' }], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:new', 'b:2', 'a:new']);
+    });
+
+    it('gives every listing of a track its cached link when the re-check finds nothing', () => {
+        const listedTwice = [{ id: 'a' }, { id: 'b' }, { id: 'a' }];
+        const { merged } = mergeSearchResults([response('a', ['old']), response('b', ['2'])], [response('a', [])], [{ id: 'a' }], listedTwice);
+
+        expect(idsOf(merged)).toEqual(['a:old', 'b:2', 'a:old']);
+    });
+
+    it('gives both listings of an uncached track its search, a failed one too', () => {
+        const { merged } = mergeSearchResults([], [response('a', [], { failed: true })], [], [{ id: 'a' }, { id: 'a' }]);
+
+        expect(merged.map(item => item.failed)).toEqual([true, true]);
+    });
+
+    it('keeps each search of a track with no id to its own listing', () => {
+        const { merged } = mergeSearchResults([], [response('', ['1']), response('', ['2'])], [], [{ id: '' }, { id: '' }]);
+
+        expect(idsOf(merged)).toEqual([':1', ':2']);
     });
 
     it('keeps an uncached track the search found nothing for, so it is reported missing', () => {

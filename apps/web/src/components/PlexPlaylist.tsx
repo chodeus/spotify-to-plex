@@ -14,11 +14,15 @@ import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from "
 import ExportMissingTracks from "./ExportMissingTracks";
 import PlexTrack from "./PlexTrack";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
+import { withManualPick } from "@/helpers/plex/withManualPick";
+import { loadBatches } from "@/helpers/plex/loadBatches";
 
 export type PlexPlaylistProps = {
     readonly playlist: GetSpotifyAlbum | GetSpotifyPlaylist
     readonly fast: boolean
 }
+
+const UNANSWERED_ERROR = 'Plex or MusicBrainz did not answer for some tracks'
 
 type TrackSelection = {
     artist: string
@@ -36,6 +40,8 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     const pageSize = 30;
     const [page, setPage] = useState<number>(0);
     const [error, setError] = useState('')
+    // Why a batch failed: the not-loaded alert shows it
+    const [loadError, setLoadError] = useState('')
     const [query, setQuery] = useState<string>('')
     const [showReview, setShowReview] = useState<boolean>(false)
     const reviewPageSize = 10;
@@ -96,29 +102,44 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
     const abortController = useRef<AbortController>(new AbortController())
 
-    const loadPlaylistTracks = useCallback(async (items: Track[]) => {
-        const pageSize = 5;
-        let curPage = 0;
-        const pages = Math.ceil(items.length / pageSize);
-
+    const loadPlaylistTracks = useCallback(async (items: Track[], refresh: boolean, signal: AbortSignal) => {
         setTracksToLoad(items.length);
 
-        while (curPage < pages) {
-            const startIndex = curPage * pageSize;
-            const endIndex = startIndex + pageSize;
-            const tracksToLoad = items.slice(startIndex, endIndex);
-            try {
-                const result = await axios.post<SearchResponse[]>('/api/plex/tracks', {
-                    items: tracksToLoad,
-                    type: playlist.type,
-                    fast
-                }, { signal: abortController.current.signal })
+        // A batch whose tracks all came in an earlier one asks nothing: the route refuses an empty batch
+        const answersFor = async (batch: Track[]): Promise<SearchResponse[]> => {
+            if (batch.length == 0)
+                return [];
 
-                setTracks(prev => prev.concat(result.data));
-                setTracksLoaded(prev => [...prev, ...tracksToLoad.map(item => item.id)])
-            } catch (_error) {
+            const { data } = await axios.post<SearchResponse[]>('/api/plex/tracks', {
+                items: batch,
+                type: playlist.type,
+                fast,
+                refresh
+            }, { signal })
+
+            return data
+        }
+
+        for (const { listed, ask } of loadBatches(items, 5)) {
+            // A cancelled or replaced load stops, so two loads never fill one list
+            if (signal.aborted)
+                break;
+
+            try {
+                const answers = await answersFor(ask)
+                if (signal.aborted)
+                    break;
+
+                // The answer leaves out a track whose lookup went unanswered
+                if (ask.some(item => !answers.some(answer => answer.id == item.id)))
+                    setLoadError(prev => prev || UNANSWERED_ERROR)
+
+                setTracks(prev => prev.concat(answers));
+                setTracksLoaded(prev => [...prev, ...listed.map(item => item.id)])
+            } catch (batchError) {
+                if (!signal.aborted)
+                    setLoadError(prev => prev || getErrorMessage(batchError))
             }
-            curPage++;
         }
     }, [playlist.type, fast])
 
@@ -126,19 +147,23 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
         abortController.current.abort();
     }, [])
 
-    // Load tracks
-    useEffect(() => {
-        if (!playlist) return;
-
+    // First load and Refresh alike: refresh searches again every track not matched by hand
+    const loadTracks = useCallback((refresh: boolean) => {
         setTracks([])
         setTracksLoaded([])
         setTrackSelections([])
+        setLoadError('')
         setLoadingTracks(true);
 
-        abortController.current = new AbortController();
+        abortController.current.abort();
+        const controller = new AbortController();
+        abortController.current = controller;
+        // A load replaced by another leaves the page to it
+        const isCurrent = () => abortController.current === controller
 
         errorBoundary(async () => {
-            const tracks = playlist.tracks.map(item => ({ id: item.id, artists: item.artists, title: item.title, album: item.album, album_id: item.album_id }))
+            // Whole tracks: a duration: match filter scores a track without duration_ms as 0
+            const { tracks } = playlist
 
             switch (playlist.type) {
                 case "spotify-album":
@@ -147,48 +172,42 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                         items: tracks,
                         type: playlist.type,
                         album: playlist.id,
-                    }, { signal: abortController.current.signal })
+                    }, { signal: controller.signal })
+                    if (!isCurrent())
+                        return;
 
                     setTracks(result.data);
                     setTracksLoaded(tracks.map(item => item.id))
                     break;
                 case "spotify-playlist":
-
-                    // Load cached tracks
-                    let cachedTracks: SearchResponse[] = [];
-                    const cachedResult = await axios.post<SearchResponse[]>('/api/plex/cached', {
-                        items: tracks,
-                    }, { signal: abortController.current.signal })
-                    cachedTracks = cachedResult.data;
-
-                    if (cachedTracks && cachedTracks.length > 0)
-                        setTracks(prev => prev.concat(cachedTracks));
-
-
-                    setTracksToLoad(tracks.length);
-                    const toLoadTracks = cachedTracks ? tracks.filter(item => !cachedTracks.some(cachedItem => cachedItem.id === item.id)) : tracks;
-                    if (toLoadTracks.length > 0)
-                        await loadPlaylistTracks(toLoadTracks)
-
+                    await loadPlaylistTracks(tracks, refresh, controller.signal)
                     break;
             }
-            setLoadingTracks(false);
+            if (isCurrent())
+                setLoadingTracks(false);
         }, (e: Error) => {
+            if (!isCurrent())
+                return;
 
-            const message = getErrorMessage(e)
-            setError(message)
+            // Cancel stops the load where it stands, as a playlist's does; a failed Refresh keeps the page and its Refresh button
+            if (!controller.signal.aborted && refresh)
+                setLoadError(getErrorMessage(e))
+            else if (!controller.signal.aborted)
+                setError(getErrorMessage(e))
+
             setLoadingTracks(false);
         }, true)
-
-
-        // Ensure requests get cancled
-        const controller = abortController.current;
-
-        return () => {
-            controller.abort()
-        }
-
     }, [loadPlaylistTracks, playlist])
+
+    // Load tracks
+    useEffect(() => {
+        if (!playlist) return;
+
+        loadTracks(false)
+
+        // Ends whichever load is running, a refresh's included
+        return onCancelClick
+    }, [loadTracks, onCancelClick, playlist])
 
     useEffect(() => {
         const handleBeforeUnload = (_event: BeforeUnloadEvent) => {
@@ -206,38 +225,8 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     // Force reloading
     ///////////////////////////////////
     const onForceRefreshClick = useCallback(() => {
-        setTracks([])
-        setTracksLoaded([])
-        setTrackSelections([])
-        setLoadingTracks(true);
-
-        abortController.current = new AbortController();
-
-        errorBoundary(async () => {
-            const tracks = playlist.tracks.map(item => ({ id: item.id, artists: item.artists, title: item.title, album: item.album, album_id: item.album_id }))
-            switch (playlist.type) {
-                case "spotify-album":
-                    const result = await axios.post<SearchResponse[]>('/api/plex/tracks', {
-                        items: tracks,
-                        type: playlist.type
-                    }, { signal: abortController.current.signal })
-
-                    setTracks(result.data);
-                    setTracksLoaded(tracks.map(item => item.id))
-                    break;
-
-                case "spotify-playlist":
-                    await loadPlaylistTracks(tracks)
-                    break;
-            }
-            setLoadingTracks(false);
-        }, () => {
-            setLoadingTracks(false);
-
-        }, true)
-
-
-    }, [loadPlaylistTracks, playlist.tracks, playlist.type])
+        loadTracks(true)
+    }, [loadTracks])
 
     ///////////////////////////////////
     // Set selected track index
@@ -268,16 +257,15 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
                 // Shown only once saved: a failed save leaves the track as it was
                 await save
-                setTracks(prev => prev.map(item => item.id === spotifyId
-                    ? { ...item, result: [plexTrack] }
-                    : item))
+                const album = playlist.tracks.find(item => item.id === spotifyId)?.album ?? ""
+                setTracks(prev => withManualPick(prev, { id: spotifyId, title, artist, album, result: [plexTrack] }))
                 onSetSongIndex(artist, title, spotifyId, 0)
                 enqueueSnackbar(`${title} matched manually`)
             } finally {
                 setPendingManualSaves(count => count - 1)
             }
         }, () => enqueueSnackbar(`Couldn't save the match for ${title}`, { variant: 'error' }), true)
-    }, [onSetSongIndex])
+    }, [onSetSongIndex, playlist.tracks])
 
     const onMissingTrackManualSelect = useCallback((track: Track, plexTrack: SearchResponse['result'][0]) => {
         onManualTrackSelect(track.id, track.title, track.artists[0] ?? 'Unknown', plexTrack)
@@ -315,16 +303,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     }, [playlist, newPlaylistName])
     // The one owner of a track's search result, so the filter and the rows agree. By spotify id:
     // title+artist finds the same entry for both rows when a playlist holds a song twice
-    const matchById = useMemo(() => {
-        const byId = new Map<string, SearchResponse>()
-
-        for (const item of tracks) {
-            if (!byId.has(item.id))
-                byId.set(item.id, item)
-        }
-
-        return byId
-    }, [tracks])
+    const matchById = useMemo(() => new Map(tracks.map(item => [item.id, item])), [tracks])
 
     const findMatchFor = useCallback((track: { id: string }) =>
         matchById.get(track.id)
@@ -348,7 +327,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
         // To name a track Plex refuses, by the key it was sent under
         const titles = new Map<string, string>()
 
-        // Spotify's order: `tracks` holds the cached matches first, then each batch as it loaded
+        // Spotify's order, from the playlist: `tracks` lacks every track not loaded
         for (const track of playlist.tracks) {
             const item = findMatchFor(track)
             if (!item)
@@ -478,8 +457,8 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
 
     }, [playlist, findMatchFor])
 
-    // A batch that failed or was cancelled leaves tracks with no entry, and saving
-    // then would rewrite the Plex playlist without them
+    // A batch that failed or was cancelled, or a track Plex gave no answer for, has no entry,
+    // and saving then would rewrite the Plex playlist without them
     const notLoaded = useMemo(() => playlist.tracks.filter(track => !findMatchFor(track)), [playlist.tracks, findMatchFor])
 
     if (error) {
@@ -526,7 +505,12 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                         </Typography>
                     </>
                 }
-                {!loadingTracks &&
+                {!loadingTracks && notLoaded.length > 0 &&
+                    <Typography variant="h6" sx={{ mb: 0.5 }}>
+                        Playlist not fully loaded
+                    </Typography>
+                }
+                {!loadingTracks && notLoaded.length === 0 &&
                     <>
                         <Typography variant="h6" sx={{ mb: 0.5 }}>Playlist loaded</Typography>
                         <Typography variant="body2" sx={{ mb: 1 }}>
@@ -536,7 +520,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                 }
 
                 {!loadingTracks &&
-                    <Tooltip title='Refresh all songs (ignoring cache).'>
+                    <Tooltip title='Search again for every song not matched by hand.'>
                         <IconButton size="small" sx={{ position: 'absolute', right: 2, top: 2 }} disabled={pendingManualSaves > 0} onClick={onForceRefreshClick}><Refresh /></IconButton>
                     </Tooltip>
                 }
@@ -605,8 +589,11 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                         <Box sx={{ p: 1 }}>
                             <Typography variant="h6" sx={{ mb: 0.5 }} color="warning">{notLoaded.length} tracks not loaded</Typography>
                             <Typography variant="body2">
-                                Loading stopped before these tracks were searched. Reload the page to try again; saving stays off until every track has loaded.
+                                Loading stopped or a request failed before these tracks were matched. Reload the page to try again; saving stays off until every track has loaded.
                             </Typography>
+                            {!!loadError &&
+                                <Typography variant="body2" sx={{ mt: 0.5 }}>First error: {loadError}</Typography>
+                            }
                         </Box>
                     </Alert>
                 </Box>

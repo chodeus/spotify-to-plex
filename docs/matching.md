@@ -68,8 +68,10 @@ Most API requests to Plex and Tidal take time, so data is cached extensively.
 
 ### How Caching Works
 
-- When a song is matched once, it will not try to match it again
-- When reloading an existing playlist, only missing songs are searched
+- Each load checks a saved match against Plex first. A match Plex no longer has is dropped, as is an automatic match whose length does not fit the song or a title match of another version (a remix for the original)
+- On a playlist, a saved match that passes is reused, and a song left with no match is searched again. A match not made by hand is also searched again by the first sync, or playlist load without fast search, after it turns a week old
+- An album is searched again on every load and sync: a saved hand pick or ISRC match that passes takes the place of the search's match, and other saved matches are not used
+- When reloading an existing playlist, songs with no saved match are searched, and so are saved matches due their weekly search (above)
 - Requests are made in sets of 5 tracks at a time
 - You can interrupt the process - matched songs are saved immediately
 
@@ -79,13 +81,13 @@ All cached data is stored in `track_links.json` in the storage folder.
 
 **Options:**
 1. Delete `track_links.json` to remove all cached matches
-2. Click the refresh icon on the playlist screen to reload ignoring cache
+2. Click the refresh icon on the playlist screen to search again for every song not matched by hand. A saved match that passes the check against Plex (above) stays when the new search finds nothing, and an ISRC match (the exact recording) stays unless another ISRC match replaces it
 
 ![Clear Cache](assets/images/clear_cache.jpg)
 
 ### Large Playlists
 
-For extremely large playlists (200+ songs), you're prompted to use the `fast` search option. This scans your library using only the first search approach for better performance.
+For extremely large playlists (200+ songs), you're prompted to use the `fast` search option. This scans your library using only the first search approach for better performance. A fast load leaves saved matches due their weekly search to the next sync, so a one-approach search cannot replace them. Refresh on a fast page still searches every song not matched by hand, with that one approach, and a match it finds replaces a saved one as described under Removing Cache.
 
 {: .note }
-Any matched songs are cached, so there is little harm to interrupting the process. Matched songs will be skipped on the next sync.
+Any matched songs are cached, so there is little harm to interrupting the process. The next sync reuses them.

@@ -23,11 +23,13 @@ function withChanges(stored: TrackLink, link: TrackLink, asRead: string | undefi
     const read: Record<string, unknown> = asRead ? JSON.parse(asRead) : {}
     const changes: Record<string, unknown> = link
     const merged: Record<string, unknown> = { ...stored }
+    const keys = new Set([...Object.keys(read), ...Object.keys(changes)]
+        .filter(key => JSON.stringify(changes[key]) !== JSON.stringify(read[key])))
+    // plex_matched_by says how plex_id was made: a new plex_id takes this run's, or none, never one saved since the read
+    if (keys.has('plex_id'))
+        keys.add('plex_matched_by')
 
-    for (const key of new Set([...Object.keys(read), ...Object.keys(changes)])) {
-        if (JSON.stringify(changes[key]) === JSON.stringify(read[key]))
-            continue;
-
+    for (const key of keys) {
         if (changes[key] === undefined)
             Reflect.deleteProperty(merged, key)
         else

@@ -1,8 +1,6 @@
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
-import { search as plexMusicSearch } from "@spotify-to-plex/plex-music-search/functions/search";
 import { getMusicSearchConfig } from "@spotify-to-plex/music-search/functions/getMusicSearchConfig";
-import { getCachedPlexTracks } from "../utils/getCachedPlexTracks";
-import { mergeSearchResults } from "../utils/mergeSearchResults";
+import { matchPlaylistTracks } from "./matchPlaylistTracks";
 import { getPlexPlaylists } from "../utils/getPlexPlaylists";
 import { getSavedPlaylists } from "../utils/getSavedPlaylists";
 import { getNestedSyncLogsForType } from "../utils/getNestedSyncLogsForType";
@@ -13,7 +11,6 @@ import { hasNothingEnrolled } from "../utils/hasNothingEnrolled";
 import { errorSyncType } from "../utils/errorSyncType";
 import { updateSyncTypeProgress } from "../utils/updateSyncTypeProgress";
 import { loadSpotifyData } from "../utils/loadSpotifyData";
-import { matchByIsrc } from "../utils/matchByIsrc";
 import { putPlexPlaylist } from "../utils/putPlexTracks";
 import { putPlexCollection } from "../utils/putPlexCollection";
 import { plexItemsFor } from "../utils/plexItemsFor";
@@ -127,22 +124,7 @@ async function runPlaylists(force: boolean) {
                     searchApproaches
                 };
 
-                // @ts-ignore
-                // eslint-disable-next-line prefer-const
-                let { result, add, markChecked, recheck, standIns } = await getCachedPlexTracks(plexSearchConfig, data)
-
-                const toSearchItems = data.tracks.filter(track => !result.some((cached: SearchResponse) => cached.id === track.id))
-                const searchItems = [...toSearchItems, ...recheck]
-                if (searchItems.length > 0) {
-                    console.log(`Searching for ${toSearchItems.length} tracks, re-checking ${recheck.length} cached links`)
-                    const searchResult = await matchByIsrc(plexSearchConfig, await plexMusicSearch(plexSearchConfig, searchItems), searchItems)
-                    const { merged, found, confirmed } = mergeSearchResults(result, searchResult, recheck, data.tracks)
-                    result = merged
-
-                    add(found, 'plex')
-                    markChecked(confirmed)
-                }
-
+                const { result, standIns, searched } = await matchPlaylistTracks(plexSearchConfig, data.tracks)
                 const items = plexItemsFor(result, standIns)
 
                 ////////////
@@ -165,9 +147,9 @@ async function runPlaylists(force: boolean) {
                 // status, and the lists are still rewritten for every other track
                 const unsearched = result.filter((track: SearchResponse) => track.failed && track.result.length == 0)
                 if (unsearched.length > 0)
-                    console.log(`Could not search Plex for ${unsearched.length} tracks; they keep their status from the last missing list`)
+                    console.log(`Plex or MusicBrainz did not answer for ${unsearched.length} tracks; they keep their status from the last missing list`)
 
-                const missingTracks = findMissingTracks(toSearchItems, result, lastMissing, standIns)
+                const missingTracks = findMissingTracks(searched, result, lastMissing, standIns)
                 if (missingTracks.length > 0)
                     console.log(`Missing ${missingTracks.length} tracks`)
 

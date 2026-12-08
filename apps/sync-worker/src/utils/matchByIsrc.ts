@@ -23,6 +23,9 @@ function onlyHit(hits: PlexTrack[]) {
 
 async function findByIsrc(config: PlexMusicSearchConfig, track: SpotifyTrack, isrc: string) {
     const lookup = await getMusicBrainzTrackIdsByIsrc(isrc, track.duration_ms);
+    if (lookup.status === 'unavailable')
+        throw new Error('MusicBrainz did not answer');
+
     const [artist] = track.artists;
     if (lookup.status !== 'found' || !artist)
         return null;
@@ -70,8 +73,10 @@ export async function matchByIsrc(config: PlexMusicSearchConfig, searchResults: 
                 continue;
             }
         } catch (error) {
-            // The track stays unmatched, as it was before this step
+            // Unanswered, not unmatched: the page shows it as not loaded and the sync keeps its last status
             console.warn(`ISRC match skipped for "${track.title}": ${error instanceof Error ? error.message : String(error)}`);
+            matched.push({ ...searchResult, failed: true });
+            continue;
         }
 
         matched.push(searchResult);
