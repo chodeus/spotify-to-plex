@@ -15,7 +15,7 @@ import ExportMissingTracks from "./ExportMissingTracks";
 import PlexTrack from "./PlexTrack";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
 import { withManualPick } from "@/helpers/plex/withManualPick";
-import { matchesById } from "@/helpers/plex/matchesById";
+import { loadBatches } from "@/helpers/plex/loadBatches";
 
 export type PlexPlaylistProps = {
     readonly playlist: GetSpotifyAlbum | GetSpotifyPlaylist
@@ -103,38 +103,43 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     const abortController = useRef<AbortController>(new AbortController())
 
     const loadPlaylistTracks = useCallback(async (items: Track[], refresh: boolean, signal: AbortSignal) => {
-        const pageSize = 5;
-        let curPage = 0;
-        const pages = Math.ceil(items.length / pageSize);
-
         setTracksToLoad(items.length);
 
-        // A cancelled or replaced load stops, so two loads never fill one list
-        while (curPage < pages && !signal.aborted) {
-            const startIndex = curPage * pageSize;
-            const endIndex = startIndex + pageSize;
-            const tracksToLoad = items.slice(startIndex, endIndex);
+        // A batch whose tracks all came in an earlier one asks nothing: the route refuses an empty batch
+        const answersFor = async (batch: Track[]): Promise<SearchResponse[]> => {
+            if (batch.length == 0)
+                return [];
+
+            const { data } = await axios.post<SearchResponse[]>('/api/plex/tracks', {
+                items: batch,
+                type: playlist.type,
+                fast,
+                refresh
+            }, { signal })
+
+            return data
+        }
+
+        for (const { listed, ask } of loadBatches(items, 5)) {
+            // A cancelled or replaced load stops, so two loads never fill one list
+            if (signal.aborted)
+                break;
+
             try {
-                const result = await axios.post<SearchResponse[]>('/api/plex/tracks', {
-                    items: tracksToLoad,
-                    type: playlist.type,
-                    fast,
-                    refresh
-                }, { signal })
+                const answers = await answersFor(ask)
                 if (signal.aborted)
                     break;
 
                 // The answer leaves out a track whose lookup went unanswered
-                if (tracksToLoad.some(item => !result.data.some(answer => answer.id == item.id)))
+                if (ask.some(item => !answers.some(answer => answer.id == item.id)))
                     setLoadError(prev => prev || UNANSWERED_ERROR)
 
-                setTracks(prev => prev.concat(result.data));
-                setTracksLoaded(prev => [...prev, ...tracksToLoad.map(item => item.id)])
+                setTracks(prev => prev.concat(answers));
+                setTracksLoaded(prev => [...prev, ...listed.map(item => item.id)])
             } catch (batchError) {
                 if (!signal.aborted)
                     setLoadError(prev => prev || getErrorMessage(batchError))
             }
-            curPage++;
         }
     }, [playlist.type, fast])
 
@@ -298,7 +303,7 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
     }, [playlist, newPlaylistName])
     // The one owner of a track's search result, so the filter and the rows agree. By spotify id:
     // title+artist finds the same entry for both rows when a playlist holds a song twice
-    const matchById = useMemo(() => matchesById(tracks), [tracks])
+    const matchById = useMemo(() => new Map(tracks.map(item => [item.id, item])), [tracks])
 
     const findMatchFor = useCallback((track: { id: string }) =>
         matchById.get(track.id)

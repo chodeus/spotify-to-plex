@@ -102,6 +102,16 @@ describe('getCachedTrackLinks save', () => {
         expect(stored()[0]).toMatchObject({ spotify_id: 'a', plex_id: ['/library/metadata/7'], plex_checked_at: expect.any(Number) });
     });
 
+    it('drops an ISRC mark saved since the read when this run writes a title match', () => {
+        const links = getCachedTrackLinks([{ id: 'a', title: 'Song', artists: ['Artist'] }], 'plex');
+        getCachedTrackLinks([{ id: 'a', title: 'Song', artists: ['Artist'] }], 'plex').add([{ ...result('a', '/library/metadata/8'), matched_by: 'isrc' }], 'plex');
+
+        links.add([result('a', '/library/metadata/5')], 'plex');
+
+        expect(stored()[0]?.plex_id).toEqual(['/library/metadata/5']);
+        expect(stored()[0]).not.toHaveProperty('plex_matched_by');
+    });
+
     it('never replaces a manual pick made since the read', () => {
         const links = getCachedTrackLinks([{ id: 'a', title: 'Song', artists: ['Artist'] }], 'plex');
         setManualTrackLink('a', '/library/metadata/9');
