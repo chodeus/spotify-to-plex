@@ -36,10 +36,10 @@
         "@spotify-to-plex/music-search": "workspace:*",
         "@spotify-to-plex/shared-types": "workspace:*",
         "axios": "^1.22.0",
-        "qs": "^6.17.1"
+        "qs": "^6.17.2"
     },
     "devDependencies": {
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/qs": "^6.15.1",
         "typescript": "~6.0.3"
     }
