@@ -35,14 +35,14 @@
     "qs": "^6.17.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "sass": "^1.108.2"
+    "sass": "^1.109.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/qs": "^6.15.1",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "typescript": "~6.0.3"
   },
   "engines": {
