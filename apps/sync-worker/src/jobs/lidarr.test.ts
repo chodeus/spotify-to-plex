@@ -95,3 +95,63 @@ describe('syncLidarr and the "Not in MusicBrainz" list', () => {
         expect(adds.map(body => body.artist.addOptions.albumsToMonitor)).toEqual([[`rg-${W}`, `rg-${X}`], [`rg-${X}`, `rg-${W}`]]);
     }, 20_000);
 });
+
+// MusicBrainz busy on the first album's lookup only: without the wait, every album after it is
+// logged "unavailable" inside the two minutes that calls fail at once
+describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
+    const albumNames = ['A', 'B', 'C', 'D', 'E'];
+    const busy = () => Object.assign(new Error('busy'), { isAxiosError: true, response: { status: 503, headers: {} } });
+    const logged = () => Object.values(JSON.parse(readFileSync(join(dir, 'lidarr_sync_log.json'), 'utf8')) as Record<string, { error?: string }>);
+    let syncLidarrFresh: typeof syncLidarr;
+
+    beforeEach(async () => {
+        dir = mkdtempSync(join(tmpdir(), 'lidarr-job-'));
+        process.env.STORAGE_DIR = dir;
+        process.env.LIDARR_API_KEY = 'key';
+        writeFileSync(join(dir, 'lidarr.json'), JSON.stringify({ enabled: true, url: 'http://lidarr.test', root_folder_path: '/m', quality_profile_id: 1, metadata_profile_id: 1, auto_sync: true }));
+        // None mapped yet, so each album needs MusicBrainz
+        writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify(albumNames.map((name, i) => (
+            { artist_name: 'Artist', album_name: name, spotify_album_id: `${i}aawyAB9vmqN3uQ7FjRGTy` }
+        ))));
+        getMock.mockReset();
+        vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+        // The MusicBrainz client keeps its outage state in the module: each test starts with none
+        vi.resetModules();
+        ({ syncLidarr: syncLidarrFresh } = await import('./lidarr'));
+        vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+        rmSync(dir, { recursive: true, force: true });
+        vi.restoreAllMocks();
+    });
+
+    it('waits the outage out and looks the rest of the list up', async () => {
+        let calls = 0;
+        // Busy for the first lookup and its three retries, then answering "nothing by that name"
+        getMock.mockImplementation(async () => {
+            if (++calls <= 4)
+                throw busy();
+
+            return { data: {} };
+        });
+
+        const run = syncLidarrFresh();
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+        await run;
+
+        expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'No MusicBrainz mapping found'));
+    });
+
+    it('stops waiting when MusicBrainz stays down', async () => {
+        getMock.mockImplementation(async () => { throw busy() });
+
+        const run = syncLidarrFresh();
+        // Three waits of two minutes and their retries, not one per album
+        await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
+        await run;
+
+        expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'MusicBrainz unavailable, retrying next sync'));
+    });
+});
