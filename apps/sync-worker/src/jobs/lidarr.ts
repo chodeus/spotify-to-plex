@@ -21,8 +21,9 @@ import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 
 // After a lookup gives up, MusicBrainz calls fail at once for two minutes. Going straight on marks
 // every album left "unavailable" within seconds, so the run waits the outage out and asks again.
-// Only this many times in a row: a MusicBrainz that is really down must not hold the job for hours
-const MAX_OUTAGE_WAITS_IN_A_ROW = 3;
+// Only this many times a run, whatever is answered in between: an album answered from the cache says
+// nothing about MusicBrainz, and one that is really down must not hold the job for hours
+const MAX_OUTAGE_WAITS_PER_RUN = 5;
 
 /** An album looked up in MusicBrainz and Lidarr, waiting for step 3. */
 type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; logId: string; lidarrAlbum: LidarrLookupResult; releaseId?: string };
@@ -136,7 +137,7 @@ async function runLidarr() {
         let errorCount = 0;
         let notFoundCount = 0;
         const toSend: ResolvedAlbum[] = [];
-        let outageWaitsInARow = 0;
+        let outageWaits = 0;
 
         for (let i = 0; i < albums.length; i++) {
             const album = albums[i];
@@ -187,8 +188,8 @@ async function runLidarr() {
                 const listed = listedUnmapped(readUnmappedAlbums(), album.spotify_album_id);
                 const recheckMiss = !!listed && !listed.dismissed;
                 let musicBrainzIds = await getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss });
-                if (musicBrainzIds.status === 'unavailable' && outageWaitsInARow < MAX_OUTAGE_WAITS_IN_A_ROW) {
-                    outageWaitsInARow++;
+                if (musicBrainzIds.status === 'unavailable' && outageWaits < MAX_OUTAGE_WAITS_PER_RUN) {
+                    outageWaits++;
                     const wait = musicBrainzDownForMs();
                     console.log(`MusicBrainz unavailable, asking again in ${Math.ceil(wait / 1000)}s: ${album.artist_name} - ${album.album_name}`);
                     await new Promise(resolve => {
@@ -196,10 +197,6 @@ async function runLidarr() {
                     });
                     musicBrainzIds = await getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss });
                 }
-
-                // An answer of either kind means MusicBrainz is back
-                if (musicBrainzIds.status !== 'unavailable')
-                    outageWaitsInARow = 0;
 
                 if (musicBrainzIds.status !== 'found') {
                     // An unreachable MusicBrainz is this run's problem, not a

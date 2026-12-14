@@ -148,10 +148,30 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
         getMock.mockImplementation(async () => { throw busy() });
 
         const run = syncLidarrFresh();
-        // Three waits of two minutes and their retries, not one per album
-        await vi.advanceTimersByTimeAsync(9 * 60 * 1000);
+        // Five waits of two minutes and their retries, not one per album
+        await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
         await run;
 
         expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'MusicBrainz unavailable, retrying next sync'));
+    });
+
+    it('does not take an album answered from the cache for MusicBrainz being back', async () => {
+        const ids = Array.from({ length: 16 }, (_, i) => `${String.fromCodePoint(97 + i)}aawyAB9vmqN3uQ7FjRGTy`);
+        writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify(ids.map((id, i) => (
+            { artist_name: 'Artist', album_name: `Album ${i}`, spotify_album_id: id }
+        ))));
+        // Every other album is a recent miss, answered without asking MusicBrainz
+        writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify(
+            ids.filter((_, i) => i % 2 === 1).map(id => ({ spotify_album_id: id, cached_at: Date.now() }))
+        ));
+        getMock.mockImplementation(async () => { throw busy() });
+        const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+
+        const run = syncLidarrFresh();
+        await vi.advanceTimersByTimeAsync(40 * 60 * 1000);
+        await run;
+
+        // Eight albums need MusicBrainz, and the run waits for five of them
+        expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again'))).toHaveLength(5);
     });
 });
