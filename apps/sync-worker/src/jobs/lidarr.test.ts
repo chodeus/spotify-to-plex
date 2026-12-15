@@ -96,8 +96,8 @@ describe('syncLidarr and the "Not in MusicBrainz" list', () => {
     }, 20_000);
 });
 
-// MusicBrainz busy on the first album's lookup only: without the wait, every album after it is
-// logged "unavailable" inside the two minutes that calls fail at once
+// After one lookup gives up, calls fail at once for two minutes: without a wait, every album
+// after it is logged "unavailable"
 describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
     const albumNames = ['A', 'B', 'C', 'D', 'E'];
     const busy = () => Object.assign(new Error('busy'), { isAxiosError: true, response: { status: 503, headers: {} } });
@@ -173,5 +173,32 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
 
         // Eight albums need MusicBrainz, and the run waits for five of them
         expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again'))).toHaveLength(5);
+    });
+
+    it('keeps its waits for an outage when MusicBrainz refuses a search outright', async () => {
+        const ids = Array.from({ length: 6 }, (_, i) => `${i}aawyAB9vmqN3uQ7FjRGTy`);
+        writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify(ids.map((id, i) => (
+            { artist_name: 'Artist', album_name: `Album ${i}`, spotify_album_id: id }
+        ))));
+        let busyCalls = 0;
+        // Five searches refused with a 403, which starts no outage; then the last album's lookup meets one
+        getMock.mockImplementation(async (url: string) => {
+            if (url.includes(ids[5] ?? '') && ++busyCalls <= 4)
+                throw busy();
+
+            if (busyCalls === 0 && url.includes('/release-group/'))
+                throw Object.assign(new Error('refused'), { isAxiosError: true, response: { status: 403, headers: {} } });
+
+            return { data: {} };
+        });
+        const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+
+        const run = syncLidarrFresh();
+        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+        await run;
+
+        expect(logged().map(log => log.error)).toEqual([...ids.slice(0, 5).map(() => 'MusicBrainz unavailable, retrying next sync'), 'No MusicBrainz mapping found']);
+        expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again')).map(([line]) => line))
+            .toEqual(['MusicBrainz unavailable, asking again in 120s: Artist - Album 5']);
     });
 });
