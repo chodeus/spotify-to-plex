@@ -28,7 +28,7 @@ const ConfirmationDialog = ({ open, options, onCancel, onConfirm, onClose }: Pro
         contentProps,
         allowClose,
         hideCancelButton,
-        buttonOrder,
+        buttonOrder = [],
     } = options;
 
     const onConfirmClick = useCallback(() => {
@@ -41,7 +41,7 @@ const ConfirmationDialog = ({ open, options, onCancel, onConfirm, onClose }: Pro
             onCancel();
     }, [onCancel])
 
-    const dialogActions = (buttonOrder || []).map((buttonType: string) => {
+    const dialogActions = buttonOrder.map((buttonType: string) => {
         if (buttonType === "cancel" && !hideCancelButton) {
             return (
                 <Button key="cancel" {...cancellationButtonProps} onClick={onCancelClick}>
