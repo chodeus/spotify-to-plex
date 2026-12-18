@@ -27,6 +27,8 @@ export type AddOrMonitorOutcome = {
     message?: string;
     /** not_found only: MusicBrainz's releases of the album, when none has the status Lidarr's metadata needs. */
     releasesWithoutStatus?: string[];
+    /** Lidarr's album does not list the required release: MusicBrainz may have moved it to another group since it was cached. */
+    releaseNotListed?: true;
 };
 
 /** The release getMusicBrainzIds found for the album, if any. */
@@ -43,12 +45,12 @@ export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album h
  * artistAlbums: every release group of this artist being sent, which a new artist's add keeps monitored.
  */
 export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
-    // Lidarr cannot select a release it does not list, and the album added or searched with any release allowed would get the original
+    // Lidarr cannot select a release it does not list, and searched with any release allowed, the album would get the original
     if (found.releaseRequired && lidarrAlbum.releases.length > 0 && !lidarrAlbum.releases.some(release => release.foreignReleaseId === found.releaseId))
-        return { result: 'not_found', ok: false, message: RELEASE_NOT_LISTED_MESSAGE };
+        return { result: 'not_found', ok: false, message: RELEASE_NOT_LISTED_MESSAGE, releaseNotListed: true };
 
     // Lidarr answers the lookup of an album it has from its library, with that album's id
-    const added: AddResult = lidarrAlbum.id ? { result: 'existing' } : await addAlbum(lidarrAlbum, settings, apiKey, artistAlbums);
+    const added: AddResult = lidarrAlbum.id ? { result: 'existing' } : await addAlbum(lidarrAlbum, settings, apiKey, artistAlbums, !!found.releaseRequired);
     if (added.result === 'failed' || added.result === 'not_found')
         return { result: added.result, ok: false, message: added.message, ...(added.result === 'not_found' && added.releasesWithoutStatus?.length ? { releasesWithoutStatus: added.releasesWithoutStatus } : {}) };
 
@@ -63,10 +65,10 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: 
     // Its own read decides the pin and says what happened, even if the wait gave up just before Lidarr finished
     const outcome = await monitorAndSearchAlbum(lidarrAlbum.foreignAlbumId, settings.url, apiKey, release);
 
-    return { result: added.result, ok: outcome.success, message: outcome.message };
+    return { result: added.result, ok: outcome.success, message: outcome.message, ...(outcome.message === RELEASE_NOT_LISTED_MESSAGE ? { releaseNotListed: true } : {}) };
 }
 
-async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[]): Promise<AddResult> {
+async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[], required: boolean): Promise<AddResult> {
     // Lidarr would add it as an empty album that no search can fill. Usually its metadata server has not
     // caught up yet; but it also leaves out releases with no status, and then waiting changes nothing
     if (lidarrAlbum.releases.length === 0) {
@@ -81,7 +83,7 @@ async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSett
 
     try {
         // A retry after an add that timed out but went through meets the "already added" answer below
-        await withRetry(() => axios.post(`${baseUrl}/api/v1/album`, addRequest(lidarrAlbum, settings, artistAlbums), {
+        await withRetry(() => axios.post(`${baseUrl}/api/v1/album`, addRequest(lidarrAlbum, settings, artistAlbums, required), {
             headers: { 'X-Api-Key': apiKey, 'Content-Type': 'application/json' },
             timeout: LIDARR_TIMEOUT_MS
         }));
@@ -112,7 +114,17 @@ async function waitForReleases(foreignAlbumId: string, url: string, apiKey: stri
     }
 }
 
-function addRequest(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings, artistAlbums: string[]): LidarrAddAlbumRequest {
+/** How a new artist's first scan sets monitoring: keeps the run's albums of the artist, or for a required release changes nothing. */
+function firstScanMonitoring(foreignAlbumId: string, artistAlbums: string[], required: boolean) {
+    // Its pin monitors that album: before it, with any release allowed, it could take the original. With no album
+    // named, "unknown" leaves each as added, where "all" would monitor the whole discography
+    if (required)
+        return { monitor: "unknown", albumsToMonitor: [] };
+
+    return { monitor: "all", albumsToMonitor: [...new Set([foreignAlbumId, ...artistAlbums])] };
+}
+
+function addRequest(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings, artistAlbums: string[], required: boolean): LidarrAddAlbumRequest {
     return {
         foreignAlbumId: lidarrAlbum.foreignAlbumId,
         title: lidarrAlbum.title,
@@ -120,7 +132,7 @@ function addRequest(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings
         profileId: settings.quality_profile_id,
         qualityProfileId: settings.quality_profile_id,
         metadataProfileId: settings.metadata_profile_id,
-        monitored: true,
+        monitored: !required,
         anyReleaseOk: true,
         rootFolderPath: settings.root_folder_path,
         // Lidarr keeps the sent list when its metadata has no cover, and refuses a missing one
@@ -139,10 +151,9 @@ function addRequest(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings
             // Unset means All: every album a later refresh finds would come in monitored
             monitorNewItems: "none",
             // As Lidarr's import lists do: its first scan keeps only albumsToMonitor monitored, and only this first
-            // add's list counts, so it names every album sent of the artist; "all" keeps the artist monitored for RSS
+            // add's list counts, so it names the run's other albums of the artist too; "all" keeps the artist monitored for RSS
             addOptions: {
-                monitor: "all",
-                albumsToMonitor: [...new Set([lidarrAlbum.foreignAlbumId, ...artistAlbums])],
+                ...firstScanMonitoring(lidarrAlbum.foreignAlbumId, artistAlbums, required),
                 monitored: true,
                 searchForMissingAlbums: false,
             },

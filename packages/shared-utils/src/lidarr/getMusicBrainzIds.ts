@@ -99,6 +99,11 @@ export type GetMusicBrainzIdsOptions = {
     recheckMiss?: boolean;
 };
 
+/** Drops the album's cached mapping, so its next lookup asks MusicBrainz again. */
+export function forgetMusicBrainzIds(spotifyAlbumId: string) {
+    getMusicBrainzCache().remove(spotifyAlbumId);
+}
+
 /**
  * Get MusicBrainz release group and artist IDs from Spotify album ID
  * Uses caching to minimize API calls

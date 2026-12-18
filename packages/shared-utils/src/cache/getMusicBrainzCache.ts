@@ -109,5 +109,11 @@ export function getMusicBrainzCache() {
         writeJsonFileAtomic(path, all)
     }
 
-    return { path, all, get, add, addBatch, hasRecentMiss, addMiss }
+    const remove = (spotifyAlbumId: string) => {
+        all = all.filter(item => item.spotify_album_id !== spotifyAlbumId)
+
+        writeJsonFileAtomic(path, all)
+    }
+
+    return { path, all, get, add, addBatch, remove, hasRecentMiss, addMiss }
 }

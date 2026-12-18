@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { LidarrLookupResult } from '@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult';
-import { addOrMonitorAlbum } from './addOrMonitorAlbum';
+import { addOrMonitorAlbum, NO_RELEASE_STATUS_MESSAGE } from './addOrMonitorAlbum';
 import { getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
 vi.mock('axios', () => ({
@@ -32,12 +32,15 @@ type FakeAlbum = { id: number; foreignAlbumId: string; title: string; monitored:
  * A Lidarr whose add saves the album without releases, which the refresh it queues loads 6 s later.
  * Each AlbumSearch records whether Spotify's release was pinned at that moment.
  */
-function fakeLidarr(options: { firstAddTimesOutAfterSaving?: boolean } = {}) {
+function fakeLidarr(options: { firstAddTimesOutAfterSaving?: boolean; releasesNeverLoad?: boolean; putFails?: boolean } = {}) {
     const state: { album: FakeAlbum | null; searches: { pinned: boolean }[]; addAttempts: number } = { album: null, searches: [], addAttempts: 0 };
     const pinned = () => state.album?.anyReleaseOk === false && state.album.releases.find(r => r.foreignReleaseId === 'rel-spotify')?.monitored === true;
 
     getMock.mockImplementation(async () => ({ data: state.album ? [structuredClone(state.album)] : [] }));
     putMock.mockImplementation(async (_url: string, body: FakeAlbum) => {
+        if (options.putFails)
+            throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: [{ errorMessage: 'Invalid album' }] } });
+
         state.album = { ...state.album!, ...structuredClone(body) };
 
         return { data: state.album };
@@ -53,8 +56,11 @@ function fakeLidarr(options: { firstAddTimesOutAfterSaving?: boolean } = {}) {
         if (state.album)
             throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: alreadyAdded } });
 
-        state.album = { id: 7, foreignAlbumId: 'rg-1', title: 'Hooked', monitored: true, artistId: 1, anyReleaseOk: true, releases: [] };
+        state.album = { id: 7, foreignAlbumId: 'rg-1', title: 'Hooked', monitored: body.monitored, artistId: 1, anyReleaseOk: true, releases: [] };
         setTimeout(() => {
+            if (options.releasesNeverLoad)
+                return;
+
             state.album!.releases = releases.map(r => ({ ...r }));
             state.album!.statistics = { trackFileCount: 0, totalTrackCount: 10 };
         }, 6000);
@@ -124,6 +130,25 @@ describe('addOrMonitorAlbum', () => {
     });
 
     // Lidarr stores the sent list when its metadata has no cover; a missing one fails its NOT NULL Images column
+    // Named, the first scan would monitor it pin or no pin; left off a list naming others, it would unmonitor it after the pin
+    it("adds a release no other will do for unmonitored, and leaves its artist's first scan nothing to change", async () => {
+        await addOrMonitorAlbum(lookup, { ...spotify, releaseRequired: true }, settings, 'key', ['rg-2', 'rg-1']);
+
+        expect(adds()[0]?.[1]).toMatchObject({ monitored: false, artist: { monitored: true, addOptions: { monitor: 'unknown', albumsToMonitor: [] } } });
+        // The pin monitors it
+        expect(putMock.mock.calls.at(-1)?.[1]).toMatchObject({ monitored: true, anyReleaseOk: false });
+    });
+
+    // Lidarr adds no album it has no releases for, so MusicBrainz's missing status is the reason to give
+    it("gives MusicBrainz's missing status, not an unlisted release, when Lidarr has no releases at all", async () => {
+        statusMock.mockResolvedValueOnce(['rel-spotify']);
+
+        const outcome = await addOrMonitorAlbum({ ...lookup, releases: [] }, { ...spotify, releaseRequired: true }, settings, 'key');
+
+        expect(outcome).toEqual({ result: 'not_found', ok: false, message: NO_RELEASE_STATUS_MESSAGE, releasesWithoutStatus: ['rel-spotify'] });
+        expect(adds()).toHaveLength(0);
+    });
+
     it('sends an empty image list with the add', async () => {
         await addOrMonitorAlbum(lookup, spotify, settings, 'key');
 
@@ -213,12 +238,20 @@ describe('addOrMonitorAlbum', () => {
     // Added, it would sit open to any release, and Lidarr's own grabs would bring the original
     it("neither adds nor searches for a release no other will do that Lidarr's metadata does not list", async () => {
         const required = { releaseId: 'rel-remix', releaseRequired: true };
-        const notListed = { result: 'not_found', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it" };
+        const notListed = { result: 'not_found', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true };
 
         expect(await addOrMonitorAlbum(lookup, required, unpinned, 'key')).toEqual(notListed);
         expect(await addOrMonitorAlbum({ ...lookup, id: 7 }, required, unpinned, 'key')).toEqual(notListed);
         expect(postMock).not.toHaveBeenCalled();
         expect(putMock).not.toHaveBeenCalled();
+    });
+
+    // Its library's album, read after the lookup, is what the pin is made on
+    it("says so when the album Lidarr has does not list a release no other will do, though its lookup did", async () => {
+        const outcome = await addOrMonitorAlbum({ ...lookup, id: 7, releases: [{ foreignReleaseId: 'rel-remix' }] } as LidarrLookupResult, { releaseId: 'rel-remix', releaseRequired: true }, unpinned, 'key');
+
+        expect(outcome).toEqual({ result: 'existing', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true });
+        expect(searches()).toHaveLength(0);
     });
 
     it('searches without pinning when no release is known', async () => {
@@ -372,7 +405,22 @@ describe('addOrMonitorAlbum', () => {
             const outcome = await settle(addOrMonitorAlbum(lookup, { ...spotify, releaseRequired: true }, unpinned, 'key'));
 
             expect(outcome).toMatchObject({ result: 'added', ok: true });
+            expect(lidarr.album?.monitored).toBe(true);
             expect(lidarr.searches).toEqual([{ pinned: true }]);
+        });
+
+        it.each([
+            ['its releases never load', { releasesNeverLoad: true }],
+            ['Lidarr refuses the pin', { putFails: true }]
+        ])('leaves a release no other will do for unmonitored and unsearched when %s', async (_case, options) => {
+            const lidarr = fakeLidarr(options);
+
+            const outcome = await settle(addOrMonitorAlbum(lookup, { ...spotify, releaseRequired: true }, unpinned, 'key'));
+
+            expect(outcome).toMatchObject({ result: 'added', ok: false });
+            // Monitored with any release allowed, Lidarr's RSS sync could take the original
+            expect(lidarr.album?.monitored).toBe(false);
+            expect(lidarr.searches).toEqual([]);
         });
 
         it('leaves any release importable with pinning off when others will do', async () => {

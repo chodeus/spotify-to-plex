@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { musicBrainzGet } from './utils/musicBrainzGet';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
-import { getMusicBrainzIds } from './getMusicBrainzIds';
+import { forgetMusicBrainzIds, getMusicBrainzIds } from './getMusicBrainzIds';
 
 vi.mock('./utils/musicBrainzGet', () => ({ musicBrainzGet: vi.fn() }));
 vi.mock('./getMusicBrainzIdsByTextSearch', () => ({ getMusicBrainzIdsByTextSearch: vi.fn() }));
@@ -84,6 +84,17 @@ describe('getMusicBrainzIds', () => {
 
         expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: 'rel-cached', releaseRequired: true });
         expect(getMock).not.toHaveBeenCalled();
+    });
+
+    // MusicBrainz moves a remix from the original single's group to one of its own
+    it('asks MusicBrainz again for an album whose mapping was dropped, and caches the answer', async () => {
+        cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
+        musicBrainzLinks('rel-remix', 'rg-remix', 'Cola (Robin Schulz remix)', 'Cola (Robin Schulz remix)');
+
+        forgetMusicBrainzIds('sp-1');
+
+        expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-remix', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: false });
+        expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_required: false })]);
     });
 
     it('serves a cached "no release" without asking MusicBrainz', async () => {

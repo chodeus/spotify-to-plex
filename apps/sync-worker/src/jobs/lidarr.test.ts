@@ -14,6 +14,7 @@ const putMock = axios.put as unknown as Mock;
 
 const { syncLidarr } = await import('./lidarr');
 const { clearUnmapped, setUnmappedDismissed, updateUnmappedAlbums } = await import('@spotify-to-plex/shared-utils/lidarr/unmappedAlbums');
+const { RELEASE_NOT_LISTED_MESSAGE } = await import('@spotify-to-plex/shared-utils/lidarr/monitorAndSearchAlbum');
 
 const W = '4aawyAB9vmqN3uQ7FjRGTy';
 const X = '72PfrevnGAsfQXknMYKGVu';
@@ -95,6 +96,35 @@ describe('syncLidarr and the "Not in MusicBrainz" list', () => {
 
         expect(adds.map(body => body.artist.addOptions.albumsToMonitor)).toEqual([[`rg-${W}`, `rg-${X}`], [`rg-${X}`, `rg-${W}`]]);
     }, 20_000);
+
+    // Its pin monitors that group; named in a list, the first scan would monitor it with any release allowed
+    it("names a release no other will do for in no add, and its own add names none", async () => {
+        writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify([
+            { spotify_album_id: W, musicbrainz_release_group_id: `rg-${W}`, musicbrainz_artist_id: 'ar', musicbrainz_release_id: `rel-rg-${W}`, musicbrainz_release_required: true, cached_at: Date.now() },
+            { spotify_album_id: X, musicbrainz_release_group_id: `rg-${X}`, musicbrainz_artist_id: 'ar', musicbrainz_release_id: null, cached_at: Date.now() }
+        ]));
+        const adds: { foreignAlbumId: string; monitored: boolean; artist: { addOptions: { monitor: string; albumsToMonitor: string[] } } }[] = [];
+        getMock.mockImplementation(async (url: string) => {
+            const rg = /lidarr:(rg-\w+)/.exec(url)?.[1] ?? new URL(url).searchParams.get('foreignAlbumId');
+            if (url.includes('/album/lookup'))
+                return { data: [{ id: 0, foreignAlbumId: rg, title: rg, releases: [{ foreignReleaseId: `rel-${rg}` }], artist: { foreignArtistId: 'ar-new', artistName: 'Artist' } }] };
+
+            return { data: [{ id: 1, foreignAlbumId: rg, title: rg, monitored: false, artistId: 1, anyReleaseOk: true, releases: [{ id: 1, foreignReleaseId: `rel-${rg}`, title: rg, monitored: true }], statistics: { trackFileCount: 0, totalTrackCount: 1 } }] };
+        });
+        postMock.mockImplementation(async (url: string, body: (typeof adds)[number]) => {
+            if (url.endsWith('/api/v1/album'))
+                adds.push(body);
+
+            return { data: {} };
+        });
+
+        await syncLidarr();
+
+        expect(adds.map(({ foreignAlbumId, monitored, artist }) => ({ ...artist.addOptions, foreignAlbumId, albumMonitored: monitored }))).toEqual([
+            expect.objectContaining({ foreignAlbumId: `rg-${W}`, albumMonitored: false, monitor: 'unknown', albumsToMonitor: [] }),
+            expect.objectContaining({ foreignAlbumId: `rg-${X}`, albumMonitored: true, monitor: 'all', albumsToMonitor: [`rg-${X}`] })
+        ]);
+    }, 20_000);
 });
 
 // MusicBrainz files the remix single as a release in the original single's group; both are on the missing list
@@ -157,6 +187,17 @@ describe('syncLidarr with an original and its remix in one release group', () =>
             { album_name: 'Cola (Robin Schulz Remix)', status: 'success', error: "Album already monitored, Spotify's release selected, search triggered" },
             { album_name: 'Cola', status: 'error', error: 'Lidarr\'s album "Cola" is set to its release "Cola (Robin Schulz remix)" and holds one release per album, so this one was not searched' }
         ]);
+    }, 20_000);
+
+    // MusicBrainz may have moved the remix to a group of its own since it was cached
+    it("drops the remix's cached mapping when Lidarr's album does not list its release", async () => {
+        album.releases = album.releases.filter(release => release.foreignReleaseId !== 'rel-remix');
+
+        await syncLidarr();
+
+        expect(logged().find(({ album_name }) => album_name === 'Cola (Robin Schulz Remix)')).toMatchObject({ status: 'not_found', error: RELEASE_NOT_LISTED_MESSAGE });
+        const cached = JSON.parse(readFileSync(join(dir, 'album_musicbrainz_links.json'), 'utf8')) as { spotify_album_id: string }[];
+        expect(cached.map(({ spotify_album_id }) => spotify_album_id)).toEqual([ORIGINAL]);
     }, 20_000);
 });
 

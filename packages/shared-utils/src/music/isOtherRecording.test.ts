@@ -9,7 +9,9 @@ describe('isOtherRecording', () => {
         ['Dream Bigger (Extended Mix)', 'Dream Bigger'],
         // A kept year bracket counts as another recording
         ['Fame (2009)', 'Fame'],
-        ['ダンス (リミックス)', 'ダンス']
+        ['ダンス (リミックス)', 'ダンス'],
+        // A K-pop single's "Japanese Version" is usually sung in Japanese: a recording of its own
+        ['Kick It (Japanese Version)', 'Kick It']
     ])('"%s" in the group "%s" is another recording', (release, group) => {
         expect(isOtherRecording(release, group)).toBe(true);
     });
@@ -23,7 +25,8 @@ describe('isOtherRecording', () => {
         ['Back to Black', 'Back to Black (Deluxe Edition)'],
         // MusicBrainz may spell a release and its group with different apostrophes or accents
         ['Don’t Stop', "Don't Stop"],
-        ['Beyonce', 'Beyoncé']
+        ['Beyonce', 'Beyoncé'],
+        ['Rock & Roll', 'Rock and Roll']
     ])('"%s" in the group "%s" is the same recording', (release, group) => {
         expect(isOtherRecording(release, group)).toBe(false);
     });
