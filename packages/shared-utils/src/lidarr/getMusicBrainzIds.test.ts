@@ -77,15 +77,16 @@ describe('getMusicBrainzIds', () => {
         expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-text', musicbrainz_release_id: null });
     });
 
-    it('caches the release a name search matched', async () => {
+    it('caches the required release a name search matched', async () => {
         musicBrainzLinks(null);
-        textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: 'rel-text' });
+        const found = { status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: 'rel-text', releaseRequired: true };
+        textSearchMock.mockResolvedValue(found);
 
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toEqual({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: 'rel-text' });
-        expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-text', musicbrainz_release_id: 'rel-text' });
+        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toEqual(found);
+        expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-text', musicbrainz_release_id: 'rel-text', musicbrainz_release_required: true });
         // Served from the cache next time, release included
         getMock.mockReset();
-        expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: 'rel-text' });
+        expect(await getMusicBrainzIds('sp-1')).toEqual(found);
         expect(getMock).not.toHaveBeenCalled();
     });
 

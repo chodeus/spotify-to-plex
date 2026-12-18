@@ -34,12 +34,13 @@ describe('getMusicBrainzIdsByTextSearch', () => {
         });
     });
 
-    it("finds a remix single filed as a release in the original single's group, and keeps that release", async () => {
+    it("finds a remix single filed as a release in the original single's group, and requires that release", async () => {
         expect(await getMusicBrainzIdsByTextSearch('CAMELPHAT', 'Cola (Robin Schulz Remix)')).toEqual({
             status: 'found',
             releaseGroupId: '052bc99d-9c66-4942-a40a-d1ce4e66ddd7',
             artistId: '61314ff2-7b52-4296-a0b8-af61dc08bdd1',
-            releaseId: '50a3a428-4ceb-42e3-876f-e13dae0a5ec5'
+            releaseId: '50a3a428-4ceb-42e3-876f-e13dae0a5ec5',
+            releaseRequired: true
         });
         expect(asked()).toEqual([COLA_GROUP, COLA_GROUP_LOOSE, COLA_RELEASE]);
     });
@@ -50,7 +51,8 @@ describe('getMusicBrainzIdsByTextSearch', () => {
             status: 'found',
             releaseGroupId: '3e4a194e-076b-4c94-883e-d4f25e80d66a',
             artistId: '00323ee1-05b6-4cf6-98c4-94f0701645d3',
-            releaseId: '2ee3fc30-0e68-4425-9ff2-53973ecfa982'
+            releaseId: '2ee3fc30-0e68-4425-9ff2-53973ecfa982',
+            releaseRequired: true
         });
         expect(asked()).toEqual([
             'release-group artist:"Axwell /\\\\ Ingrosso" AND releasegroup:"Dream Bigger \\(Instrumental\\)"',
@@ -80,7 +82,8 @@ describe('getMusicBrainzIdsByTextSearch', () => {
     });
 
     // The group searches answer empty here, so only the release's own group can say "Live"
-    it("judges a live album by its release's group type", async () => {
+    // The release carries its group's own title, so any release of the group will do
+    it("judges a live album by its release's group type, and keeps no release under the group's title", async () => {
         const recorded = getMock.getMockImplementation();
         getMock.mockImplementation(async (url: string) => {
             if (searchOf(url).startsWith('release-group '))
@@ -92,8 +95,43 @@ describe('getMusicBrainzIdsByTextSearch', () => {
         expect(await getMusicBrainzIdsByTextSearch('Nirvana', 'MTV Unplugged in New York (Live)')).toEqual({
             status: 'found',
             releaseGroupId: 'fb3770f6-83fb-32b7-85c4-1f522a92287e',
-            artistId: '5b11f4ce-a62d-471e-81fc-a69a8278c7da',
-            releaseId: 'b527f0f7-7735-3c77-add1-09a9e4a20abb'
+            artistId: '5b11f4ce-a62d-471e-81fc-a69a8278c7da'
+        });
+    });
+
+    // Lidarr's metadata may leave out a bootleg or a pseudo-release, and then the pin could never be made
+    it('takes an Official release before another status that comes first', async () => {
+        const recorded = getMock.getMockImplementation();
+        getMock.mockImplementation(async (url: string) => {
+            const answer = await recorded?.(url);
+            if (searchOf(url) !== COLA_RELEASE)
+                return answer;
+
+            const [first] = answer.data.releases;
+
+            return { data: { ...answer.data, releases: [{ ...first, id: 'bootleg-cola', status: 'Bootleg' }, ...answer.data.releases] } };
+        });
+
+        expect(await getMusicBrainzIdsByTextSearch('CAMELPHAT', 'Cola (Robin Schulz Remix)')).toMatchObject({ releaseId: '50a3a428-4ceb-42e3-876f-e13dae0a5ec5' });
+    });
+
+    it('takes an exact title before a near one that comes first', async () => {
+        const escape = answers['release deadmau5 Escape (John Summit Remix)'] as { releases: { title: string }[] };
+        // The recorded extended release, retitled to the spelling that scores 0.84 against the album, over the 0.8 a match needs
+        const extended = escape.releases.find(release => release.title.includes('extended mix'));
+        const nearFirst = [{ ...extended, title: 'Escape (John Summit Extended Remix)' }, ...escape.releases];
+        getMock.mockImplementation(async (url: string) => {
+            if (searchOf(url).startsWith('release-group '))
+                return { data: { created: '2026-12-18T21:49:30.814Z', count: 0, offset: 0, 'release-groups': [] } };
+
+            return { data: { ...escape, releases: nearFirst } };
+        });
+
+        // The exact release carries its group's title, so the group alone is kept
+        expect(await getMusicBrainzIdsByTextSearch('Kx5', 'Escape (John Summit Remix)')).toEqual({
+            status: 'found',
+            releaseGroupId: '1df53140-f81e-494d-9990-2d01dd55ebb7',
+            artistId: '9c57432d-484f-4181-b73d-f78dbb7a63be'
         });
     });
 

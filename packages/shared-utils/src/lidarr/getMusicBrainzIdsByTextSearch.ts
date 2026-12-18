@@ -2,6 +2,7 @@ import { MusicBrainzTextSearchResponse } from '@spotify-to-plex/shared-types/mus
 import { MusicBrainzReleaseSearchResponse } from '@spotify-to-plex/shared-types/musicbrainz/MusicBrainzReleaseSearchResponse';
 import { MusicBrainzLookup } from '@spotify-to-plex/shared-types/musicbrainz/MusicBrainzLookup';
 import { albumBaseTitle } from '../music/albumBaseTitle';
+import { isOtherRecording, sameBaseTitle } from '../music/isOtherRecording';
 import { musicBrainzGet } from './utils/musicBrainzGet';
 import { validateMusicBrainzMatch } from './validateMusicBrainzMatch';
 
@@ -13,7 +14,10 @@ const SEARCH_LIMIT = 10;
 /** A release group or release from a search, in the shape the match reads. */
 type Candidate = {
     releaseGroupId: string;
+    // Releases only: the release, its status and its group's title
     releaseId?: string;
+    status?: string | null;
+    groupTitle?: string;
     title: string;
     credits: MusicBrainzTextSearchResponse['release-groups'][number]['artist-credit'];
     secondaryTypes?: string[];
@@ -45,25 +49,37 @@ async function searchReleases(query: string): Promise<Candidate[]> {
     return (data.releases ?? []).map(release => ({
         releaseGroupId: release['release-group']?.id,
         releaseId: release.id,
+        status: release.status ?? null,
+        groupTitle: release['release-group']?.title,
         title: release.title,
         credits: release['artist-credit'],
         secondaryTypes: release['release-group']?.['secondary-types']
     }));
 }
 
-function firstMatch(candidates: Candidate[], artistName: string, albumName: string): MusicBrainzLookup | undefined {
-    for (const candidate of candidates) {
-        const credits = candidate.credits ?? [];
-        const artistId = credits[0]?.artist?.id;
-        if (!candidate.releaseGroupId || !artistId)
-            continue;
+function isAlbum(candidate: Candidate, artistName: string, albumName: string) {
+    const credits = candidate.credits ?? [];
+    if (!candidate.releaseGroupId || !credits[0]?.artist?.id)
+        return false;
 
-        const mbArtistNames = credits.flatMap(credit => [credit.name, credit.artist?.name]).filter(name => !!name);
-        if (validateMusicBrainzMatch(artistName, albumName, mbArtistNames, candidate.title || '', candidate.secondaryTypes ?? []))
-            return { status: 'found', releaseGroupId: candidate.releaseGroupId, artistId, releaseId: candidate.releaseId };
-    }
+    const mbArtistNames = credits.flatMap(credit => [credit.name, credit.artist?.name]).filter(name => !!name);
 
-    return undefined;
+    return validateMusicBrainzMatch(artistName, albumName, mbArtistNames, candidate.title || '', candidate.secondaryTypes ?? []);
+}
+
+/** The best candidate that is the album: an exact title before a near one, then an Official release (Lidarr may lack the rest). */
+function bestMatch(candidates: Candidate[], artistName: string, albumName: string): MusicBrainzLookup | undefined {
+    const rank = (candidate: Candidate) => (sameBaseTitle(candidate.title, albumName) ? 0 : 2) + (candidate.releaseId && candidate.status !== 'Official' ? 1 : 0);
+    const [best] = candidates.filter(candidate => isAlbum(candidate, artistName, albumName)).sort((a, b) => rank(a) - rank(b));
+    const artistId = best?.credits?.[0]?.artist?.id;
+    if (!best || !artistId)
+        return undefined;
+
+    // A release under its group's own title is an edition: any release of the group will do
+    if (!best.releaseId || !isOtherRecording(best.title, best.groupTitle ?? best.title))
+        return { status: 'found', releaseGroupId: best.releaseGroupId, artistId };
+
+    return { status: 'found', releaseGroupId: best.releaseGroupId, artistId, releaseId: best.releaseId, releaseRequired: true };
 }
 
 /**
@@ -94,7 +110,7 @@ export async function getMusicBrainzIdsByTextSearch(artistName: string, albumNam
             return { status: 'unavailable' };
         }
 
-        const found = firstMatch(candidates, artistName, albumName);
+        const found = bestMatch(candidates, artistName, albumName);
         if (found)
             return found;
     }
