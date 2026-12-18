@@ -9,6 +9,8 @@ export type MusicBrainzAlbumCache = {
     musicbrainz_artist_id: string;
     // null: no release is linked to the Spotify URL; absent: cached before releases were kept
     musicbrainz_release_id?: string | null;
+    // absent: cached before it was kept
+    musicbrainz_release_required?: boolean;
     cached_at: number; // Unix timestamp
 }
 

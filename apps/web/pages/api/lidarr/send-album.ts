@@ -65,7 +65,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 });
             }
 
-            const { releaseGroupId, releaseId } = musicBrainzIds;
+            const { releaseGroupId } = musicBrainzIds;
 
             // Step 2: Lookup album in Lidarr
             const lidarrAlbum = await lookupLidarrAlbum(releaseGroupId, settings.url, apiKey);
@@ -80,7 +80,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             }
 
             // Step 3: Add to Lidarr, or monitor the album it has, then search
-            const outcome = await addOrMonitorAlbum(lidarrAlbum, releaseId, settings, apiKey);
+            const outcome = await addOrMonitorAlbum(lidarrAlbum, musicBrainzIds, settings, apiKey);
 
             const { result, ok, message, releasesWithoutStatus } = outcome;
             if (result === 'not_found' && releasesWithoutStatus?.length)

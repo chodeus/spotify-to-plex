@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { LidarrAddAlbumRequest } from '@spotify-to-plex/shared-types/lidarr/LidarrAddAlbumRequest';
 import type { LidarrLookupResult } from '@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult';
+import type { MusicBrainzLookup } from '@spotify-to-plex/shared-types/musicbrainz/MusicBrainzLookup';
 import { LIDARR_TIMEOUT_MS } from './utils/lidarrTimeout';
 import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum } from './getLidarrAlbum';
@@ -28,6 +29,9 @@ export type AddOrMonitorOutcome = {
     releasesWithoutStatus?: string[];
 };
 
+/** The release getMusicBrainzIds found for the album, if any. */
+export type FoundRelease = Pick<Extract<MusicBrainzLookup, { status: 'found' }>, 'releaseId' | 'releaseRequired'>;
+
 type AddResult = { result: 'added' | 'existing' } | { result: 'failed' | 'not_found'; message: string; releasesWithoutStatus?: string[] };
 
 export const NO_RELEASES_MESSAGE = "Lidarr's metadata has no releases for this album yet";
@@ -35,10 +39,10 @@ export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album h
 
 /**
  * Add the album to Lidarr, or take the one it already has, then monitor it,
- * pin Spotify's release when known and pinning is on, and search.
+ * pin Spotify's release when known and pinning is on or no other release will do, and search.
  * artistAlbums: every release group of this artist being sent, which a new artist's add keeps monitored.
  */
-export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, releaseId: string | undefined, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
+export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
     // Lidarr answers the lookup of an album it has from its library, with that album's id
     const added: AddResult = lidarrAlbum.id ? { result: 'existing' } : await addAlbum(lidarrAlbum, settings, apiKey, artistAlbums);
     if (added.result === 'failed' || added.result === 'not_found')
@@ -46,7 +50,7 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, release
 
     // Off by default: the download comes from slskd, Deezer or Tidal, not Spotify, and a pin to
     // Spotify's edition makes Lidarr refuse the same album in another edition
-    const release = releaseId ? { id: releaseId, pin: !!settings.pin_spotify_release } : undefined;
+    const release = found.releaseId ? { id: found.releaseId, pin: !!settings.pin_spotify_release, required: !!found.releaseRequired } : undefined;
 
     // Fresh albums, "already added" ones the lookup missed included, get releases only after Lidarr's post-add refresh
     if (!lidarrAlbum.id)
