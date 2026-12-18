@@ -117,10 +117,9 @@ function refusalFor(album: LidarrAlbum, release: SpotifyRelease | undefined) {
 /** An album pinned to another recording than its title, such as a remix another Spotify album sent: it cannot hold this one too. */
 function pinnedToOtherRecording(album: LidarrAlbum, releaseId: string | undefined) {
     const selected = album.releases?.find(release => release.monitored);
-    if (album.anyReleaseOk !== false || !selected || selected.foreignReleaseId === releaseId || !isOtherRecording(selected.title, album.title))
-        return undefined;
+    const held = album.anyReleaseOk === false && selected && selected.foreignReleaseId !== releaseId && isOtherRecording(selected.title, album.title);
 
-    return heldBy(album, selected);
+    return held ? heldBy(album, selected) : undefined;
 }
 
 /** Why a release no other will do for cannot be pinned: a search with any release allowed would fetch the original. */
@@ -134,10 +133,9 @@ function requiredPinRefusal(album: LidarrAlbum, releaseId: string) {
 
     // Switching the release would drop Lidarr's links to the files it has; a pin, picked by hand or not, is kept
     const selected = releases.find(release => release.monitored);
-    if (selected && selected.foreignReleaseId !== releaseId && (album.statistics.trackFileCount !== 0 || album.anyReleaseOk === false))
-        return heldBy(album, selected);
+    const held = selected && selected.foreignReleaseId !== releaseId && (album.statistics.trackFileCount !== 0 || album.anyReleaseOk === false);
 
-    return undefined;
+    return held ? heldBy(album, selected) : undefined;
 }
 
 function releaseChange(album: LidarrAlbum, release: SpotifyRelease): ReleaseChange {
