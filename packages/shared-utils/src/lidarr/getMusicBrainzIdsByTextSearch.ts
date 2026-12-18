@@ -75,8 +75,8 @@ function bestMatch(candidates: Candidate[], artistName: string, albumName: strin
     if (!best || !artistId)
         return undefined;
 
-    // A release under its group's own title is an edition: any release of the group will do
-    if (!best.releaseId || !isOtherRecording(best.title, best.groupTitle ?? best.title))
+    // An edition (its group's own title) or a pseudo-release (a translated one): any release of the group will do
+    if (!best.releaseId || best.status === 'Pseudo-Release' || !isOtherRecording(best.title, best.groupTitle ?? best.title))
         return { status: 'found', releaseGroupId: best.releaseGroupId, artistId };
 
     return { status: 'found', releaseGroupId: best.releaseGroupId, artistId, releaseId: best.releaseId, releaseRequired: true };

@@ -115,6 +115,24 @@ describe('getMusicBrainzIdsByTextSearch', () => {
         expect(await getMusicBrainzIdsByTextSearch('CAMELPHAT', 'Cola (Robin Schulz Remix)')).toMatchObject({ releaseId: '50a3a428-4ceb-42e3-876f-e13dae0a5ec5' });
     });
 
+    // A transliteration or translation of a release in its group, which Lidarr's metadata leaves out
+    it('keeps no release for a pseudo-release, whatever its title', async () => {
+        const recorded = getMock.getMockImplementation();
+        getMock.mockImplementation(async (url: string) => {
+            const answer = await recorded?.(url);
+            if (searchOf(url) !== COLA_RELEASE)
+                return answer;
+
+            return { data: { ...answer.data, releases: answer.data.releases.map((release: object) => ({ ...release, status: 'Pseudo-Release' })) } };
+        });
+
+        expect(await getMusicBrainzIdsByTextSearch('CAMELPHAT', 'Cola (Robin Schulz Remix)')).toEqual({
+            status: 'found',
+            releaseGroupId: '052bc99d-9c66-4942-a40a-d1ce4e66ddd7',
+            artistId: '61314ff2-7b52-4296-a0b8-af61dc08bdd1'
+        });
+    });
+
     it('takes an exact title before a near one that comes first', async () => {
         const escape = answers['release deadmau5 Escape (John Summit Remix)'] as { releases: { title: string }[] };
         // The recorded extended release, retitled to the spelling that scores 0.84 against the album, over the 0.8 a match needs
