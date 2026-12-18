@@ -131,6 +131,7 @@ export default function UnmappedAlbums() {
     const [showDismissed, setShowDismissed] = useState(false);
     const [busy, setBusy] = useState<Set<string>>(() => new Set());
     const [results, setResults] = useState<Map<string, RetryResult>>(() => new Map());
+    const [reloading, setReloading] = useState(false);
 
     // Only the newest request may set the list: an older one finishing last would show the other filter
     const latestRequest = useRef(0);
@@ -206,7 +207,8 @@ export default function UnmappedAlbums() {
     const onReload = useCallback(() => {
         // A sync may have moved any row on since its retry: an old result would misstate it
         setResults(new Map());
-        fetchAlbums();
+        setReloading(true);
+        fetchAlbums().finally(() => setReloading(false));
     }, [fetchAlbums]);
 
     const onToggleDismissed = useCallback((_e: unknown, checked: boolean) => {
@@ -228,7 +230,11 @@ export default function UnmappedAlbums() {
                 </Typography>
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <FormControlLabel control={<Switch size="small" checked={showDismissed} onChange={onToggleDismissed} />} label={<Typography variant="body2">Show dismissed</Typography>} />
-                    <Button size="small" startIcon={<Refresh />} onClick={onReload}>Reload</Button>
+                    <Tooltip title="Reads this list again, without asking MusicBrainz or Lidarr. A row's retry button checks that album again now.">
+                        <span>
+                            <Button size="small" startIcon={reloading ? <CircularProgress size={16} /> : <Refresh />} disabled={reloading} onClick={onReload}>Reload</Button>
+                        </span>
+                    </Tooltip>
                 </Stack>
             </Stack>
 
