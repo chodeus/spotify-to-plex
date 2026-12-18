@@ -19,11 +19,30 @@ import { addOrMonitorAlbum } from "@spotify-to-plex/shared-utils/lidarr/addOrMon
 import { clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordMissingReleaseStatus, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 
-// After a lookup gives up, MusicBrainz calls fail at once for two minutes. Going straight on marks
-// every album left "unavailable" within seconds, so the run waits the outage out and asks again.
-// Only this many times a run, whatever is answered in between: an album answered from the cache says
-// nothing about MusicBrainz, and one that is really down must not hold the job for hours
+// Outage waits per run, never reset: an album answered from the cache says nothing about MusicBrainz
 const MAX_OUTAGE_WAITS_PER_RUN = 5;
+
+/** A run's MusicBrainz lookup: an album that meets an outage waits it out and asks once more, up to the run's cap. */
+function musicBrainzLookup() {
+    let waits = 0;
+
+    return async (album: LidarrAlbumData, recheckMiss: boolean) => {
+        const lookUp = () => getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss });
+        const ids = await lookUp();
+        // A search refused outright (403) is "unavailable" too, with no outage to wait out
+        const wait = musicBrainzDownForMs();
+        if (ids.status !== 'unavailable' || wait === 0 || waits >= MAX_OUTAGE_WAITS_PER_RUN)
+            return ids;
+
+        waits++;
+        console.log(`MusicBrainz unavailable, asking again in ${Math.ceil(wait / 1000)}s: ${album.artist_name} - ${album.album_name}`);
+        await new Promise(resolve => {
+            setTimeout(resolve, wait);
+        });
+
+        return lookUp();
+    };
+}
 
 /** An album looked up in MusicBrainz and Lidarr, waiting for step 3. */
 type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; logId: string; lidarrAlbum: LidarrLookupResult; releaseId?: string };
@@ -137,7 +156,7 @@ async function runLidarr() {
         let errorCount = 0;
         let notFoundCount = 0;
         const toSend: ResolvedAlbum[] = [];
-        let outageWaits = 0;
+        const lookUpMusicBrainz = musicBrainzLookup();
 
         for (let i = 0; i < albums.length; i++) {
             const album = albums[i];
@@ -187,16 +206,7 @@ async function runLidarr() {
                 // The web pages write this list too, so each change below re-reads it rather than keeping a copy
                 const listed = listedUnmapped(readUnmappedAlbums(), album.spotify_album_id);
                 const recheckMiss = !!listed && !listed.dismissed;
-                let musicBrainzIds = await getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss });
-                if (musicBrainzIds.status === 'unavailable' && outageWaits < MAX_OUTAGE_WAITS_PER_RUN) {
-                    outageWaits++;
-                    const wait = musicBrainzDownForMs();
-                    console.log(`MusicBrainz unavailable, asking again in ${Math.ceil(wait / 1000)}s: ${album.artist_name} - ${album.album_name}`);
-                    await new Promise(resolve => {
-                        setTimeout(resolve, wait);
-                    });
-                    musicBrainzIds = await getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss });
-                }
+                const musicBrainzIds = await lookUpMusicBrainz(album, recheckMiss);
 
                 if (musicBrainzIds.status !== 'found') {
                     // An unreachable MusicBrainz is this run's problem, not a
