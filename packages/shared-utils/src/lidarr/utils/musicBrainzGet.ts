@@ -84,6 +84,11 @@ export async function musicBrainzGet<T>(url: string) {
     }
 }
 
+/** How much longer calls fail at once after a give-up, in ms; 0 when MusicBrainz is being asked again. */
+export function musicBrainzDownForMs() {
+    return Math.max(0, downUntil - Date.now());
+}
+
 /** A transient failure that has used up its retries starts an outage; the error goes back to the caller either way. */
 function giveUp(error: unknown) {
     if (isTransientError(error)) {
