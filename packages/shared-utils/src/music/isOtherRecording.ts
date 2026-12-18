@@ -1,6 +1,7 @@
 import { albumBaseTitle } from './albumBaseTitle';
+import { foldedWords } from './foldedWords';
 
-const folded = (title: string) => albumBaseTitle(title).toLowerCase();
+const folded = (title: string) => foldedWords(albumBaseTitle(title));
 
 /**
  * Whether a release is another recording than its release group's title, such as a remix MusicBrainz files in the

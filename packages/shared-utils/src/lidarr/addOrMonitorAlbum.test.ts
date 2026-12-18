@@ -210,6 +210,17 @@ describe('addOrMonitorAlbum', () => {
         expect(searches()).toHaveLength(1);
     });
 
+    // Added, it would sit open to any release, and Lidarr's own grabs would bring the original
+    it("neither adds nor searches for a release no other will do that Lidarr's metadata does not list", async () => {
+        const required = { releaseId: 'rel-remix', releaseRequired: true };
+        const notListed = { result: 'not_found', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it" };
+
+        expect(await addOrMonitorAlbum(lookup, required, unpinned, 'key')).toEqual(notListed);
+        expect(await addOrMonitorAlbum({ ...lookup, id: 7 }, required, unpinned, 'key')).toEqual(notListed);
+        expect(postMock).not.toHaveBeenCalled();
+        expect(putMock).not.toHaveBeenCalled();
+    });
+
     it('searches without pinning when no release is known', async () => {
         await addOrMonitorAlbum(lookup, {}, settings, 'key');
 

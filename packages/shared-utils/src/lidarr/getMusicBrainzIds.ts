@@ -169,9 +169,9 @@ function cacheEntry(spotifyAlbumId: string, found: Found) {
 /** An entry cached before releases or their flag were kept: one URL lookup fills them in, and keeps its mapping when no URL is on file. */
 async function fillRelease(cache: ReturnType<typeof getMusicBrainzCache>, cached: MusicBrainzAlbumCache): Promise<MusicBrainzLookup> {
     const direct = await lookupBySpotifyUrl(cached.spotify_album_id);
-    // Left unfilled, so the next run asks again
+    // Left unfilled for the next run: the cached mapping cannot say whether a release must be pinned
     if (direct.status === 'unavailable')
-        return fromCache(cached);
+        return direct;
 
     const found = direct.status === 'found' ? direct : fromCache(cached);
     cache.add(cacheEntry(cached.spotify_album_id, found));

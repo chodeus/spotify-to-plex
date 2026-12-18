@@ -1,3 +1,4 @@
+import { foldedWords } from "@spotify-to-plex/shared-utils/music/foldedWords";
 import { getState } from "../functions/state/getState";
 
 // "(radio edit)", "[live]", "{dub}" and the trailing " - Radio Edit" form Spotify uses; Plex tags also use "–" and "—"
@@ -52,17 +53,6 @@ function plainWords(text: string) {
         .toLowerCase()
         .replace(/[^\d a-z]/g, ' ')
         .replace(/\s+/g, ' ')
-        .trim();
-}
-
-/** Words of any script, accents dropped off Latin letters only: "Café" reads "cafe", "ライブ" stays apart from "ライフ". */
-function foldedWords(text: string) {
-    return text
-        .normalize('NFKD')
-        .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
-        .normalize('NFC')
-        .toLowerCase()
-        .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
         .trim();
 }
 

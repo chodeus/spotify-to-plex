@@ -231,7 +231,7 @@ describe('monitorAndSearchAlbum', () => {
             ['Lidarr has not loaded the releases', { title: 'Cola', anyReleaseOk: true, releases: cola }, 'rel-remix',
                 "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched"],
             ["it is not in Lidarr's list", emptyCola, 'rel-elsewhere',
-                "Spotify's release is a different recording, and it is not in Lidarr's list; not searched"],
+                "Spotify's release is a different recording, and Lidarr's metadata does not list it"],
             ['the album has files of another release', { ...emptyCola, statistics: { trackFileCount: 1, totalTrackCount: 2 } }, 'rel-remix',
                 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched'],
             ['the album is complete with another release', { ...emptyCola, statistics: { trackFileCount: 2, totalTrackCount: 2 } }, 'rel-remix',

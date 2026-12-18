@@ -259,6 +259,8 @@ async function runLidarr() {
 
         // STEP 3 once all are looked up: a new artist's first add must name every album of it this run sends
         const artistAlbums = albumsByArtist(toSend);
+        // A release no other will do pins its album before another Spotify album of it is searched with any release
+        toSend.sort((a, b) => Number(!!b.release.releaseRequired) - Number(!!a.release.releaseRequired));
 
         for (const [i, { album, albumLog, logId, lidarrAlbum, release }] of toSend.entries()) {
             updateSyncTypeProgress('lidarr', i + 1, toSend.length);

@@ -5,7 +5,7 @@ import type { MusicBrainzLookup } from '@spotify-to-plex/shared-types/musicbrain
 import { LIDARR_TIMEOUT_MS } from './utils/lidarrTimeout';
 import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum } from './getLidarrAlbum';
-import { monitorAndSearchAlbum } from './monitorAndSearchAlbum';
+import { monitorAndSearchAlbum, RELEASE_NOT_LISTED_MESSAGE } from './monitorAndSearchAlbum';
 import { getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
 const RELEASE_WAIT_MS = 90_000;
@@ -43,6 +43,10 @@ export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album h
  * artistAlbums: every release group of this artist being sent, which a new artist's add keeps monitored.
  */
 export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
+    // Lidarr cannot select a release it does not list, and the album added or searched with any release allowed would get the original
+    if (found.releaseRequired && lidarrAlbum.releases.length > 0 && !lidarrAlbum.releases.some(release => release.foreignReleaseId === found.releaseId))
+        return { result: 'not_found', ok: false, message: RELEASE_NOT_LISTED_MESSAGE };
+
     // Lidarr answers the lookup of an album it has from its library, with that album's id
     const added: AddResult = lidarrAlbum.id ? { result: 'existing' } : await addAlbum(lidarrAlbum, settings, apiKey, artistAlbums);
     if (added.result === 'failed' || added.result === 'not_found')

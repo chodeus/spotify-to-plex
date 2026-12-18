@@ -7,6 +7,8 @@ import { isOtherRecording } from '../music/isOtherRecording';
 /** Spotify's release of the album, whether Lidarr may import only that one, and whether no other release will do. */
 export type SpotifyRelease = { id: string; pin: boolean; required?: boolean };
 
+export const RELEASE_NOT_LISTED_MESSAGE = "Spotify's release is a different recording, and Lidarr's metadata does not list it";
+
 type ReleaseChange = { change?: Partial<LidarrAlbum>; note?: string };
 type LidarrRelease = NonNullable<LidarrAlbum['releases']>[number];
 
@@ -128,7 +130,7 @@ function requiredPinRefusal(album: LidarrAlbum, releaseId: string) {
 
     const releases = album.releases ?? [];
     if (!releases.some(release => release.foreignReleaseId === releaseId))
-        return "Spotify's release is a different recording, and it is not in Lidarr's list; not searched";
+        return RELEASE_NOT_LISTED_MESSAGE;
 
     // Switching the release would drop Lidarr's links to the files it has; a pin, picked by hand or not, is kept
     const selected = releases.find(release => release.monitored);

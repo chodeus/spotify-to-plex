@@ -111,11 +111,12 @@ describe('getMusicBrainzIds', () => {
             expect(textSearchMock).not.toHaveBeenCalled();
         });
 
-        it('keeps its mapping and stays unfilled when MusicBrainz does not answer', async () => {
+        it('answers unavailable and stays unfilled when MusicBrainz does not answer', async () => {
             cacheHolds({});
             getMock.mockRejectedValue(Object.assign(new Error('timeout'), { transient: true }));
 
-            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ status: 'found', releaseGroupId: 'rg-cached' });
+            expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'unavailable' });
+            expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-cached' });
             expect(links()[0]).not.toHaveProperty('musicbrainz_release_id');
         });
     });
@@ -141,11 +142,13 @@ describe('getMusicBrainzIds', () => {
             expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-cached', musicbrainz_release_required: false });
         });
 
-        it('stays unmarked when MusicBrainz does not answer', async () => {
+        // Taken as not required, a remix would be searched with any release allowed
+        it('answers unavailable and stays unmarked when MusicBrainz does not answer', async () => {
             cacheHolds({ musicbrainz_release_id: 'rel-cached' });
             getMock.mockRejectedValue(Object.assign(new Error('timeout'), { transient: true }));
 
-            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseId: 'rel-cached' });
+            expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'unavailable' });
+            expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-cached' });
             expect(links()[0]).not.toHaveProperty('musicbrainz_release_required');
         });
     });
