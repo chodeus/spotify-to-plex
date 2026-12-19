@@ -18,9 +18,9 @@ const searchOf = (url: string) => {
 };
 const asked = () => getMock.mock.calls.map(([url]) => searchOf(url as string));
 
-const COLA_GROUP = 'release-group artist:"CAMELPHAT" AND releasegroup:"Cola \\(Robin Schulz Remix\\)"';
+const COLA_GROUP = String.raw`release-group artist:"CAMELPHAT" AND releasegroup:"Cola \(Robin Schulz Remix\)"`;
 const COLA_GROUP_LOOSE = 'release-group CAMELPHAT Cola (Robin Schulz Remix)';
-const COLA_RELEASE = 'release artist:"CAMELPHAT" AND release:"Cola \\(Robin Schulz Remix\\)"';
+const COLA_RELEASE = String.raw`release artist:"CAMELPHAT" AND release:"Cola \(Robin Schulz Remix\)"`;
 
 describe('getMusicBrainzIdsByTextSearch', () => {
     beforeEach(() => {
@@ -47,7 +47,7 @@ describe('getMusicBrainzIdsByTextSearch', () => {
 
     // MusicBrainz credits "Axwell Λ Ingrosso", which the fielded artist phrase does not reach
     it('finds the release through the loose query when the fielded one misses', async () => {
-        expect(await getMusicBrainzIdsByTextSearch('Axwell /\\ Ingrosso', 'Dream Bigger (Instrumental)')).toEqual({
+        expect(await getMusicBrainzIdsByTextSearch(String.raw`Axwell /\ Ingrosso`, 'Dream Bigger (Instrumental)')).toEqual({
             status: 'found',
             releaseGroupId: '3e4a194e-076b-4c94-883e-d4f25e80d66a',
             artistId: '00323ee1-05b6-4cf6-98c4-94f0701645d3',
@@ -55,10 +55,10 @@ describe('getMusicBrainzIdsByTextSearch', () => {
             releaseRequired: true
         });
         expect(asked()).toEqual([
-            'release-group artist:"Axwell /\\\\ Ingrosso" AND releasegroup:"Dream Bigger \\(Instrumental\\)"',
-            'release-group Axwell /\\ Ingrosso Dream Bigger (Instrumental)',
-            'release artist:"Axwell /\\\\ Ingrosso" AND release:"Dream Bigger \\(Instrumental\\)"',
-            'release Axwell /\\ Ingrosso Dream Bigger (Instrumental)'
+            String.raw`release-group artist:"Axwell /\\ Ingrosso" AND releasegroup:"Dream Bigger \(Instrumental\)"`,
+            String.raw`release-group Axwell /\ Ingrosso Dream Bigger (Instrumental)`,
+            String.raw`release artist:"Axwell /\\ Ingrosso" AND release:"Dream Bigger \(Instrumental\)"`,
+            String.raw`release Axwell /\ Ingrosso Dream Bigger (Instrumental)`
         ]);
     });
 
@@ -74,9 +74,9 @@ describe('getMusicBrainzIdsByTextSearch', () => {
     it('takes no release with the right title by another artist, or by the artist under another title', async () => {
         expect(await getMusicBrainzIdsByTextSearch('deadmau5', 'Escape (John Summit Remix)')).toEqual({ status: 'not-found' });
         expect(asked()).toEqual([
-            'release-group artist:"deadmau5" AND releasegroup:"Escape \\(John Summit Remix\\)"',
+            String.raw`release-group artist:"deadmau5" AND releasegroup:"Escape \(John Summit Remix\)"`,
             'release-group deadmau5 Escape (John Summit Remix)',
-            'release artist:"deadmau5" AND release:"Escape \\(John Summit Remix\\)"',
+            String.raw`release artist:"deadmau5" AND release:"Escape \(John Summit Remix\)"`,
             'release deadmau5 Escape (John Summit Remix)'
         ]);
     });
