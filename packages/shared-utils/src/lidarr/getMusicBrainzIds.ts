@@ -61,8 +61,8 @@ type MusicBrainzReleaseResponse = {
  * holds one. Most albums have no such relation, which is not a verdict on
  * whether MusicBrainz has the release group under its name.
  */
-async function lookupBySpotifyUrl(spotifyAlbumId: string): Promise<MusicBrainzLookup> {
-    try {
+function lookupBySpotifyUrl(spotifyAlbumId: string): Promise<MusicBrainzLookup> {
+    return answered(async () => {
         const urlApiUrl = `https://musicbrainz.org/ws/2/url?resource=https://open.spotify.com/album/${spotifyAlbumId}&fmt=json&inc=release-rels`;
         const urlResponse = await musicBrainzGet<MusicBrainzUrlResponse>(urlApiUrl);
 
@@ -73,24 +73,29 @@ async function lookupBySpotifyUrl(spotifyAlbumId: string): Promise<MusicBrainzLo
         if (!releaseRelation?.release)
             return { status: 'not-found' };
 
-        const releaseId = releaseRelation.release.id;
+        return lookupRelease(releaseRelation.release.id);
+    });
+}
 
-        const releaseApiUrl = `https://musicbrainz.org/ws/2/release/${releaseId}?inc=release-groups+artist-credits&fmt=json`;
-        const releaseResponse = await musicBrainzGet<MusicBrainzReleaseResponse>(releaseApiUrl);
+/** The release's group and artist as MusicBrainz has them now, and whether no other release of the group will do. */
+async function lookupRelease(releaseId: string): Promise<MusicBrainzLookup> {
+    const releaseApiUrl = `https://musicbrainz.org/ws/2/release/${releaseId}?inc=release-groups+artist-credits&fmt=json`;
+    const releaseResponse = await musicBrainzGet<MusicBrainzReleaseResponse>(releaseApiUrl);
 
-        const { title, 'release-group': releaseGroup, 'artist-credit': credits } = releaseResponse.data;
-        const artistId = credits?.[0]?.artist?.id;
-        if (!releaseGroup?.id || !artistId)
-            return { status: 'not-found' };
-
-        return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: isOtherRecording(title, releaseGroup.title) };
-
-    } catch (error: unknown) {
-        if (isTransientError(error))
-            return { status: 'unavailable' };
-
-        // A 404 is the ordinary case here: no Spotify URL is on file
+    const { title, 'release-group': releaseGroup, 'artist-credit': credits } = releaseResponse.data;
+    const artistId = credits?.[0]?.artist?.id;
+    if (!releaseGroup?.id || !artistId)
         return { status: 'not-found' };
+
+    return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: isOtherRecording(title, releaseGroup.title) };
+}
+
+async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
+    try {
+        return await ask();
+    } catch (error: unknown) {
+        // A 404 is the ordinary case for the URL lookup: no Spotify URL is on file
+        return isTransientError(error) ? { status: 'unavailable' } : { status: 'not-found' };
     }
 }
 
@@ -99,9 +104,15 @@ export type GetMusicBrainzIdsOptions = {
     recheckMiss?: boolean;
 };
 
-/** Drops the album's cached mapping, so its next lookup asks MusicBrainz again. */
-export function forgetMusicBrainzIds(spotifyAlbumId: string) {
-    getMusicBrainzCache().remove(spotifyAlbumId);
+/** Unmarks the album's cached release, so its next lookup asks MusicBrainz which group holds it now. */
+export function recheckMusicBrainzRelease(spotifyAlbumId: string) {
+    const cache = getMusicBrainzCache();
+    const cached = cache.get(spotifyAlbumId);
+    if (!cached?.musicbrainz_release_id)
+        return;
+
+    const { musicbrainz_release_required: _required, cached_at: _cachedAt, ...unmarked } = cached;
+    cache.add(unmarked);
 }
 
 /**
@@ -171,9 +182,14 @@ function cacheEntry(spotifyAlbumId: string, found: Found) {
     };
 }
 
-/** An entry cached before releases or their flag were kept: one URL lookup fills them in, and keeps its mapping when no URL is on file. */
+/** An entry with no release or no flag (cached before they were kept, or marked for a recheck): MusicBrainz fills them in. */
 async function fillRelease(cache: ReturnType<typeof getMusicBrainzCache>, cached: MusicBrainzAlbumCache): Promise<MusicBrainzLookup> {
-    const direct = await lookupBySpotifyUrl(cached.spotify_album_id);
+    const releaseId = cached.musicbrainz_release_id;
+    let direct = await lookupBySpotifyUrl(cached.spotify_album_id);
+    // With no URL on file, the release itself still says whether it is another recording: a name search would not
+    if (direct.status === 'not-found' && releaseId)
+        direct = await answered(() => lookupRelease(releaseId));
+
     // Left unfilled for the next run: the cached mapping cannot say whether a release must be pinned
     if (direct.status === 'unavailable')
         return direct;

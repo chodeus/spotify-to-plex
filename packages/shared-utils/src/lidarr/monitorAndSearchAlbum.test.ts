@@ -229,23 +229,23 @@ describe('monitorAndSearchAlbum', () => {
         // A search with any release allowed would fetch the original
         it.each([
             ['Lidarr has not loaded the releases', { title: 'Cola', anyReleaseOk: true, releases: cola }, 'rel-remix',
-                "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched"],
+                { message: "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" }],
             ["it is not in Lidarr's list", emptyCola, 'rel-elsewhere',
-                "Spotify's release is a different recording, and Lidarr's metadata does not list it"],
+                { message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true }],
             ['the album has files of another release', { ...emptyCola, statistics: { trackFileCount: 1, totalTrackCount: 2 } }, 'rel-remix',
-                'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched'],
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }],
             ['the album is complete with another release', { ...emptyCola, statistics: { trackFileCount: 2, totalTrackCount: 2 } }, 'rel-remix',
-                'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched'],
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }],
             ['the album is pinned to another release, even by hand', { ...emptyCola, anyReleaseOk: false }, 'rel-remix',
-                'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched']
-        ])('is not searched when %s', async (_case, album, releaseId, message) => {
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }]
+        ])('is not searched when %s', async (_case, album, releaseId, refusal) => {
             lidarrHas(album);
 
             const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required(releaseId));
 
             expect(putMock).not.toHaveBeenCalled();
             expect(searched()).toBe(false);
-            expect(outcome).toEqual({ success: false, message });
+            expect(outcome).toEqual({ success: false, ...refusal });
         });
 
         it('counts as complete when Lidarr holds every track of it', async () => {

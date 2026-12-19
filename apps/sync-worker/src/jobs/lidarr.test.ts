@@ -190,14 +190,16 @@ describe('syncLidarr with an original and its remix in one release group', () =>
     }, 20_000);
 
     // MusicBrainz may have moved the remix to a group of its own since it was cached
-    it("drops the remix's cached mapping when Lidarr's album does not list its release", async () => {
+    it("marks the remix's cached release for a recheck when Lidarr's album does not list it", async () => {
         album.releases = album.releases.filter(release => release.foreignReleaseId !== 'rel-remix');
 
         await syncLidarr();
 
         expect(logged().find(({ album_name }) => album_name === 'Cola (Robin Schulz Remix)')).toMatchObject({ status: 'not_found', error: RELEASE_NOT_LISTED_MESSAGE });
         const cached = JSON.parse(readFileSync(join(dir, 'album_musicbrainz_links.json'), 'utf8')) as { spotify_album_id: string }[];
-        expect(cached.map(({ spotify_album_id }) => spotify_album_id)).toEqual([ORIGINAL]);
+        const remix = cached.find(({ spotify_album_id }) => spotify_album_id === REMIX);
+        expect(remix).toMatchObject({ musicbrainz_release_id: 'rel-remix' });
+        expect(remix).not.toHaveProperty('musicbrainz_release_required');
     }, 20_000);
 });
 

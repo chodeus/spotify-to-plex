@@ -12,7 +12,7 @@ import { clearSyncTypeLogs } from "../utils/clearSyncTypeLogs";
 import { completeSyncType } from "../utils/completeSyncType";
 import { errorSyncType } from "../utils/errorSyncType";
 import { updateSyncTypeProgress } from "../utils/updateSyncTypeProgress";
-import { forgetMusicBrainzIds, getMusicBrainzIds } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
+import { recheckMusicBrainzRelease, getMusicBrainzIds } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
 import { musicBrainzDownForMs } from "@spotify-to-plex/shared-utils/lidarr/utils/musicBrainzGet";
 import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLidarrAlbum";
 import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
@@ -272,7 +272,7 @@ async function runLidarr() {
                 const outcome = await addOrMonitorAlbum(lidarrAlbum, release, settings, apiKey, artistAlbums.get(lidarrAlbum.artist.foreignArtistId));
 
                 if (outcome.releaseNotListed)
-                    forgetMusicBrainzIds(album.spotify_album_id);
+                    recheckMusicBrainzRelease(album.spotify_album_id);
 
                 if (outcome.result === 'not_found') {
                     // Lidarr knows the album but has no releases for it: the metadata lag, or releases with no status

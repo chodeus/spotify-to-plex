@@ -65,7 +65,7 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: 
     // Its own read decides the pin and says what happened, even if the wait gave up just before Lidarr finished
     const outcome = await monitorAndSearchAlbum(lidarrAlbum.foreignAlbumId, settings.url, apiKey, release);
 
-    return { result: added.result, ok: outcome.success, message: outcome.message, ...(outcome.message === RELEASE_NOT_LISTED_MESSAGE ? { releaseNotListed: true } : {}) };
+    return { result: added.result, ok: outcome.success, message: outcome.message, ...(outcome.releaseNotListed ? { releaseNotListed: true } : {}) };
 }
 
 async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[], required: boolean): Promise<AddResult> {

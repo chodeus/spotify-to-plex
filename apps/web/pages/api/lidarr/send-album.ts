@@ -1,7 +1,7 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { getLidarrSettings } from '@spotify-to-plex/plex-config/functions/getLidarrSettings';
 import { addOrMonitorAlbum } from '@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum';
-import { forgetMusicBrainzIds, getMusicBrainzIds } from '@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds';
+import { recheckMusicBrainzRelease, getMusicBrainzIds } from '@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds';
 import { lookupLidarrAlbum } from '@spotify-to-plex/shared-utils/lidarr/lookupLidarrAlbum';
 import { clearUnmapped, touchAwaitingLidarr, touchMissingReleaseStatus, touchUnmapped, updateUnmappedAlbums } from '@spotify-to-plex/shared-utils/lidarr/unmappedAlbums';
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -85,7 +85,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             const { result, ok, message, releasesWithoutStatus, releaseNotListed } = outcome;
 
             if (releaseNotListed)
-                forgetMusicBrainzIds(spotify_album_id);
+                recheckMusicBrainzRelease(spotify_album_id);
 
             if (result === 'not_found' && releasesWithoutStatus?.length)
                 updateUnmappedAlbums(list => touchMissingReleaseStatus(list, spotify_album_id, releasesWithoutStatus));

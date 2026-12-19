@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { musicBrainzGet } from './utils/musicBrainzGet';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
-import { forgetMusicBrainzIds, getMusicBrainzIds } from './getMusicBrainzIds';
+import { getMusicBrainzIds, recheckMusicBrainzRelease } from './getMusicBrainzIds';
 
 vi.mock('./utils/musicBrainzGet', () => ({ musicBrainzGet: vi.fn() }));
 vi.mock('./getMusicBrainzIdsByTextSearch', () => ({ getMusicBrainzIdsByTextSearch: vi.fn() }));
@@ -24,6 +24,16 @@ function musicBrainzLinks(releaseId: string | null, releaseGroupId = 'rg-url', r
         }
 
         return { data: { id: releaseId, title: releaseTitle, 'release-group': { id: releaseGroupId, title: groupTitle }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
+    });
+}
+
+// No Spotify URL on file: only the release lookup answers, or nothing does
+function noUrlOnFile(release?: { title: string; groupTitle: string }) {
+    getMock.mockImplementation(async (url: string) => {
+        if (url.includes('/ws/2/url?') || !release)
+            throw Object.assign(new Error('Request failed with status code 404'), { transient: false });
+
+        return { data: { title: release.title, 'release-group': { id: 'rg-now', title: release.groupTitle }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
     });
 }
 
@@ -87,14 +97,28 @@ describe('getMusicBrainzIds', () => {
     });
 
     // MusicBrainz moves a remix from the original single's group to one of its own
-    it('asks MusicBrainz again for an album whose mapping was dropped, and caches the answer', async () => {
+    it('asks MusicBrainz which group holds a release marked for a recheck, and caches the answer', async () => {
         cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
         musicBrainzLinks('rel-remix', 'rg-remix', 'Cola (Robin Schulz remix)', 'Cola (Robin Schulz remix)');
 
-        forgetMusicBrainzIds('sp-1');
+        recheckMusicBrainzRelease('sp-1');
 
         expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-remix', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: false });
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_required: false })]);
+    });
+
+    // A miss cached before the mapping, or a name search's original, would have it searched with any release
+    it('rechecks a marked release through the release itself when no URL is on file, not by a cached miss or by name', async () => {
+        cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
+        writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify([{ spotify_album_id: 'sp-1', cached_at: Date.now() }]));
+        noUrlOnFile({ title: 'Cola (Robin Schulz remix)', groupTitle: 'Cola' });
+
+        recheckMusicBrainzRelease('sp-1');
+
+        expect(await getMusicBrainzIds('sp-1', 'CamelPhat', 'Cola (Robin Schulz Remix)')).toEqual({ status: 'found', releaseGroupId: 'rg-now', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: true });
+        expect(getMock).toHaveBeenCalledWith(expect.stringContaining('/ws/2/release/rel-remix?'));
+        expect(textSearchMock).not.toHaveBeenCalled();
+        expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true })]);
     });
 
     it('serves a cached "no release" without asking MusicBrainz', async () => {
@@ -145,9 +169,17 @@ describe('getMusicBrainzIds', () => {
             expect(getMock).not.toHaveBeenCalled();
         });
 
-        it('keeps its release, marked not required, when no URL is on file any more', async () => {
+        it('is marked by the release itself when no URL is on file any more', async () => {
+            cacheHolds({ musicbrainz_release_id: 'rel-remix' });
+            noUrlOnFile({ title: 'Cola (Robin Schulz remix)', groupTitle: 'Cola' });
+
+            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseGroupId: 'rg-now', releaseId: 'rel-remix', releaseRequired: true });
+            expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
+        });
+
+        it('keeps its release, marked not required, when MusicBrainz has neither its URL nor the release', async () => {
             cacheHolds({ musicbrainz_release_id: 'rel-cached' });
-            musicBrainzLinks(null);
+            noUrlOnFile();
 
             expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseGroupId: 'rg-cached', releaseId: 'rel-cached', releaseRequired: false });
             expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-cached', musicbrainz_release_required: false });
