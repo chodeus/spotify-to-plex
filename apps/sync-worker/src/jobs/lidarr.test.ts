@@ -13,7 +13,7 @@ const postMock = axios.post as unknown as Mock;
 const putMock = axios.put as unknown as Mock;
 
 const { syncLidarr } = await import('./lidarr');
-const { clearUnmapped, setUnmappedDismissed, updateUnmappedAlbums } = await import('@spotify-to-plex/shared-utils/lidarr/unmappedAlbums');
+const { clearUnmapped, recordUnmapped, setUnmappedDismissed, updateUnmappedAlbums } = await import('@spotify-to-plex/shared-utils/lidarr/unmappedAlbums');
 const { RELEASE_NOT_LISTED_MESSAGE } = await import('@spotify-to-plex/shared-utils/lidarr/monitorAndSearchAlbum');
 
 const W = '4aawyAB9vmqN3uQ7FjRGTy';
@@ -283,6 +283,16 @@ describe('syncLidarr and the rows of releases Lidarr cannot pin', () => {
         lidarrDown = false;
         await syncLidarr();
         expect(readList()[ORIGINAL]).toMatchObject({ stage: 'shared_album', dismissed: true });
+    }, 60_000);
+
+    // MusicBrainz answered: "Import with Harmony" would make a duplicate
+    it('drops a "not in MusicBrainz" row once MusicBrainz has the album, though Lidarr then fails', async () => {
+        updateUnmappedAlbums(list => recordUnmapped(list, { spotify_album_id: ORIGINAL, artist_name: 'CAMELPHAT', album_name: 'Cola' }));
+
+        lidarrDown = true;
+        await syncLidarr();
+
+        expect(readList()).not.toHaveProperty(ORIGINAL);
     }, 60_000);
 
     it('lists a remix release with no status as such, and keeps that row while MusicBrainz cannot say', async () => {

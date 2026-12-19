@@ -16,7 +16,7 @@ import { recheckMusicBrainzRelease, getMusicBrainzIds } from "@spotify-to-plex/s
 import { musicBrainzDownForMs } from "@spotify-to-plex/shared-utils/lidarr/utils/musicBrainzGet";
 import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLidarrAlbum";
 import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
-import { clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
+import { clearMissingFromMusicBrainz, clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 
 // Outage waits per run, never reset: an album answered from the cache says nothing about MusicBrainz
@@ -274,12 +274,14 @@ async function runLidarr() {
                 if (outcome.releaseNotListed)
                     await recheckMusicBrainzRelease(album.spotify_album_id);
 
-                // Listed when Lidarr cannot take it, dropped once it has; a failure says nothing, so the row stays as it was
+                // Listed when Lidarr cannot take it, dropped once it has; a failure says nothing about Lidarr, only that MusicBrainz has it
                 const { listing } = outcome;
                 if (listing)
                     updateUnmappedAlbums(list => recordListing(list, album, listing));
                 else if (outcome.ok)
                     updateUnmappedAlbums(list => clearUnmapped(list, album.spotify_album_id));
+                else
+                    updateUnmappedAlbums(list => clearMissingFromMusicBrainz(list, album.spotify_album_id));
 
                 if (outcome.result === 'not_found') {
                     albumLog.status = 'not_found';

@@ -25,9 +25,9 @@ const Page: NextPage = () => {
                             then give it 2-3 hours: Lidarr only sees a new MusicBrainz entry once its metadata server picks it up.
                             Until then the album shows as waiting for Lidarr; the next sync, or a retry, sends it.
                             An album marked &quot;No release status&quot; is in MusicBrainz, but Lidarr skips releases with no
-                            status: set it on each release, then allow the same 2-3 hours. One marked &quot;Shares a Lidarr album&quot; is in
-                            one MusicBrainz release group with another recording of it, such as a remix, and Lidarr holds one release per
-                            album: give the remix a release group of its own there.
+                            status: set it on each release, then allow the same 2-3 hours. One marked &quot;Shares a Lidarr album&quot; was not
+                            searched because Lidarr's album holds another of its releases, and Lidarr holds one per album: if one is a remix
+                            of the other, give the remix a release group of its own in MusicBrainz, otherwise pick the release in Lidarr.
                         </Typography>
                         <UnmappedAlbums />
                     </Paper>

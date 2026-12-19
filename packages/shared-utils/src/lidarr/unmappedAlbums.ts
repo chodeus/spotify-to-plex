@@ -111,6 +111,13 @@ export function touchListing(list: UnmappedAlbums, spotifyAlbumId: string | unde
     return existing ? record(list, existing, listing, now) : list;
 }
 
+/** Drops a row that says MusicBrainz lacks the album, once it has it; any other row stays. */
+export function clearMissingFromMusicBrainz(list: UnmappedAlbums, spotifyAlbumId: string | undefined): UnmappedAlbums {
+    const existing = listedUnmapped(list, spotifyAlbumId);
+
+    return existing && (existing.stage ?? 'musicbrainz') === 'musicbrainz' ? clearUnmapped(list, spotifyAlbumId) : list;
+}
+
 /** Drops the album: Lidarr has taken it. */
 export function clearUnmapped(list: UnmappedAlbums, spotifyAlbumId: string | undefined): UnmappedAlbums {
     if (!spotifyAlbumId || !listedUnmapped(list, spotifyAlbumId))

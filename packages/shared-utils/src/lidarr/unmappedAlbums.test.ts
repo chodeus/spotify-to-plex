@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, setUnmappedDismissed, touchAwaitingLidarr, touchListing, touchUnmapped, updateUnmappedAlbums } from './unmappedAlbums';
+import { clearMissingFromMusicBrainz, clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, setUnmappedDismissed, touchAwaitingLidarr, touchListing, touchUnmapped, updateUnmappedAlbums } from './unmappedAlbums';
 
 const ID = '72PfrevnGAsfQXknMYKGVu';
 const OTHER = '4aawyAB9vmqN3uQ7FjRGTy';
@@ -96,6 +96,25 @@ describe('clearUnmapped', () => {
         const list = recordUnmapped(recordUnmapped({}, deathwish), { ...deathwish, spotify_album_id: OTHER });
         expect(Object.keys(clearUnmapped(list, ID))).toEqual([OTHER]);
         expect(clearUnmapped(list, undefined)).toBe(list);
+    });
+});
+
+describe('clearMissingFromMusicBrainz', () => {
+    const { [ID]: legacy } = recordUnmapped({}, deathwish, 100);
+    const { stage: _stage, ...noStage } = legacy;
+
+    it.each([
+        ['missing from MusicBrainz', recordUnmapped({}, deathwish, 100)],
+        ['listed before rows had a stage', { [ID]: noStage }]
+    ])('drops a row %s', (_label, list) => {
+        expect(clearMissingFromMusicBrainz(list, ID)).toEqual({});
+    });
+
+    it.each([
+        ['waiting for Lidarr', recordAwaitingLidarr({}, deathwish, 100)],
+        ['sharing a Lidarr album', recordListing({}, deathwish, { stage: 'shared_album', held_release: 'Cola', musicbrainz_release_group_id: 'rg-1' }, 100)]
+    ])('keeps a row %s', (_label, list) => {
+        expect(clearMissingFromMusicBrainz(list, ID)).toBe(list);
     });
 });
 

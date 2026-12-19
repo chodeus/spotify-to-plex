@@ -71,7 +71,7 @@ function UnmappedAlbumRow(props: RowProps) {
                         </Tooltip>
                     ) : null}
                     {sharedAlbum ? (
-                        <Tooltip title={`Lidarr's album is set to the release "${album.held_release ?? ''}" and holds one release per album. A remix MusicBrainz files in another single's release group needs a group of its own there; Lidarr then adds it as an album of its own.`}>
+                        <Tooltip title={`Lidarr's album is set to the release "${album.held_release ?? ''}" and holds one release per album, so this one was not searched. If the two are different recordings, such as a remix and its original, give the remix a release group of its own in MusicBrainz; otherwise set the album in Lidarr to the release you want.`}>
                             <Chip size="small" color="warning" label="Shares a Lidarr album" sx={{ cursor: 'help' }} />
                         </Tooltip>
                     ) : null}
