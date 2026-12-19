@@ -8,7 +8,7 @@ vi.mock('./utils/musicBrainzGet', () => ({ musicBrainzGet: vi.fn() }));
 
 const getMock = musicBrainzGet as unknown as Mock;
 
-// MusicBrainz's answers of 2026-12-18 (UTC), keyed by entity and query, cut to the fields the search reads
+// MusicBrainz's answers recorded live, keyed by entity and query, cut to the fields the search reads
 const answers: Record<string, unknown> = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures/musicBrainzTextSearch.json'), 'utf8'));
 
 const searchOf = (url: string) => {
