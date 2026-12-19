@@ -66,7 +66,7 @@ function UnmappedAlbumRow(props: RowProps) {
                         </Tooltip>
                     ) : null}
                     {missingStatus ? (
-                        <Tooltip title="MusicBrainz has this album, but none of its releases has a status, and Lidarr's metadata leaves those out. Set the status (usually Official) on each release; Lidarr sees it 2-3 hours later.">
+                        <Tooltip title="MusicBrainz has this album, but the releases it needs have no status, and Lidarr's metadata leaves those out. Set the status (usually Official) on each one linked here; Lidarr sees it 2-3 hours later.">
                             <Chip size="small" color="warning" label="No release status" sx={{ cursor: 'help' }} />
                         </Tooltip>
                     ) : null}

@@ -1,6 +1,6 @@
 /**
  * 'musicbrainz': no MusicBrainz entry, import it; 'lidarr': in MusicBrainz, not yet on Lidarr's metadata server;
- * 'release_status': in MusicBrainz, but no release has a status, so Lidarr's metadata leaves them all out.
+ * 'release_status': in MusicBrainz, but the releases it needs have no status, which Lidarr's metadata leaves out.
  * 'shared_album': Lidarr's album holds another release of its group, and Lidarr holds one release per album.
  */
 export type UnmappedStage = 'musicbrainz' | 'lidarr' | 'release_status' | 'shared_album';
