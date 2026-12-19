@@ -104,15 +104,15 @@ export type GetMusicBrainzIdsOptions = {
     recheckMiss?: boolean;
 };
 
-/** Unmarks the album's cached release, so its next lookup asks MusicBrainz which group holds it now. */
-export function recheckMusicBrainzRelease(spotifyAlbumId: string) {
-    const cache = getMusicBrainzCache();
-    const cached = cache.get(spotifyAlbumId);
-    if (!cached?.musicbrainz_release_id)
+/** Asks MusicBrainz which group holds the album's cached release now, and caches that; keeps the entry when it cannot say. */
+export async function recheckMusicBrainzRelease(spotifyAlbumId: string) {
+    const releaseId = getMusicBrainzCache().get(spotifyAlbumId)?.musicbrainz_release_id;
+    if (!releaseId)
         return;
 
-    const { musicbrainz_release_required: _required, cached_at: _cachedAt, ...unmarked } = cached;
-    cache.add(unmarked);
+    const found = await answered(() => lookupRelease(releaseId));
+    if (found.status === 'found')
+        getMusicBrainzCache().add(cacheEntry(spotifyAlbumId, found));
 }
 
 /**
@@ -182,7 +182,7 @@ function cacheEntry(spotifyAlbumId: string, found: Found) {
     };
 }
 
-/** An entry with no release or no flag (cached before they were kept, or marked for a recheck): MusicBrainz fills them in. */
+/** An entry cached before releases or their flag were kept: MusicBrainz fills them in. */
 async function fillRelease(cache: ReturnType<typeof getMusicBrainzCache>, cached: MusicBrainzAlbumCache): Promise<MusicBrainzLookup> {
     const releaseId = cached.musicbrainz_release_id;
     let direct = await lookupBySpotifyUrl(cached.spotify_album_id);

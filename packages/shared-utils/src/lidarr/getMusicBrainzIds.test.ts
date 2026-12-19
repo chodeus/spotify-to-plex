@@ -97,26 +97,26 @@ describe('getMusicBrainzIds', () => {
     });
 
     // MusicBrainz moves a remix from the original single's group to one of its own
-    it('asks MusicBrainz which group holds a release marked for a recheck, and caches the answer', async () => {
+    it('caches the group that holds a rechecked release now', async () => {
         cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
         musicBrainzLinks('rel-remix', 'rg-remix', 'Cola (Robin Schulz remix)', 'Cola (Robin Schulz remix)');
 
-        recheckMusicBrainzRelease('sp-1');
+        await recheckMusicBrainzRelease('sp-1');
 
         expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-remix', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: false });
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_required: false })]);
     });
 
-    // A miss cached before the mapping, or a name search's original, would have it searched with any release
-    it('rechecks a marked release through the release itself when no URL is on file, not by a cached miss or by name', async () => {
+    // Taken as not required, or answered by a cached miss or a name search's original, it would be searched with any release
+    it('keeps a rechecked release required when MusicBrainz cannot say which group holds it', async () => {
         cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
         writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify([{ spotify_album_id: 'sp-1', cached_at: Date.now() }]));
-        noUrlOnFile({ title: 'Cola (Robin Schulz remix)', groupTitle: 'Cola' });
+        noUrlOnFile();
 
-        recheckMusicBrainzRelease('sp-1');
+        await recheckMusicBrainzRelease('sp-1');
 
-        expect(await getMusicBrainzIds('sp-1', 'CamelPhat', 'Cola (Robin Schulz Remix)')).toEqual({ status: 'found', releaseGroupId: 'rg-now', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: true });
         expect(getMock).toHaveBeenCalledWith(expect.stringContaining('/ws/2/release/rel-remix?'));
+        expect(await getMusicBrainzIds('sp-1', 'CamelPhat', 'Cola (Robin Schulz Remix)')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: 'rel-remix', releaseRequired: true });
         expect(textSearchMock).not.toHaveBeenCalled();
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true })]);
     });

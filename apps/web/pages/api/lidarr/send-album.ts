@@ -85,7 +85,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             const { result, ok, message, releasesWithoutStatus, releaseNotListed } = outcome;
 
             if (releaseNotListed)
-                recheckMusicBrainzRelease(spotify_album_id);
+                await recheckMusicBrainzRelease(spotify_album_id);
 
             if (result === 'not_found' && releasesWithoutStatus?.length)
                 updateUnmappedAlbums(list => touchMissingReleaseStatus(list, spotify_album_id, releasesWithoutStatus));

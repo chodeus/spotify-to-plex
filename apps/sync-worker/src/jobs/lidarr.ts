@@ -272,7 +272,7 @@ async function runLidarr() {
                 const outcome = await addOrMonitorAlbum(lidarrAlbum, release, settings, apiKey, artistAlbums.get(lidarrAlbum.artist.foreignArtistId));
 
                 if (outcome.releaseNotListed)
-                    recheckMusicBrainzRelease(album.spotify_album_id);
+                    await recheckMusicBrainzRelease(album.spotify_album_id);
 
                 if (outcome.result === 'not_found') {
                     // Lidarr knows the album but has no releases for it: the metadata lag, or releases with no status
