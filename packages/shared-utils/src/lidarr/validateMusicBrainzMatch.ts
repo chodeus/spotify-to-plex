@@ -1,6 +1,7 @@
 import { albumBaseTitle, albumEdition } from '../music/albumBaseTitle';
 import { compareTitles } from '../music/compareTitles';
 import { createSearchString } from '../music/createSearchString';
+import { sameBaseTitle } from '../music/isOtherRecording';
 
 const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
@@ -37,5 +38,6 @@ export function validateMusicBrainzMatch(artistName: string, albumName: string, 
     if (album.live && !mbSecondaryTypes.includes('Live'))
         return false;
 
-    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && similar(album.base, mbAlbum, threshold);
+    // The same title with "&" for "and" scores under the threshold once "&" is dropped
+    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && (sameBaseTitle(album.base, mbAlbum) || similar(album.base, mbAlbum, threshold));
 }

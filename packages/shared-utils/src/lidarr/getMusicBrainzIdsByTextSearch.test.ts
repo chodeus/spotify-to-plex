@@ -118,12 +118,13 @@ describe('getMusicBrainzIdsByTextSearch', () => {
     // A transliteration or translation of a release in its group, which Lidarr's metadata leaves out
     it('keeps no release for a pseudo-release, whatever its title', async () => {
         const recorded = getMock.getMockImplementation();
+        const found = answers[COLA_RELEASE] as { releases: object[] };
+        // Both release queries find the remix release, as a pseudo-release
         getMock.mockImplementation(async (url: string) => {
-            const answer = await recorded?.(url);
-            if (searchOf(url) !== COLA_RELEASE)
-                return answer;
+            if (!searchOf(url).startsWith('release '))
+                return recorded?.(url);
 
-            return { data: { ...answer.data, releases: answer.data.releases.map((release: object) => ({ ...release, status: 'Pseudo-Release' })) } };
+            return { data: { ...found, releases: found.releases.map(release => ({ ...release, status: 'Pseudo-Release' })) } };
         });
 
         expect(await getMusicBrainzIdsByTextSearch('CAMELPHAT', 'Cola (Robin Schulz Remix)')).toEqual({
@@ -166,6 +167,27 @@ describe('getMusicBrainzIdsByTextSearch', () => {
             expect(await getMusicBrainzIdsByTextSearch('Artist', 'Wake Me Up When September Ends (Dub)')).toEqual({
                 status: 'found', releaseGroupId: 'rg-original', artistId: 'ar-1', releaseId: 'rel-dub', releaseRequired: true
             });
+        });
+
+        // The fielded query misses the Official release's credit, the loose one finds it
+        it('lets an exact Official release a later search finds beat an exact bootleg', async () => {
+            const bootleg = { ...dub, id: 'rel-bootleg', status: 'Bootleg' };
+            getMock.mockImplementation(async (url: string) => {
+                const search = searchOf(url);
+                if (search.startsWith('release-group '))
+                    return { data: { 'release-groups': [] } };
+
+                return { data: { releases: search.includes(' AND ') ? [bootleg] : [bootleg, dub] } };
+            });
+
+            expect(await getMusicBrainzIdsByTextSearch('Artist', 'Wake Me Up When September Ends (Dub)')).toMatchObject({ releaseId: 'rel-dub' });
+        });
+
+        it('keeps an exact bootleg over a near Official title', async () => {
+            const bootleg = { ...dub, id: 'rel-bootleg', status: 'Bootleg' };
+            answer([bootleg]);
+
+            expect(await getMusicBrainzIdsByTextSearch('Artist', 'Wake Me Up When September Ends (Dub)')).toMatchObject({ releaseId: 'rel-bootleg' });
         });
 
         it('is kept when no later search has the exact title', async () => {
