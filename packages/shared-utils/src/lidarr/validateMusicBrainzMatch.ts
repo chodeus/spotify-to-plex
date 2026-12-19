@@ -20,8 +20,10 @@ const folded = (name: string) => name.normalize('NFKC')
     .trim();
 
 // Under two letters once normalised ("4", "+", "MØ", "Кино") there is nothing to score, so only the same name matches
+const scorable = (name: string) => createSearchString(name).length >= 2;
+
 function similar(a: string, b: string, threshold: number) {
-    if (createSearchString(a).length < 2 || createSearchString(b).length < 2)
+    if (!scorable(a) || !scorable(b))
         return folded(a) === folded(b);
 
     return compareTitles(a, b).similarity >= threshold;
@@ -38,6 +40,8 @@ export function validateMusicBrainzMatch(artistName: string, albumName: string, 
     if (album.live && !mbSecondaryTypes.includes('Live'))
         return false;
 
-    // The same title with "&" for "and" scores under the threshold once "&" is dropped
-    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && (sameBaseTitle(album.base, mbAlbum) || similar(album.base, mbAlbum, threshold));
+    // The same title with "&" for "and" scores under the threshold once "&" is dropped; "+" and "=" both fold to nothing
+    const sameTitle = scorable(album.base) && sameBaseTitle(album.base, mbAlbum);
+
+    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && (sameTitle || similar(album.base, mbAlbum, threshold));
 }

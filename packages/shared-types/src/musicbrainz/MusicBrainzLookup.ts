@@ -5,7 +5,7 @@
  */
 export type MusicBrainzLookup =
     // releaseId: the release Spotify's album URL is linked to, or the name search's release that is another recording;
-    // absent when a release group matched. releaseRequired: that release is another recording than its group's title, so no other will do
+    // absent when a release group matched. releaseRequired: that release is another recording than its group's title, so no other will do (never a pseudo-release)
     | { status: 'found'; releaseGroupId: string; artistId: string; releaseId?: string; releaseRequired?: boolean }
     | { status: 'not-found' }
     | { status: 'unavailable' };

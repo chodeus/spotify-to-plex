@@ -14,6 +14,12 @@ describe('validateMusicBrainzMatch', () => {
         expect(validateMusicBrainzMatch('Artist', 'Love and Hate (Remix)', ['Artist'], 'Love & Hate (Remix)')).toBe(true);
     });
 
+    // Ed Sheeran's albums: titles of one symbol, which the "&" rule must not read as equal
+    it('tells apart titles that are each one symbol', () => {
+        expect(validateMusicBrainzMatch('Ed Sheeran', '=', ['Ed Sheeran'], '+')).toBe(false);
+        expect(validateMusicBrainzMatch('Ed Sheeran', '÷ (Deluxe)', ['Ed Sheeran'], '÷')).toBe(true);
+    });
+
     it('accepts any credited name for the artist', () => {
         expect(validateMusicBrainzMatch('Kanye West', 'Late Registration', ['Kanye West', 'Ye'], 'Late Registration')).toBe(true);
         expect(validateMusicBrainzMatch('Ye', 'Late Registration', ['Kanye West', 'Ye'], 'Late Registration')).toBe(true);
