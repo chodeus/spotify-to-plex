@@ -1,6 +1,7 @@
 import { albumBaseTitle, albumEdition } from '../music/albumBaseTitle';
 import { compareTitles } from '../music/compareTitles';
 import { createSearchString } from '../music/createSearchString';
+import { sameBaseTitle } from '../music/isOtherRecording';
 
 const NUMBER_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
 const ROMAN = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
@@ -19,8 +20,11 @@ const folded = (name: string) => name.normalize('NFKC')
     .trim();
 
 // Under two letters once normalised ("4", "+", "MØ", "Кино") there is nothing to score, so only the same name matches
+const scorable = (name: string) => createSearchString(name).length >= 2;
+const hasWords = (title: string) => /[\p{L}\p{N}]/u.test(title);
+
 function similar(a: string, b: string, threshold: number) {
-    if (createSearchString(a).length < 2 || createSearchString(b).length < 2)
+    if (!scorable(a) || !scorable(b))
         return folded(a) === folded(b);
 
     return compareTitles(a, b).similarity >= threshold;
@@ -37,5 +41,8 @@ export function validateMusicBrainzMatch(artistName: string, albumName: string, 
     if (album.live && !mbSecondaryTypes.includes('Live'))
         return false;
 
-    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && similar(album.base, mbAlbum, threshold);
+    // The same title with "&" for "and" scores under the threshold once "&" is dropped; "+" and "=" both fold to nothing
+    const sameTitle = hasWords(album.base) && hasWords(mbAlbum) && sameBaseTitle(album.base, mbAlbum);
+
+    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && (sameTitle || similar(album.base, mbAlbum, threshold));
 }

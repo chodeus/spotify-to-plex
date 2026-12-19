@@ -1,12 +1,13 @@
 import axios from 'axios';
 import type { LidarrAddAlbumRequest } from '@spotify-to-plex/shared-types/lidarr/LidarrAddAlbumRequest';
+import type { UnmappedListing } from '@spotify-to-plex/shared-types/lidarr/UnmappedListing';
 import type { LidarrLookupResult } from '@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult';
 import type { MusicBrainzLookup } from '@spotify-to-plex/shared-types/musicbrainz/MusicBrainzLookup';
 import { LIDARR_TIMEOUT_MS } from './utils/lidarrTimeout';
 import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum } from './getLidarrAlbum';
 import { monitorAndSearchAlbum, RELEASE_NOT_LISTED_MESSAGE } from './monitorAndSearchAlbum';
-import { getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
+import { getReleaseStatus, getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
 const RELEASE_WAIT_MS = 90_000;
 const RELEASE_POLL_MS = 3000;
@@ -25,8 +26,8 @@ export type AddOrMonitorOutcome = {
     result: 'added' | 'existing' | 'failed' | 'not_found';
     ok: boolean;
     message?: string;
-    /** not_found only: MusicBrainz's releases of the album, when none has the status Lidarr's metadata needs. */
-    releasesWithoutStatus?: string[];
+    /** The "Not in MusicBrainz" row for an album Lidarr cannot take; absent once it has, or when this run could not tell. */
+    listing?: UnmappedListing;
     /** Lidarr's album does not list the required release: MusicBrainz may have moved it to another group since it was cached. */
     releaseNotListed?: true;
 };
@@ -34,7 +35,7 @@ export type AddOrMonitorOutcome = {
 /** The release getMusicBrainzIds found for the album, if any. */
 export type FoundRelease = Pick<Extract<MusicBrainzLookup, { status: 'found' }>, 'releaseId' | 'releaseRequired'>;
 
-type AddResult = { result: 'added' | 'existing' } | { result: 'failed' | 'not_found'; message: string; releasesWithoutStatus?: string[] };
+type AddResult = { result: 'added' | 'existing' } | { result: 'failed'; message: string } | { result: 'not_found'; message: string; listing?: UnmappedListing };
 
 export const NO_RELEASES_MESSAGE = "Lidarr's metadata has no releases for this album yet";
 export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album have no status, which Lidarr's metadata skips - set it (usually Official) on each release";
@@ -46,13 +47,17 @@ export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album h
  */
 export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
     // Lidarr cannot select a release it does not list, and searched with any release allowed, the album would get the original
-    if (found.releaseRequired && lidarrAlbum.releases.length > 0 && !lidarrAlbum.releases.some(release => release.foreignReleaseId === found.releaseId))
-        return { result: 'not_found', ok: false, message: RELEASE_NOT_LISTED_MESSAGE, releaseNotListed: true };
+    if (found.releaseRequired && found.releaseId && lidarrAlbum.releases.length > 0 && !lidarrAlbum.releases.some(release => release.foreignReleaseId === found.releaseId))
+        return { result: 'not_found', ok: false, message: RELEASE_NOT_LISTED_MESSAGE, releaseNotListed: true, ...await notListedListing(found.releaseId) };
 
     // Lidarr answers the lookup of an album it has from its library, with that album's id
     const added: AddResult = lidarrAlbum.id ? { result: 'existing' } : await addAlbum(lidarrAlbum, settings, apiKey, artistAlbums, !!found.releaseRequired);
+    // An album with no releases does not list the required one either: MusicBrainz may have moved it
+    if (added.result === 'not_found' && found.releaseRequired)
+        return { ...added, ok: false, releaseNotListed: true };
+
     if (added.result === 'failed' || added.result === 'not_found')
-        return { result: added.result, ok: false, message: added.message, ...(added.result === 'not_found' && added.releasesWithoutStatus?.length ? { releasesWithoutStatus: added.releasesWithoutStatus } : {}) };
+        return { ...added, ok: false };
 
     // Off by default: the download comes from slskd, Deezer or Tidal, not Spotify, and a pin to
     // Spotify's edition makes Lidarr refuse the same album in another edition
@@ -65,7 +70,27 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: 
     // Its own read decides the pin and says what happened, even if the wait gave up just before Lidarr finished
     const outcome = await monitorAndSearchAlbum(lidarrAlbum.foreignAlbumId, settings.url, apiKey, release);
 
-    return { result: added.result, ok: outcome.success, message: outcome.message, ...(outcome.releaseNotListed ? { releaseNotListed: true } : {}) };
+    return { result: added.result, ok: outcome.success, message: outcome.message, ...await refusedListing(outcome, lidarrAlbum.foreignAlbumId, found.releaseId) };
+}
+
+/** The row a refused search gets; a release Lidarr does not list also has its cached mapping rechecked. */
+async function refusedListing(refusal: { releaseNotListed?: true; heldRelease?: string }, releaseGroupId: string, releaseId: string | undefined) {
+    if (refusal.releaseNotListed && releaseId)
+        return { releaseNotListed: true as const, ...await notListedListing(releaseId) };
+
+    if (refusal.heldRelease)
+        return { listing: { stage: 'shared_album' as const, held_release: refusal.heldRelease, musicbrainz_release_group_id: releaseGroupId } };
+
+    return {};
+}
+
+/** A release with no status in MusicBrainz never reaches Lidarr's metadata; one with a status may still. Unknown: no row. */
+async function notListedListing(releaseId: string): Promise<{ listing?: UnmappedListing }> {
+    const status = await getReleaseStatus(releaseId);
+    if (status === undefined)
+        return {};
+
+    return { listing: status === null ? { stage: 'release_status', releases_without_status: [releaseId] } : { stage: 'lidarr' } };
 }
 
 async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[], required: boolean): Promise<AddResult> {
@@ -74,9 +99,10 @@ async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSett
     if (lidarrAlbum.releases.length === 0) {
         const releasesWithoutStatus = await getReleasesWithoutStatus(lidarrAlbum.foreignAlbumId);
         if (releasesWithoutStatus?.length)
-            return { result: 'not_found', message: NO_RELEASE_STATUS_MESSAGE, releasesWithoutStatus };
+            return { result: 'not_found', message: NO_RELEASE_STATUS_MESSAGE, listing: { stage: 'release_status', releases_without_status: releasesWithoutStatus } };
 
-        return { result: 'not_found', message: NO_RELEASES_MESSAGE };
+        // MusicBrainz could not say: no row, so one already listed stays as it was
+        return { result: 'not_found', message: NO_RELEASES_MESSAGE, ...(releasesWithoutStatus ? { listing: { stage: 'lidarr' as const } } : {}) };
     }
 
     const baseUrl = settings.url.endsWith('/') ? settings.url.slice(0, -1) : settings.url;

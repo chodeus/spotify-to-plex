@@ -2,7 +2,7 @@ import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { OpenInNew, Refresh, Search, Visibility, VisibilityOff } from "@mui/icons-material";
 import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, IconButton, Link, Stack, Switch, Tooltip, Typography } from "@mui/material";
 import type { UnmappedAlbum } from "@spotify-to-plex/shared-types/lidarr/UnmappedAlbum";
-import { harmonyImportUrl, musicBrainzReleaseEditUrl, musicBrainzSearchUrl } from "@spotify-to-plex/shared-utils/musicbrainz/importLinks";
+import { harmonyImportUrl, musicBrainzReleaseEditUrl, musicBrainzReleaseGroupUrl, musicBrainzSearchUrl } from "@spotify-to-plex/shared-utils/musicbrainz/importLinks";
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GetUnmappedAlbumsResponse } from "../../pages/api/lidarr/unmapped";
@@ -27,8 +27,9 @@ function UnmappedAlbumRow(props: RowProps) {
     const waitingOnLidarr = album.stage === 'lidarr';
     const stuck = waitingOnLidarr && fetchedAt - (album.found_in_musicbrainz ?? album.first_seen) > STUCK_AFTER_MS;
     const missingStatus = album.stage === 'release_status';
+    const sharedAlbum = album.stage === 'shared_album' ? album.musicbrainz_release_group_id : undefined;
     // Already in MusicBrainz: importing again would only make a duplicate
-    const harmony = waitingOnLidarr || missingStatus ? undefined : harmonyImportUrl(album.spotify_album_id);
+    const harmony = album.stage && album.stage !== 'musicbrainz' ? undefined : harmonyImportUrl(album.spotify_album_id);
     const statusReleases = missingStatus ? album.releases_without_status ?? [] : [];
 
     const handleRetry = useCallback(() => {
@@ -65,9 +66,27 @@ function UnmappedAlbumRow(props: RowProps) {
                         </Tooltip>
                     ) : null}
                     {missingStatus ? (
-                        <Tooltip title="MusicBrainz has this album, but none of its releases has a status, and Lidarr's metadata leaves those out. Set the status (usually Official) on each release; Lidarr sees it 2-3 hours later.">
+                        <Tooltip title="MusicBrainz has this album, but the releases it needs have no status, and Lidarr's metadata leaves those out. Set the status (usually Official) on each one linked here; Lidarr sees it 2-3 hours later.">
                             <Chip size="small" color="warning" label="No release status" sx={{ cursor: 'help' }} />
                         </Tooltip>
+                    ) : null}
+                    {sharedAlbum ? (
+                        <Tooltip title={`Lidarr's album is set to the release "${album.held_release ?? ''}" and holds one release per album, so this one was not searched. If the two are different recordings, such as a remix and its original, give the remix a release group of its own in MusicBrainz; otherwise set the album in Lidarr to the release you want.`}>
+                            <Chip size="small" color="warning" label="Shares a Lidarr album" sx={{ cursor: 'help' }} />
+                        </Tooltip>
+                    ) : null}
+                    {sharedAlbum ? (
+                        <Button
+                            size="small"
+                            variant="contained"
+                            component={Link}
+                            href={musicBrainzReleaseGroupUrl(sharedAlbum)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            endIcon={<OpenInNew fontSize="small" />}
+                        >
+                            Open in MusicBrainz
+                        </Button>
                     ) : null}
                     {statusReleases.map((releaseId, index) => (
                         <Button
@@ -131,6 +150,7 @@ export default function UnmappedAlbums() {
     const [showDismissed, setShowDismissed] = useState(false);
     const [busy, setBusy] = useState<Set<string>>(() => new Set());
     const [results, setResults] = useState<Map<string, RetryResult>>(() => new Map());
+    const [reloading, setReloading] = useState(false);
 
     // Only the newest request may set the list: an older one finishing last would show the other filter
     const latestRequest = useRef(0);
@@ -206,7 +226,8 @@ export default function UnmappedAlbums() {
     const onReload = useCallback(() => {
         // A sync may have moved any row on since its retry: an old result would misstate it
         setResults(new Map());
-        fetchAlbums();
+        setReloading(true);
+        fetchAlbums().finally(() => setReloading(false));
     }, [fetchAlbums]);
 
     const onToggleDismissed = useCallback((_e: unknown, checked: boolean) => {
@@ -228,7 +249,11 @@ export default function UnmappedAlbums() {
                 </Typography>
                 <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                     <FormControlLabel control={<Switch size="small" checked={showDismissed} onChange={onToggleDismissed} />} label={<Typography variant="body2">Show dismissed</Typography>} />
-                    <Button size="small" startIcon={<Refresh />} onClick={onReload}>Reload</Button>
+                    <Tooltip title="Reads this list again, without asking MusicBrainz or Lidarr. A row's retry button checks that album again now.">
+                        <span>
+                            <Button size="small" startIcon={reloading ? <CircularProgress size={16} /> : <Refresh />} disabled={reloading} onClick={onReload}>Reload</Button>
+                        </span>
+                    </Tooltip>
                 </Stack>
             </Stack>
 

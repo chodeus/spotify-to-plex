@@ -8,6 +8,23 @@ describe('validateMusicBrainzMatch', () => {
     });
 
     // An act renamed since: MusicBrainz credits "Kanye West" on the release and names the artist "Ye"
+    // Scored with "&" dropped, "Me & You" is 0.67 from "Me and You", under the 0.8 a match needs
+    it('matches a title that writes "and" as "&"', () => {
+        expect(validateMusicBrainzMatch('Artist', 'Me & You', ['Artist'], 'Me and You')).toBe(true);
+        expect(validateMusicBrainzMatch('Artist', 'Love and Hate (Remix)', ['Artist'], 'Love & Hate (Remix)')).toBe(true);
+    });
+
+    // Ed Sheeran's albums: titles of one symbol, which the "&" rule must not read as equal
+    it('tells apart titles that are each one symbol', () => {
+        expect(validateMusicBrainzMatch('Ed Sheeran', '=', ['Ed Sheeran'], '+')).toBe(false);
+        expect(validateMusicBrainzMatch('Ed Sheeran', '÷ (Deluxe)', ['Ed Sheeran'], '÷')).toBe(true);
+        expect(validateMusicBrainzMatch('Artist', 'And', ['Artist'], '&')).toBe(false);
+    });
+
+    it('matches a non-Latin title that writes "and" as "&"', () => {
+        expect(validateMusicBrainzMatch('Artist', '月 & 星', ['Artist'], '月 and 星')).toBe(true);
+    });
+
     it('accepts any credited name for the artist', () => {
         expect(validateMusicBrainzMatch('Kanye West', 'Late Registration', ['Kanye West', 'Ye'], 'Late Registration')).toBe(true);
         expect(validateMusicBrainzMatch('Ye', 'Late Registration', ['Kanye West', 'Ye'], 'Late Registration')).toBe(true);

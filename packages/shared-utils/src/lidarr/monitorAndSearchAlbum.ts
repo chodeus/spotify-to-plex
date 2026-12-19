@@ -10,7 +10,7 @@ export type SpotifyRelease = { id: string; pin: boolean; required?: boolean };
 export const RELEASE_NOT_LISTED_MESSAGE = "Spotify's release is a different recording, and Lidarr's metadata does not list it";
 
 type ReleaseChange = { change?: Partial<LidarrAlbum>; note?: string };
-type Refusal = { message: string; releaseNotListed?: true };
+type Refusal = { message: string; releaseNotListed?: true; heldRelease?: string };
 type LidarrRelease = NonNullable<LidarrAlbum['releases']>[number];
 
 /**
@@ -24,7 +24,7 @@ export async function monitorAndSearchAlbum(
     lidarrUrl: string,
     apiKey: string,
     release?: SpotifyRelease
-): Promise<{ success: boolean; message: string; releaseNotListed?: true }> {
+): Promise<{ success: boolean; message: string } & Omit<Refusal, 'message'>> {
     try {
         const baseUrl = lidarrUrl.endsWith('/') ? lidarrUrl.slice(0, -1) : lidarrUrl;
 
@@ -104,7 +104,8 @@ export async function monitorAndSearchAlbum(
 }
 
 const heldBy = (album: LidarrAlbum, selected: LidarrRelease): Refusal => ({
-    message: `Lidarr's album "${album.title}" is set to its release "${selected.title}" and holds one release per album, so this one was not searched`
+    message: `Lidarr's album "${album.title}" is set to its release "${selected.title}" and holds one release per album, so this one was not searched`,
+    heldRelease: selected.title
 });
 
 /** Why the album must not be searched for this Spotify album, if it must not. */

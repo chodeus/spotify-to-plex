@@ -66,15 +66,40 @@ describe('getMusicBrainzIds', () => {
         expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
     });
 
-    it('caches a name-search match as having no release', async () => {
+    // A pseudo-release translates its group's title: any release of the group will do
+    it('does not require a linked pseudo-release, whatever its title', async () => {
+        getMock.mockImplementation(async (url: string) => {
+            if (url.includes('/ws/2/url?'))
+                return { data: { relations: [{ direction: 'backward', 'target-type': 'release', release: { id: 'rel-pseudo' } }] } };
+
+            return { data: { title: 'Kōra', status: 'Pseudo-Release', 'release-group': { id: 'rg-url', title: 'コーラ' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
+        });
+
+        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Kōra')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-pseudo', releaseRequired: false });
+    });
+
+    it('caches a release-group name match as having no release', async () => {
         musicBrainzLinks(null);
-        textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2' });
+        textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: undefined });
 
         const found = await getMusicBrainzIds('sp-1', 'Artist', 'Album');
 
         expect(found).toMatchObject({ releaseGroupId: 'rg-text' });
         expect(found).not.toHaveProperty('releaseId', expect.anything());
         expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-text', musicbrainz_release_id: null });
+    });
+
+    it('caches the required release a name search matched', async () => {
+        musicBrainzLinks(null);
+        const found = { status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: 'rel-text', releaseRequired: true };
+        textSearchMock.mockResolvedValue(found);
+
+        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toEqual(found);
+        expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-text', musicbrainz_release_id: 'rel-text', musicbrainz_release_required: true });
+        // Served from the cache next time, release included
+        getMock.mockReset();
+        expect(await getMusicBrainzIds('sp-1')).toEqual(found);
+        expect(getMock).not.toHaveBeenCalled();
     });
 
     it('answers a recent miss from the cache, unless asked to recheck it', async () => {
