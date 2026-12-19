@@ -2,7 +2,7 @@ import { MusicBrainzTextSearchResponse } from '@spotify-to-plex/shared-types/mus
 import { MusicBrainzReleaseSearchResponse } from '@spotify-to-plex/shared-types/musicbrainz/MusicBrainzReleaseSearchResponse';
 import { MusicBrainzLookup } from '@spotify-to-plex/shared-types/musicbrainz/MusicBrainzLookup';
 import { albumBaseTitle } from '../music/albumBaseTitle';
-import { isOtherRecording, sameBaseTitle } from '../music/isOtherRecording';
+import { needsThisRelease, sameBaseTitle } from '../music/isOtherRecording';
 import { musicBrainzGet } from './utils/musicBrainzGet';
 import { validateMusicBrainzMatch } from './validateMusicBrainzMatch';
 
@@ -67,19 +67,20 @@ function isAlbum(candidate: Candidate, artistName: string, albumName: string) {
     return validateMusicBrainzMatch(artistName, albumName, mbArtistNames, candidate.title || '', candidate.secondaryTypes ?? []);
 }
 
-/** The best candidate that is the album: an exact title before a near one, then an Official release (Lidarr may lack the rest). */
-function bestMatch(candidates: Candidate[], artistName: string, albumName: string): MusicBrainzLookup | undefined {
+/** The best candidate that is the album, an exact title before a near one, then an Official release before any other status. */
+function bestMatch(candidates: Candidate[], artistName: string, albumName: string): { found: MusicBrainzLookup; exact: boolean } | undefined {
     const rank = (candidate: Candidate) => (sameBaseTitle(candidate.title, albumName) ? 0 : 2) + (candidate.releaseId && candidate.status !== 'Official' ? 1 : 0);
     const [best] = candidates.filter(candidate => isAlbum(candidate, artistName, albumName)).sort((a, b) => rank(a) - rank(b));
     const artistId = best?.credits?.[0]?.artist?.id;
     if (!best || !artistId)
         return undefined;
 
+    const exact = sameBaseTitle(best.title, albumName);
     // An edition (its group's own title) or a pseudo-release (a translated one): any release of the group will do
-    if (!best.releaseId || best.status === 'Pseudo-Release' || !isOtherRecording(best.title, best.groupTitle ?? best.title))
-        return { status: 'found', releaseGroupId: best.releaseGroupId, artistId };
+    if (!best.releaseId || !needsThisRelease(best, best.groupTitle ?? best.title))
+        return { found: { status: 'found', releaseGroupId: best.releaseGroupId, artistId }, exact };
 
-    return { status: 'found', releaseGroupId: best.releaseGroupId, artistId, releaseId: best.releaseId, releaseRequired: true };
+    return { found: { status: 'found', releaseGroupId: best.releaseGroupId, artistId, releaseId: best.releaseId, releaseRequired: true }, exact };
 }
 
 /**
@@ -100,6 +101,8 @@ export async function getMusicBrainzIdsByTextSearch(artistName: string, albumNam
         [searchReleases, loose]
     ];
 
+    let near: MusicBrainzLookup | undefined;
+
     for (const [search, query] of searches) {
         let candidates;
         try {
@@ -110,10 +113,13 @@ export async function getMusicBrainzIdsByTextSearch(artistName: string, albumNam
             return { status: 'unavailable' };
         }
 
-        const found = bestMatch(candidates, artistName, albumName);
-        if (found)
-            return found;
+        const match = bestMatch(candidates, artistName, albumName);
+        // A near title waits on the later searches: one may hold the exact title, such as a remix filed as a release
+        if (match?.exact)
+            return match.found;
+
+        near ??= match?.found;
     }
 
-    return { status: 'not-found' };
+    return near ?? { status: 'not-found' };
 }

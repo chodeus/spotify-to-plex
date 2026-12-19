@@ -153,6 +153,29 @@ describe('getMusicBrainzIdsByTextSearch', () => {
         });
     });
 
+    describe('a near group from the first searches', () => {
+        const credit = [{ name: 'Artist', artist: { id: 'ar-1', name: 'Artist', 'sort-name': 'Artist' } }];
+        const group = { id: 'rg-original', title: 'Wake Me Up When September Ends', 'primary-type': 'Single', 'artist-credit': credit };
+        const dub = { id: 'rel-dub', title: 'Wake Me Up When September Ends (Dub)', status: 'Official', 'artist-credit': credit, 'release-group': { id: 'rg-original', title: group.title, 'primary-type': 'Single' } };
+        const answer = (releases: object[]) => getMock.mockImplementation(async (url: string) => ({ data: searchOf(url).startsWith('release-group ') ? { 'release-groups': [group] } : { releases } }));
+
+        // Taken at once, it would get the original
+        it('loses to an exact release a later search finds', async () => {
+            answer([dub]);
+
+            expect(await getMusicBrainzIdsByTextSearch('Artist', 'Wake Me Up When September Ends (Dub)')).toEqual({
+                status: 'found', releaseGroupId: 'rg-original', artistId: 'ar-1', releaseId: 'rel-dub', releaseRequired: true
+            });
+        });
+
+        it('is kept when no later search has the exact title', async () => {
+            answer([]);
+
+            expect(await getMusicBrainzIdsByTextSearch('Artist', 'Wake Me Up When September Ends (Dub)')).toEqual({ status: 'found', releaseGroupId: 'rg-original', artistId: 'ar-1' });
+            expect(getMock).toHaveBeenCalledTimes(4);
+        });
+    });
+
     it('answers unavailable, not not-found, when the release search fails', async () => {
         const recorded = getMock.getMockImplementation();
         getMock.mockImplementation(async (url: string) => {

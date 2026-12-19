@@ -66,6 +66,18 @@ describe('getMusicBrainzIds', () => {
         expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
     });
 
+    // A pseudo-release translates its group's title: any release of the group will do
+    it('does not require a linked pseudo-release, whatever its title', async () => {
+        getMock.mockImplementation(async (url: string) => {
+            if (url.includes('/ws/2/url?'))
+                return { data: { relations: [{ direction: 'backward', 'target-type': 'release', release: { id: 'rel-pseudo' } }] } };
+
+            return { data: { title: 'Kōra', status: 'Pseudo-Release', 'release-group': { id: 'rg-url', title: 'コーラ' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
+        });
+
+        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Kōra')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-pseudo', releaseRequired: false });
+    });
+
     it('caches a release-group name match as having no release', async () => {
         musicBrainzLinks(null);
         textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: undefined });

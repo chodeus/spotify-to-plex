@@ -12,3 +12,8 @@ export function sameBaseTitle(a: string, b: string) {
 export function isOtherRecording(releaseTitle: string, groupTitle: string) {
     return !sameBaseTitle(releaseTitle, groupTitle);
 }
+
+/** Whether no other release of its group will do: another recording, and not a pseudo-release (a translated title). */
+export function needsThisRelease(release: { title: string; status?: string | null }, groupTitle: string) {
+    return release.status !== 'Pseudo-Release' && isOtherRecording(release.title, groupTitle);
+}

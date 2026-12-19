@@ -3,7 +3,7 @@ import { getMusicBrainzCache, type MusicBrainzAlbumCache } from '../cache/getMus
 import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
-import { isOtherRecording } from '../music/isOtherRecording';
+import { needsThisRelease } from '../music/isOtherRecording';
 
 /**
  * Response from MusicBrainz URL API
@@ -37,6 +37,7 @@ type MusicBrainzUrlResponse = {
 type MusicBrainzReleaseResponse = {
     id: string;
     title: string;
+    status?: string | null;
     'release-group': {
         id: string;
         title: string;
@@ -82,12 +83,12 @@ async function lookupRelease(releaseId: string): Promise<MusicBrainzLookup> {
     const releaseApiUrl = `https://musicbrainz.org/ws/2/release/${releaseId}?inc=release-groups+artist-credits&fmt=json`;
     const releaseResponse = await musicBrainzGet<MusicBrainzReleaseResponse>(releaseApiUrl);
 
-    const { title, 'release-group': releaseGroup, 'artist-credit': credits } = releaseResponse.data;
+    const { 'release-group': releaseGroup, 'artist-credit': credits } = releaseResponse.data;
     const artistId = credits?.[0]?.artist?.id;
     if (!releaseGroup?.id || !artistId)
         return { status: 'not-found' };
 
-    return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: isOtherRecording(title, releaseGroup.title) };
+    return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: needsThisRelease(releaseResponse.data, releaseGroup.title) };
 }
 
 async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
