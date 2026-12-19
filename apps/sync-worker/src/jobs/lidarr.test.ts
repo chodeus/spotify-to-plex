@@ -212,6 +212,15 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
     const busy = () => Object.assign(new Error('busy'), { isAxiosError: true, response: { status: 503, headers: {} } });
     const logged = () => Object.values(JSON.parse(readFileSync(join(dir, 'lidarr_sync_log.json'), 'utf8')) as Record<string, { error?: string }>);
     let syncLidarrFresh: typeof syncLidarr;
+    // Steps the clock until the run ends: one long jump can pass while the run reads a file, before it sets its next timer
+    const finish = async (run: Promise<unknown>) => {
+        const state = { done: false };
+        const ended = run.finally(() => { state.done = true });
+        while (!state.done)
+            await vi.advanceTimersByTimeAsync(1000);
+
+        await ended;
+    };
 
     beforeEach(async () => {
         dir = mkdtempSync(join(tmpdir(), 'lidarr-job-'));
@@ -246,9 +255,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
             return { data: {} };
         });
 
-        const run = syncLidarrFresh();
-        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'No MusicBrainz mapping found'));
     });
@@ -256,10 +263,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
     it('stops waiting when MusicBrainz stays down', async () => {
         getMock.mockImplementation(async () => { throw busy() });
 
-        const run = syncLidarrFresh();
-        // Five waits of two minutes and their retries, not one per album
-        await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'MusicBrainz unavailable, retrying next sync'));
     });
@@ -276,9 +280,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
         getMock.mockImplementation(async () => { throw busy() });
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
-        const run = syncLidarrFresh();
-        await vi.advanceTimersByTimeAsync(40 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         // Eight albums need MusicBrainz, and the run waits for five of them
         expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again'))).toHaveLength(5);
@@ -302,9 +304,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
         });
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
-        const run = syncLidarrFresh();
-        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         expect(logged().map(log => log.error)).toEqual([...ids.slice(0, 5).map(() => 'MusicBrainz unavailable, retrying next sync'), 'No MusicBrainz mapping found']);
         expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again')).map(([line]) => line))
