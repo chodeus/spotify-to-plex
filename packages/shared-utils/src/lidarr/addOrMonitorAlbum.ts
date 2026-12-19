@@ -35,7 +35,7 @@ export type AddOrMonitorOutcome = {
 /** The release getMusicBrainzIds found for the album, if any. */
 export type FoundRelease = Pick<Extract<MusicBrainzLookup, { status: 'found' }>, 'releaseId' | 'releaseRequired'>;
 
-type AddResult = { result: 'added' | 'existing' } | { result: 'failed'; message: string } | { result: 'not_found'; message: string; listing: UnmappedListing };
+type AddResult = { result: 'added' | 'existing' } | { result: 'failed'; message: string } | { result: 'not_found'; message: string; listing?: UnmappedListing };
 
 export const NO_RELEASES_MESSAGE = "Lidarr's metadata has no releases for this album yet";
 export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album have no status, which Lidarr's metadata skips - set it (usually Official) on each release";
@@ -52,6 +52,10 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: 
 
     // Lidarr answers the lookup of an album it has from its library, with that album's id
     const added: AddResult = lidarrAlbum.id ? { result: 'existing' } : await addAlbum(lidarrAlbum, settings, apiKey, artistAlbums, !!found.releaseRequired);
+    // An album with no releases does not list the required one either: MusicBrainz may have moved it
+    if (added.result === 'not_found' && found.releaseRequired)
+        return { ...added, ok: false, releaseNotListed: true };
+
     if (added.result === 'failed' || added.result === 'not_found')
         return { ...added, ok: false };
 
@@ -97,7 +101,8 @@ async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSett
         if (releasesWithoutStatus?.length)
             return { result: 'not_found', message: NO_RELEASE_STATUS_MESSAGE, listing: { stage: 'release_status', releases_without_status: releasesWithoutStatus } };
 
-        return { result: 'not_found', message: NO_RELEASES_MESSAGE, listing: { stage: 'lidarr' } };
+        // MusicBrainz could not say: no row, so one already listed stays as it was
+        return { result: 'not_found', message: NO_RELEASES_MESSAGE, ...(releasesWithoutStatus ? { listing: { stage: 'lidarr' as const } } : {}) };
     }
 
     const baseUrl = settings.url.endsWith('/') ? settings.url.slice(0, -1) : settings.url;

@@ -146,7 +146,8 @@ describe('addOrMonitorAlbum', () => {
 
         const outcome = await addOrMonitorAlbum({ ...lookup, releases: [] }, { ...spotify, releaseRequired: true }, settings, 'key');
 
-        expect(outcome).toEqual({ result: 'not_found', ok: false, message: NO_RELEASE_STATUS_MESSAGE, listing: { stage: 'release_status', releases_without_status: ['rel-spotify'] } });
+        // An empty album lists no release, so MusicBrainz is asked where the required one is now
+        expect(outcome).toEqual({ result: 'not_found', ok: false, message: NO_RELEASE_STATUS_MESSAGE, listing: { stage: 'release_status', releases_without_status: ['rel-spotify'] }, releaseNotListed: true });
         expect(adds()).toHaveLength(0);
     });
 
@@ -176,12 +177,13 @@ describe('addOrMonitorAlbum', () => {
         expect(outcome.message).toMatch(/no status/);
     });
 
-    it('keeps the waiting message when MusicBrainz cannot be asked', async () => {
+    // A No release status row must not turn into waiting for Lidarr while MusicBrainz is down
+    it('keeps the waiting message, and gives no row, when MusicBrainz cannot be asked', async () => {
         statusMock.mockResolvedValueOnce(undefined);
 
         const outcome = await addOrMonitorAlbum({ ...lookup, releases: [] }, spotify, settings, 'key');
 
-        expect(outcome).toEqual({ result: 'not_found', ok: false, message: "Lidarr's metadata has no releases for this album yet", listing: { stage: 'lidarr' } });
+        expect(outcome).toEqual({ result: 'not_found', ok: false, message: "Lidarr's metadata has no releases for this album yet" });
     });
 
     // Lidarr answers any failed database constraint with 409, not only a second add of the same album

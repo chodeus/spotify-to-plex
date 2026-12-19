@@ -67,7 +67,7 @@ function isAlbum(candidate: Candidate, artistName: string, albumName: string) {
     return validateMusicBrainzMatch(artistName, albumName, mbArtistNames, candidate.title || '', candidate.secondaryTypes ?? []);
 }
 
-/** The best candidate that is the album and its rank: an exact title before a near one, then an Official release; 0 is both. */
+/** The best candidate that is the album and its rank: an exact title before a near one, then an Official release; 0 is an exact group or Official release. */
 function bestMatch(candidates: Candidate[], artistName: string, albumName: string): { found: MusicBrainzLookup; rank: number } | undefined {
     const rankOf = (candidate: Candidate) => (sameBaseTitle(candidate.title, albumName) ? 0 : 2) + (candidate.releaseId && candidate.status !== 'Official' ? 1 : 0);
     const [best] = candidates.filter(candidate => isAlbum(candidate, artistName, albumName)).sort((a, b) => rankOf(a) - rankOf(b));
@@ -114,7 +114,7 @@ export async function getMusicBrainzIdsByTextSearch(artistName: string, albumNam
         }
 
         const match = bestMatch(candidates, artistName, albumName);
-        // Anything but an exact Official match waits on the later searches: one may hold it, such as a remix filed as a release
+        // Anything but an exact group or Official release waits on the later searches: one may hold it, such as a remix filed as a release
         if (match?.rank === 0)
             return match.found;
 

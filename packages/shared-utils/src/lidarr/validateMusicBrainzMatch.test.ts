@@ -18,6 +18,11 @@ describe('validateMusicBrainzMatch', () => {
     it('tells apart titles that are each one symbol', () => {
         expect(validateMusicBrainzMatch('Ed Sheeran', '=', ['Ed Sheeran'], '+')).toBe(false);
         expect(validateMusicBrainzMatch('Ed Sheeran', '÷ (Deluxe)', ['Ed Sheeran'], '÷')).toBe(true);
+        expect(validateMusicBrainzMatch('Artist', 'And', ['Artist'], '&')).toBe(false);
+    });
+
+    it('matches a non-Latin title that writes "and" as "&"', () => {
+        expect(validateMusicBrainzMatch('Artist', '月 & 星', ['Artist'], '月 and 星')).toBe(true);
     });
 
     it('accepts any credited name for the artist', () => {
