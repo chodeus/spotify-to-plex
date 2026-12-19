@@ -10,9 +10,11 @@ vi.mock('axios', () => ({
 }));
 const getMock = axios.get as unknown as Mock;
 const postMock = axios.post as unknown as Mock;
+const putMock = axios.put as unknown as Mock;
 
 const { syncLidarr } = await import('./lidarr');
 const { clearUnmapped, setUnmappedDismissed, updateUnmappedAlbums } = await import('@spotify-to-plex/shared-utils/lidarr/unmappedAlbums');
+const { RELEASE_NOT_LISTED_MESSAGE } = await import('@spotify-to-plex/shared-utils/lidarr/monitorAndSearchAlbum');
 
 const W = '4aawyAB9vmqN3uQ7FjRGTy';
 const X = '72PfrevnGAsfQXknMYKGVu';
@@ -94,6 +96,113 @@ describe('syncLidarr and the "Not in MusicBrainz" list', () => {
 
         expect(adds.map(body => body.artist.addOptions.albumsToMonitor)).toEqual([[`rg-${W}`, `rg-${X}`], [`rg-${X}`, `rg-${W}`]]);
     }, 20_000);
+
+    // Its pin monitors that group; named in a list, the first scan would monitor it with any release allowed
+    it("names a release no other will do for in no add, and its own add names none", async () => {
+        writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify([
+            { spotify_album_id: W, musicbrainz_release_group_id: `rg-${W}`, musicbrainz_artist_id: 'ar', musicbrainz_release_id: `rel-rg-${W}`, musicbrainz_release_required: true, cached_at: Date.now() },
+            { spotify_album_id: X, musicbrainz_release_group_id: `rg-${X}`, musicbrainz_artist_id: 'ar', musicbrainz_release_id: null, cached_at: Date.now() }
+        ]));
+        const adds: { foreignAlbumId: string; monitored: boolean; artist: { addOptions: { monitor: string; albumsToMonitor: string[] } } }[] = [];
+        getMock.mockImplementation(async (url: string) => {
+            const rg = /lidarr:(rg-\w+)/.exec(url)?.[1] ?? new URL(url).searchParams.get('foreignAlbumId');
+            if (url.includes('/album/lookup'))
+                return { data: [{ id: 0, foreignAlbumId: rg, title: rg, releases: [{ foreignReleaseId: `rel-${rg}` }], artist: { foreignArtistId: 'ar-new', artistName: 'Artist' } }] };
+
+            return { data: [{ id: 1, foreignAlbumId: rg, title: rg, monitored: false, artistId: 1, anyReleaseOk: true, releases: [{ id: 1, foreignReleaseId: `rel-${rg}`, title: rg, monitored: true }], statistics: { trackFileCount: 0, totalTrackCount: 1 } }] };
+        });
+        postMock.mockImplementation(async (url: string, body: (typeof adds)[number]) => {
+            if (url.endsWith('/api/v1/album'))
+                adds.push(body);
+
+            return { data: {} };
+        });
+
+        await syncLidarr();
+
+        expect(adds.map(({ foreignAlbumId, monitored, artist }) => ({ ...artist.addOptions, foreignAlbumId, albumMonitored: monitored }))).toEqual([
+            expect.objectContaining({ foreignAlbumId: `rg-${W}`, albumMonitored: false, monitor: 'unknown', albumsToMonitor: [] }),
+            expect.objectContaining({ foreignAlbumId: `rg-${X}`, albumMonitored: true, monitor: 'all', albumsToMonitor: [`rg-${X}`] })
+        ]);
+    }, 20_000);
+});
+
+// MusicBrainz files the remix single as a release in the original single's group; both are on the missing list
+describe('syncLidarr with an original and its remix in one release group', () => {
+    const ORIGINAL = '1aawyAB9vmqN3uQ7FjRGTy';
+    const REMIX = '2aawyAB9vmqN3uQ7FjRGTy';
+    const releases = [{ id: 1, foreignReleaseId: 'rel-original', title: 'Cola', monitored: true }, { id: 2, foreignReleaseId: 'rel-remix', title: 'Cola (Robin Schulz remix)', monitored: false }];
+    const logged = () => Object.values(JSON.parse(readFileSync(join(dir, 'lidarr_sync_log.json'), 'utf8')) as Record<string, { album_name: string; status: string; error?: string }>);
+    let album: { anyReleaseOk: boolean; releases: typeof releases };
+    let searches: number;
+
+    beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'lidarr-job-'));
+        process.env.STORAGE_DIR = dir;
+        process.env.LIDARR_API_KEY = 'key';
+        writeFileSync(join(dir, 'lidarr.json'), JSON.stringify({ enabled: true, url: 'http://lidarr.test', root_folder_path: '/m', quality_profile_id: 1, metadata_profile_id: 1, auto_sync: true }));
+        // The original comes first on the list
+        writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify([
+            { artist_name: 'CAMELPHAT', album_name: 'Cola', spotify_album_id: ORIGINAL },
+            { artist_name: 'CAMELPHAT', album_name: 'Cola (Robin Schulz Remix)', spotify_album_id: REMIX }
+        ]));
+        writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify([
+            { spotify_album_id: ORIGINAL, musicbrainz_release_group_id: 'rg-cola', musicbrainz_artist_id: 'ar', musicbrainz_release_id: null, musicbrainz_release_required: false, cached_at: Date.now() },
+            { spotify_album_id: REMIX, musicbrainz_release_group_id: 'rg-cola', musicbrainz_artist_id: 'ar', musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true, cached_at: Date.now() }
+        ]));
+        album = { anyReleaseOk: true, releases: structuredClone(releases) };
+        searches = 0;
+        const lidarrAlbum = () => ({ id: 1, foreignAlbumId: 'rg-cola', title: 'Cola', monitored: true, artistId: 1, ...structuredClone(album), statistics: { trackFileCount: 0, totalTrackCount: 1 } });
+        getMock.mockReset();
+        getMock.mockImplementation(async (url: string) => ({ data: [url.includes('/album/lookup') ? { ...lidarrAlbum(), artist: { foreignArtistId: 'ar', artistName: 'CAMELPHAT' } } : lidarrAlbum()] }));
+        putMock.mockReset();
+        putMock.mockImplementation(async (_url: string, body: typeof album) => {
+            album = { anyReleaseOk: body.anyReleaseOk, releases: structuredClone(body.releases) };
+
+            return { data: {} };
+        });
+        postMock.mockReset();
+        postMock.mockImplementation(async (_url: string, body: { name?: string }) => {
+            searches += body?.name === 'AlbumSearch' ? 1 : 0;
+
+            return { data: {} };
+        });
+        vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+    });
+
+    afterEach(() => {
+        rmSync(dir, { recursive: true, force: true });
+        vi.restoreAllMocks();
+    });
+
+    // Searched first with any release allowed, the original's download would no longer fit the remix's pin
+    it('pins and searches the remix, and does not search the original', async () => {
+        await syncLidarr();
+
+        expect(album.anyReleaseOk).toBe(false);
+        expect(album.releases.find(release => release.monitored)?.foreignReleaseId).toBe('rel-remix');
+        expect(searches).toBe(1);
+        // In the order sent: the remix first
+        expect(logged().map(({ album_name, status, error }) => ({ album_name, status, error }))).toEqual([
+            { album_name: 'Cola (Robin Schulz Remix)', status: 'success', error: "Album already monitored, Spotify's release selected, search triggered" },
+            { album_name: 'Cola', status: 'error', error: 'Lidarr\'s album "Cola" is set to its release "Cola (Robin Schulz remix)" and holds one release per album, so this one was not searched' }
+        ]);
+    }, 20_000);
+
+    // MusicBrainz may have moved the remix to a group of its own since it was cached
+    it("asks MusicBrainz which group holds the remix's release when Lidarr's album does not list it", async () => {
+        album.releases = album.releases.filter(release => release.foreignReleaseId !== 'rel-remix');
+        const lidarrGet = getMock.getMockImplementation();
+        const moved = { title: 'Cola (Robin Schulz remix)', 'release-group': { id: 'rg-remix', title: 'Cola (Robin Schulz remix)' }, 'artist-credit': [{ artist: { id: 'ar' } }] };
+        getMock.mockImplementation(async (url: string) => (url.includes('musicbrainz.org/ws/2/release/rel-remix') ? { data: moved } : lidarrGet?.(url)));
+
+        await syncLidarr();
+
+        expect(logged().find(({ album_name }) => album_name === 'Cola (Robin Schulz Remix)')).toMatchObject({ status: 'not_found', error: RELEASE_NOT_LISTED_MESSAGE });
+        const cached = JSON.parse(readFileSync(join(dir, 'album_musicbrainz_links.json'), 'utf8')) as { spotify_album_id: string }[];
+        const remix = cached.find(({ spotify_album_id }) => spotify_album_id === REMIX);
+        expect(remix).toMatchObject({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: false });
+    }, 20_000);
 });
 
 // After one lookup gives up, calls fail at once for two minutes: without a wait, every album
@@ -103,6 +212,15 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
     const busy = () => Object.assign(new Error('busy'), { isAxiosError: true, response: { status: 503, headers: {} } });
     const logged = () => Object.values(JSON.parse(readFileSync(join(dir, 'lidarr_sync_log.json'), 'utf8')) as Record<string, { error?: string }>);
     let syncLidarrFresh: typeof syncLidarr;
+    // Steps the clock until the run ends: one long jump can pass while the run reads a file, before it sets its next timer
+    const finish = async (run: Promise<unknown>) => {
+        const state = { done: false };
+        const ended = run.finally(() => { state.done = true });
+        while (!state.done)
+            await vi.advanceTimersByTimeAsync(1000);
+
+        await ended;
+    };
 
     beforeEach(async () => {
         dir = mkdtempSync(join(tmpdir(), 'lidarr-job-'));
@@ -137,9 +255,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
             return { data: {} };
         });
 
-        const run = syncLidarrFresh();
-        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'No MusicBrainz mapping found'));
     });
@@ -147,10 +263,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
     it('stops waiting when MusicBrainz stays down', async () => {
         getMock.mockImplementation(async () => { throw busy() });
 
-        const run = syncLidarrFresh();
-        // Five waits of two minutes and their retries, not one per album
-        await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'MusicBrainz unavailable, retrying next sync'));
     });
@@ -167,9 +280,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
         getMock.mockImplementation(async () => { throw busy() });
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
-        const run = syncLidarrFresh();
-        await vi.advanceTimersByTimeAsync(40 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         // Eight albums need MusicBrainz, and the run waits for five of them
         expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again'))).toHaveLength(5);
@@ -193,9 +304,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
         });
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 
-        const run = syncLidarrFresh();
-        await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
-        await run;
+        await finish(syncLidarrFresh());
 
         expect(logged().map(log => log.error)).toEqual([...ids.slice(0, 5).map(() => 'MusicBrainz unavailable, retrying next sync'), 'No MusicBrainz mapping found']);
         expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again')).map(([line]) => line))

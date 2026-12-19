@@ -2,22 +2,29 @@ import axios from 'axios';
 import { LIDARR_TIMEOUT_MS } from './utils/lidarrTimeout';
 import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum, type LidarrAlbum } from './getLidarrAlbum';
+import { isOtherRecording } from '../music/isOtherRecording';
 
-/** Spotify's release of the album, and whether Lidarr may import only that one. */
-export type SpotifyRelease = { id: string; pin: boolean };
+/** Spotify's release of the album, whether Lidarr may import only that one, and whether no other release will do. */
+export type SpotifyRelease = { id: string; pin: boolean; required?: boolean };
+
+export const RELEASE_NOT_LISTED_MESSAGE = "Spotify's release is a different recording, and Lidarr's metadata does not list it";
 
 type ReleaseChange = { change?: Partial<LidarrAlbum>; note?: string };
+type Refusal = { message: string; releaseNotListed?: true };
+type LidarrRelease = NonNullable<LidarrAlbum['releases']>[number];
 
 /**
  * Monitor an existing album in Lidarr and trigger a search to download it.
  * With a release, an album that has no files yet is pinned to it first, or freed from an earlier pin to it.
+ * Lidarr holds one release per album, so an album pinned to another recording, or a required release that cannot be
+ * pinned, is reported as a failure and not searched.
  */
 export async function monitorAndSearchAlbum(
     foreignAlbumId: string,
     lidarrUrl: string,
     apiKey: string,
     release?: SpotifyRelease
-): Promise<{ success: boolean; message: string }> {
+): Promise<{ success: boolean; message: string; releaseNotListed?: true }> {
     try {
         const baseUrl = lidarrUrl.endsWith('/') ? lidarrUrl.slice(0, -1) : lidarrUrl;
 
@@ -31,6 +38,10 @@ export async function monitorAndSearchAlbum(
             };
         }
 
+        const refusal = refusalFor(existingAlbum, release);
+        if (refusal)
+            return { success: false, ...refusal };
+
         // Lidarr holds every track of its chosen release, so a search would only re-download it as an "upgrade"
         const { totalTrackCount = 0, trackFileCount = 0 } = existingAlbum.statistics ?? {};
         if (totalTrackCount > 0 && trackFileCount >= totalTrackCount) {
@@ -40,7 +51,7 @@ export async function monitorAndSearchAlbum(
             };
         }
 
-        const pin = release && (release.pin ? pinToRelease(existingAlbum, release.id) : unpinFromRelease(existingAlbum, release.id));
+        const pin = release && releaseChange(existingAlbum, release);
 
         if (!existingAlbum.monitored || pin?.change) {
             const updateUrl = `${baseUrl}/api/v1/album/${existingAlbum.id}`;
@@ -92,6 +103,50 @@ export async function monitorAndSearchAlbum(
     }
 }
 
+const heldBy = (album: LidarrAlbum, selected: LidarrRelease): Refusal => ({
+    message: `Lidarr's album "${album.title}" is set to its release "${selected.title}" and holds one release per album, so this one was not searched`
+});
+
+/** Why the album must not be searched for this Spotify album, if it must not. */
+function refusalFor(album: LidarrAlbum, release: SpotifyRelease | undefined): Refusal | undefined {
+    const held = pinnedToOtherRecording(album, release?.id);
+    if (held || !release?.required)
+        return held;
+
+    return requiredPinRefusal(album, release.id);
+}
+
+/** An album pinned to another recording than its title, such as a remix another Spotify album sent: it cannot hold this one too. */
+function pinnedToOtherRecording(album: LidarrAlbum, releaseId: string | undefined): Refusal | undefined {
+    const selected = album.releases?.find(release => release.monitored);
+    const held = album.anyReleaseOk === false && selected && selected.foreignReleaseId !== releaseId && isOtherRecording(selected.title, album.title);
+
+    return held ? heldBy(album, selected) : undefined;
+}
+
+/** Why a release no other will do for cannot be pinned: a search with any release allowed would fetch the original. */
+function requiredPinRefusal(album: LidarrAlbum, releaseId: string): Refusal | undefined {
+    if (!album.statistics)
+        return { message: "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" };
+
+    const releases = album.releases ?? [];
+    if (!releases.some(release => release.foreignReleaseId === releaseId))
+        return { message: RELEASE_NOT_LISTED_MESSAGE, releaseNotListed: true };
+
+    // Switching the release would drop Lidarr's links to the files it has; a pin, picked by hand or not, is kept
+    const selected = releases.find(release => release.monitored);
+    const held = selected && selected.foreignReleaseId !== releaseId && (album.statistics.trackFileCount !== 0 || album.anyReleaseOk === false);
+
+    return held ? heldBy(album, selected) : undefined;
+}
+
+function releaseChange(album: LidarrAlbum, release: SpotifyRelease): ReleaseChange {
+    if (release.required)
+        return selectRelease(album, release.id);
+
+    return release.pin ? pinToRelease(album, release.id) : unpinFromRelease(album, release.id);
+}
+
 /**
  * Select Spotify's release and stop Lidarr importing any other release in its place.
  * Only while the album has no files: switching a release drops Lidarr's links to the files it has.
@@ -104,10 +159,14 @@ function pinToRelease(album: LidarrAlbum, releaseId: string): ReleaseChange {
     if (album.statistics.trackFileCount !== 0)
         return {};
 
-    const releases = album.releases ?? [];
-    if (!releases.some(release => release.foreignReleaseId === releaseId))
+    if (!(album.releases ?? []).some(release => release.foreignReleaseId === releaseId))
         return { note: "Spotify's release is not in Lidarr's list" };
 
+    return selectRelease(album, releaseId);
+}
+
+function selectRelease(album: LidarrAlbum, releaseId: string): ReleaseChange {
+    const releases = album.releases ?? [];
     const pinned = album.anyReleaseOk === false
         && releases.every(release => release.monitored === (release.foreignReleaseId === releaseId));
     if (pinned)

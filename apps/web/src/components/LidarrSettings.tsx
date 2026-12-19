@@ -253,7 +253,10 @@ export default function LidarrSettings() {
                     come from the same source as Spotify&apos;s edition: slskd, Deezer and Tidal often carry another edition of
                     the same album, which Lidarr then refuses with &quot;Album release not requested&quot;. While it is off, an album
                     an earlier send pinned to Spotify&apos;s edition is freed when it is next sent, once Lidarr reports it has no
-                    files. A release other than Spotify&apos;s, picked by hand in Lidarr, stays pinned.
+                    files. A release other than Spotify&apos;s, picked by hand in Lidarr, stays pinned. A release that is another
+                    recording, such as a remix MusicBrainz files under the original single, is pinned whatever this says, and is
+                    not searched while Lidarr cannot pin it, such as when its metadata lacks the release or the album holds another.
+                    Lidarr holds one release per album, so once it is pinned, other Spotify albums of that album are not searched.
                 </Typography>
 
                 <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>

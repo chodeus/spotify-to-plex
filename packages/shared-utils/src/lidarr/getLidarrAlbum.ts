@@ -9,7 +9,8 @@ export type LidarrAlbum = {
     monitored: boolean;
     artistId: number;
     anyReleaseOk?: boolean;
-    releases?: { id: number; foreignReleaseId: string; monitored: boolean }[];
+    // The monitored release is the selected one: Lidarr's refresh keeps exactly one monitored
+    releases?: { id: number; foreignReleaseId: string; title: string; monitored: boolean }[];
     statistics?: {
         trackFileCount: number;
         // trackCount skips an unmonitored album's tracks without files; this counts them all

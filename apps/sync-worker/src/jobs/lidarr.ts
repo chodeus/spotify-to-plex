@@ -12,10 +12,10 @@ import { clearSyncTypeLogs } from "../utils/clearSyncTypeLogs";
 import { completeSyncType } from "../utils/completeSyncType";
 import { errorSyncType } from "../utils/errorSyncType";
 import { updateSyncTypeProgress } from "../utils/updateSyncTypeProgress";
-import { getMusicBrainzIds } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
+import { recheckMusicBrainzRelease, getMusicBrainzIds } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
 import { musicBrainzDownForMs } from "@spotify-to-plex/shared-utils/lidarr/utils/musicBrainzGet";
 import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLidarrAlbum";
-import { addOrMonitorAlbum } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
+import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
 import { clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordMissingReleaseStatus, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 
@@ -45,13 +45,15 @@ function musicBrainzLookup() {
 }
 
 /** An album looked up in MusicBrainz and Lidarr, waiting for step 3. */
-type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; logId: string; lidarrAlbum: LidarrLookupResult; releaseId?: string };
+type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; logId: string; lidarrAlbum: LidarrLookupResult; release: FoundRelease };
 
-/** The release groups sent per Lidarr artist. */
+/** The release groups sent per Lidarr artist, a required release's aside. */
 function albumsByArtist(albums: ResolvedAlbum[]) {
     const byArtist = new Map<string, string[]>();
+    // Its pin monitors a required release's group: named, the group would be monitored with any release before it
+    const required = new Set(albums.filter(({ release }) => release.releaseRequired).map(({ lidarrAlbum }) => lidarrAlbum.foreignAlbumId));
 
-    for (const { lidarrAlbum } of albums)
+    for (const { lidarrAlbum } of albums.filter(({ lidarrAlbum }) => !required.has(lidarrAlbum.foreignAlbumId)))
         byArtist.set(lidarrAlbum.artist.foreignArtistId, [...byArtist.get(lidarrAlbum.artist.foreignArtistId) ?? [], lidarrAlbum.foreignAlbumId]);
 
     return byArtist;
@@ -224,7 +226,7 @@ async function runLidarr() {
                     continue;
                 }
 
-                const { releaseGroupId, artistId, releaseId } = musicBrainzIds;
+                const { releaseGroupId, artistId, releaseId, releaseRequired } = musicBrainzIds;
                 albumLog.musicbrainz_album_id = releaseGroupId;
                 albumLog.musicbrainz_artist_id = artistId;
 
@@ -242,7 +244,7 @@ async function runLidarr() {
                     continue;
                 }
 
-                toSend.push({ album, albumLog, logId, lidarrAlbum, releaseId });
+                toSend.push({ album, albumLog, logId, lidarrAlbum, release: { releaseId, releaseRequired } });
 
             } catch (error: unknown) {
                 albumLog.status = 'error';
@@ -259,13 +261,19 @@ async function runLidarr() {
 
         // STEP 3 once all are looked up: a new artist's first add must name every album of it this run sends
         const artistAlbums = albumsByArtist(toSend);
+        // A release no other will do pins its album before another Spotify album of it is searched with any release
+        toSend.sort((a, b) => Number(!!b.release.releaseRequired) - Number(!!a.release.releaseRequired));
 
-        for (const [i, { album, albumLog, logId, lidarrAlbum, releaseId }] of toSend.entries()) {
+        for (const [i, { album, albumLog, logId, lidarrAlbum, release }] of toSend.entries()) {
             updateSyncTypeProgress('lidarr', i + 1, toSend.length);
 
             try {
                 // Add to Lidarr, or monitor the album it has, then search
-                const outcome = await addOrMonitorAlbum(lidarrAlbum, releaseId, settings, apiKey, artistAlbums.get(lidarrAlbum.artist.foreignArtistId));
+                const outcome = await addOrMonitorAlbum(lidarrAlbum, release, settings, apiKey, artistAlbums.get(lidarrAlbum.artist.foreignArtistId));
+
+                if (outcome.releaseNotListed)
+                    await recheckMusicBrainzRelease(album.spotify_album_id);
+
                 if (outcome.result === 'not_found') {
                     // Lidarr knows the album but has no releases for it: the metadata lag, or releases with no status
                     const noStatus = outcome.releasesWithoutStatus;

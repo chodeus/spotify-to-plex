@@ -71,7 +71,7 @@ describe('monitorAndSearchAlbum', () => {
     });
 
     describe("pinning Spotify's release", () => {
-        const releases = [{ id: 1, foreignReleaseId: 'rel-extended', monitored: true }, { id: 2, foreignReleaseId: 'rel-spotify', monitored: false }];
+        const releases = [{ id: 1, foreignReleaseId: 'rel-extended', title: 'Album', monitored: true }, { id: 2, foreignReleaseId: 'rel-spotify', title: 'Album', monitored: false }];
         const empty = { anyReleaseOk: true, releases, statistics: { trackFileCount: 0, totalTrackCount: 1 } };
         const order = () => [...putMock.mock.invocationCallOrder.map(n => [n, 'put']), ...postMock.mock.invocationCallOrder.map(n => [n, 'post'])]
             .sort(([a], [b]) => Number(a) - Number(b)).map(([, call]) => call);
@@ -148,7 +148,7 @@ describe('monitorAndSearchAlbum', () => {
 
     // Pinning used to be unconditional, so albums sent before the setting existed are still pinned
     describe('with pinning off', () => {
-        const pinnedToSpotify = [{ id: 1, foreignReleaseId: 'rel-extended', monitored: false }, { id: 2, foreignReleaseId: 'rel-spotify', monitored: true }];
+        const pinnedToSpotify = [{ id: 1, foreignReleaseId: 'rel-extended', title: 'Album', monitored: false }, { id: 2, foreignReleaseId: 'rel-spotify', title: 'Album', monitored: true }];
         const pinnedEmpty = { anyReleaseOk: false, releases: pinnedToSpotify, statistics: { trackFileCount: 0, totalTrackCount: 1 } };
 
         it("frees an empty album pinned to Spotify's release, leaving its releases as they are", async () => {
@@ -187,6 +187,115 @@ describe('monitorAndSearchAlbum', () => {
 
             expect(putMock).not.toHaveBeenCalled();
             expect(searched()).toBe(true);
+        });
+    });
+
+    // MusicBrainz files a remix single as a release inside the original single's group
+    describe('a release that is another recording than its album', () => {
+        const cola = [{ id: 1, foreignReleaseId: 'rel-original', title: 'Cola', monitored: true }, { id: 2, foreignReleaseId: 'rel-remix', title: 'Cola (Robin Schulz remix)', monitored: false }];
+        const remixSelected = cola.map(r => ({ ...r, monitored: r.id === 2 }));
+        const emptyCola = { title: 'Cola', anyReleaseOk: true, releases: cola, statistics: { trackFileCount: 0, totalTrackCount: 1 } };
+        const required = (id: string) => ({ id, pin: false, required: true });
+
+        it('is pinned with pinning off', async () => {
+            lidarrHas(emptyCola);
+
+            const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-remix'));
+
+            expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false, releases: [{ id: 1, monitored: false }, { id: 2, monitored: true }] });
+            expect(searched()).toBe(true);
+            expect(outcome).toEqual({ success: true, message: "Album already monitored, Spotify's release selected, search triggered" });
+        });
+
+        it('stays pinned with pinning off', async () => {
+            lidarrHas({ ...emptyCola, anyReleaseOk: false, releases: remixSelected });
+
+            const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-remix'));
+
+            expect(putMock).not.toHaveBeenCalled();
+            expect(outcome).toEqual({ success: true, message: 'Album already monitored, search triggered' });
+        });
+
+        // The release is selected already, so the pin drops no file links
+        it('is pinned on an album with some of its files', async () => {
+            lidarrHas({ ...emptyCola, releases: remixSelected, statistics: { trackFileCount: 1, totalTrackCount: 2 } });
+
+            await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-remix'));
+
+            expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false, releases: remixSelected });
+            expect(searched()).toBe(true);
+        });
+
+        // A search with any release allowed would fetch the original
+        it.each([
+            ['Lidarr has not loaded the releases', { title: 'Cola', anyReleaseOk: true, releases: cola }, 'rel-remix',
+                { message: "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" }],
+            ["it is not in Lidarr's list", emptyCola, 'rel-elsewhere',
+                { message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true }],
+            ['the album has files of another release', { ...emptyCola, statistics: { trackFileCount: 1, totalTrackCount: 2 } }, 'rel-remix',
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }],
+            ['the album is complete with another release', { ...emptyCola, statistics: { trackFileCount: 2, totalTrackCount: 2 } }, 'rel-remix',
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }],
+            ['the album is pinned to another release, even by hand', { ...emptyCola, anyReleaseOk: false }, 'rel-remix',
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }]
+        ])('is not searched when %s', async (_case, album, releaseId, refusal) => {
+            lidarrHas(album);
+
+            const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required(releaseId));
+
+            expect(putMock).not.toHaveBeenCalled();
+            expect(searched()).toBe(false);
+            expect(outcome).toEqual({ success: false, ...refusal });
+        });
+
+        it('counts as complete when Lidarr holds every track of it', async () => {
+            lidarrHas({ ...emptyCola, releases: remixSelected, statistics: { trackFileCount: 2, totalTrackCount: 2 } });
+
+            const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-remix'));
+
+            expect(outcome).toEqual({ success: true, message: 'Album complete in Lidarr, not searched' });
+        });
+
+        describe('pinned in Lidarr', () => {
+            const pinnedRemix = { ...emptyCola, anyReleaseOk: false, releases: remixSelected };
+            const held = 'Lidarr\'s album "Cola" is set to its release "Cola (Robin Schulz remix)" and holds one release per album, so this one was not searched';
+
+            it.each([
+                ['no release', undefined],
+                ['pinning off', { id: 'rel-original', pin: false }],
+                ['pinning on', { id: 'rel-original', pin: true }]
+            ])('keeps the original out, with %s', async (_case, release) => {
+                lidarrHas(pinnedRemix);
+
+                const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', release);
+
+                expect(putMock).not.toHaveBeenCalled();
+                expect(searched()).toBe(false);
+                expect(outcome).toEqual({ success: false, message: held });
+            });
+
+            // Not "complete": the files are the remix's
+            it('keeps the original out once the remix is complete', async () => {
+                lidarrHas({ ...pinnedRemix, statistics: { trackFileCount: 2, totalTrackCount: 2 } });
+
+                expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key')).toEqual({ success: false, message: held });
+            });
+
+            it('keeps another remix out', async () => {
+                lidarrHas({ ...pinnedRemix, releases: [...remixSelected, { id: 3, foreignReleaseId: 'rel-dub', title: 'Cola (Dub)', monitored: false }] });
+
+                expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-dub'))).toEqual({ success: false, message: held });
+                expect(searched()).toBe(false);
+            });
+        });
+
+        it('leaves an album pinned to an edition to the pin rules', async () => {
+            lidarrHas({ ...emptyCola, anyReleaseOk: false, releases: cola.map(r => ({ ...r, title: r.id === 1 ? 'Cola (Deluxe Edition)' : 'Cola' })) });
+
+            const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key');
+
+            expect(searched()).toBe(true);
+            expect(outcome.success).toBe(true);
         });
     });
 
