@@ -187,13 +187,16 @@ describe('syncLidarr with an original and its remix in one release group', () =>
             { album_name: 'Cola (Robin Schulz Remix)', status: 'success', error: "Album already monitored, Spotify's release selected, search triggered" },
             { album_name: 'Cola', status: 'error', error: 'Lidarr\'s album "Cola" is set to its release "Cola (Robin Schulz remix)" and holds one release per album, so this one was not searched' }
         ]);
+        const list = JSON.parse(readFileSync(join(dir, 'lidarr_unmapped_albums.json'), 'utf8'));
+        expect(Object.keys(list)).toEqual([ORIGINAL]);
+        expect(list[ORIGINAL]).toMatchObject({ stage: 'shared_album', held_release: 'Cola (Robin Schulz remix)', musicbrainz_release_group_id: 'rg-cola' });
     }, 20_000);
 
     // MusicBrainz may have moved the remix to a group of its own since it was cached
     it("asks MusicBrainz which group holds the remix's release when Lidarr's album does not list it", async () => {
         album.releases = album.releases.filter(release => release.foreignReleaseId !== 'rel-remix');
         const lidarrGet = getMock.getMockImplementation();
-        const moved = { title: 'Cola (Robin Schulz remix)', 'release-group': { id: 'rg-remix', title: 'Cola (Robin Schulz remix)' }, 'artist-credit': [{ artist: { id: 'ar' } }] };
+        const moved = { title: 'Cola (Robin Schulz remix)', status: 'Official', 'release-group': { id: 'rg-remix', title: 'Cola (Robin Schulz remix)' }, 'artist-credit': [{ artist: { id: 'ar' } }] };
         getMock.mockImplementation(async (url: string) => (url.includes('musicbrainz.org/ws/2/release/rel-remix') ? { data: moved } : lidarrGet?.(url)));
 
         await syncLidarr();
@@ -202,6 +205,7 @@ describe('syncLidarr with an original and its remix in one release group', () =>
         const cached = JSON.parse(readFileSync(join(dir, 'album_musicbrainz_links.json'), 'utf8')) as { spotify_album_id: string }[];
         const remix = cached.find(({ spotify_album_id }) => spotify_album_id === REMIX);
         expect(remix).toMatchObject({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: false });
+        expect(JSON.parse(readFileSync(join(dir, 'lidarr_unmapped_albums.json'), 'utf8'))[REMIX]).toMatchObject({ stage: 'lidarr' });
     }, 20_000);
 });
 

@@ -1,4 +1,5 @@
-import type { UnmappedAlbum, UnmappedAlbums, UnmappedStage } from '@spotify-to-plex/shared-types/lidarr/UnmappedAlbum';
+import type { UnmappedAlbum, UnmappedAlbums } from '@spotify-to-plex/shared-types/lidarr/UnmappedAlbum';
+import type { UnmappedListing } from '@spotify-to-plex/shared-types/lidarr/UnmappedListing';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isSpotifyId } from '../musicbrainz/importLinks';
@@ -49,13 +50,14 @@ export function listedUnmapped(list: UnmappedAlbums, spotifyAlbumId: string | un
     return spotifyAlbumId && Object.hasOwn(list, spotifyAlbumId) ? list[spotifyAlbumId] : undefined;
 }
 
-function record(list: UnmappedAlbums, album: AlbumRef, stage: UnmappedStage, now: number, releasesWithoutStatus?: string[]): UnmappedAlbums {
+function record(list: UnmappedAlbums, album: AlbumRef, listing: UnmappedListing, now: number): UnmappedAlbums {
     const id = album.spotify_album_id;
     // Without an album id there is no Harmony link to offer and nothing to key on
     if (!isSpotifyId(id))
         return list;
 
     const existing = listedUnmapped(list, id);
+    const { stage, ...details } = listing;
     const foundInMusicBrainz = stage === 'musicbrainz' ? undefined : existing?.found_in_musicbrainz ?? now;
     const entry: UnmappedAlbum = {
         spotify_album_id: id,
@@ -66,7 +68,7 @@ function record(list: UnmappedAlbums, album: AlbumRef, stage: UnmappedStage, now
         attempts: (existing?.attempts ?? 0) + 1,
         stage,
         ...(foundInMusicBrainz ? { found_in_musicbrainz: foundInMusicBrainz } : {}),
-        ...(stage === 'release_status' && releasesWithoutStatus?.length ? { releases_without_status: releasesWithoutStatus } : {}),
+        ...details,
         ...(existing?.dismissed ? { dismissed: true } : {})
     };
 
@@ -75,17 +77,17 @@ function record(list: UnmappedAlbums, album: AlbumRef, stage: UnmappedStage, now
 
 /** MusicBrainz has no entry: adds the album, or counts another failed check; keeps first_seen and a dismissal. */
 export function recordUnmapped(list: UnmappedAlbums, album: AlbumRef, now = Date.now()): UnmappedAlbums {
-    return record(list, album, 'musicbrainz', now);
+    return record(list, album, { stage: 'musicbrainz' }, now);
 }
 
 /** MusicBrainz has it, Lidarr's metadata server does not yet; stays listed until Lidarr can add it. */
 export function recordAwaitingLidarr(list: UnmappedAlbums, album: AlbumRef, now = Date.now()): UnmappedAlbums {
-    return record(list, album, 'lidarr', now);
+    return record(list, album, { stage: 'lidarr' }, now);
 }
 
-/** In MusicBrainz, but no release has a status, so Lidarr's metadata leaves them out; waiting does not help. */
-export function recordMissingReleaseStatus(list: UnmappedAlbums, album: AlbumRef, releaseIds: string[], now = Date.now()): UnmappedAlbums {
-    return record(list, album, 'release_status', now, releaseIds);
+/** Lists the album under the listing's row; keeps first_seen and a dismissal. */
+export function recordListing(list: UnmappedAlbums, album: AlbumRef, listing: UnmappedListing, now = Date.now()): UnmappedAlbums {
+    return record(list, album, listing, now);
 }
 
 /** Counts a failed MusicBrainz check only on an album already listed, so a manual retry of anything else adds nothing. */
@@ -102,11 +104,11 @@ export function touchAwaitingLidarr(list: UnmappedAlbums, spotifyAlbumId: string
     return existing ? recordAwaitingLidarr(list, existing, now) : list;
 }
 
-/** Moves an album already listed to missing a release status; one not listed stays off. */
-export function touchMissingReleaseStatus(list: UnmappedAlbums, spotifyAlbumId: string | undefined, releaseIds: string[], now = Date.now()): UnmappedAlbums {
+/** Moves an album already listed to the listing's row; one not listed stays off. */
+export function touchListing(list: UnmappedAlbums, spotifyAlbumId: string | undefined, listing: UnmappedListing, now = Date.now()): UnmappedAlbums {
     const existing = listedUnmapped(list, spotifyAlbumId);
 
-    return existing ? recordMissingReleaseStatus(list, existing, releaseIds, now) : list;
+    return existing ? record(list, existing, listing, now) : list;
 }
 
 /** Drops the album: Lidarr has taken it. */

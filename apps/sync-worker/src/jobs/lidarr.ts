@@ -16,7 +16,7 @@ import { recheckMusicBrainzRelease, getMusicBrainzIds } from "@spotify-to-plex/s
 import { musicBrainzDownForMs } from "@spotify-to-plex/shared-utils/lidarr/utils/musicBrainzGet";
 import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLidarrAlbum";
 import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
-import { clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordMissingReleaseStatus, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
+import { clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 
 // Outage waits per run, never reset: an album answered from the cache says nothing about MusicBrainz
@@ -274,10 +274,11 @@ async function runLidarr() {
                 if (outcome.releaseNotListed)
                     await recheckMusicBrainzRelease(album.spotify_album_id);
 
+                // Listed when Lidarr cannot take it (no releases yet, a release it lacks or cannot hold), else dropped
+                const { listing } = outcome;
+                updateUnmappedAlbums(list => (listing ? recordListing(list, album, listing) : clearUnmapped(list, album.spotify_album_id)));
+
                 if (outcome.result === 'not_found') {
-                    // Lidarr knows the album but has no releases for it: the metadata lag, or releases with no status
-                    const noStatus = outcome.releasesWithoutStatus;
-                    updateUnmappedAlbums(list => (noStatus?.length ? recordMissingReleaseStatus(list, album, noStatus) : recordAwaitingLidarr(list, album)));
                     albumLog.status = 'not_found';
                     albumLog.error = outcome.message;
                     albumLog.end = Date.now();
@@ -285,9 +286,6 @@ async function runLidarr() {
                     lidarrLogs[logId] = albumLog;
                     continue;
                 }
-
-                // Lidarr has taken it, or refused it for a reason other than metadata: either way nothing to import
-                updateUnmappedAlbums(list => clearUnmapped(list, album.spotify_album_id));
 
                 albumLog.status = outcome.ok ? 'success' : 'error';
                 albumLog.error = outcome.message;

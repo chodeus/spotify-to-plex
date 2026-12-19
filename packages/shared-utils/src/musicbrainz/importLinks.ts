@@ -34,6 +34,11 @@ export function musicBrainzReleaseEditUrl(releaseId: string) {
     return `https://musicbrainz.org/release/${encodeURIComponent(releaseId)}/edit`;
 }
 
+/** A MusicBrainz release group's page, which lists its releases. */
+export function musicBrainzReleaseGroupUrl(releaseGroupId: string) {
+    return `https://musicbrainz.org/release-group/${encodeURIComponent(releaseGroupId)}`;
+}
+
 /** MusicBrainz's release group search, to check for an entry before importing a duplicate. */
 export function musicBrainzSearchUrl(artistName: string, albumName: string) {
     const params = new URLSearchParams({

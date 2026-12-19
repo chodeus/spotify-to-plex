@@ -233,11 +233,11 @@ describe('monitorAndSearchAlbum', () => {
             ["it is not in Lidarr's list", emptyCola, 'rel-elsewhere',
                 { message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true }],
             ['the album has files of another release', { ...emptyCola, statistics: { trackFileCount: 1, totalTrackCount: 2 } }, 'rel-remix',
-                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }],
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched', heldRelease: 'Cola' }],
             ['the album is complete with another release', { ...emptyCola, statistics: { trackFileCount: 2, totalTrackCount: 2 } }, 'rel-remix',
-                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }],
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched', heldRelease: 'Cola' }],
             ['the album is pinned to another release, even by hand', { ...emptyCola, anyReleaseOk: false }, 'rel-remix',
-                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched' }]
+                { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched', heldRelease: 'Cola' }]
         ])('is not searched when %s', async (_case, album, releaseId, refusal) => {
             lidarrHas(album);
 
@@ -271,20 +271,20 @@ describe('monitorAndSearchAlbum', () => {
 
                 expect(putMock).not.toHaveBeenCalled();
                 expect(searched()).toBe(false);
-                expect(outcome).toEqual({ success: false, message: held });
+                expect(outcome).toEqual({ success: false, message: held, heldRelease: 'Cola (Robin Schulz remix)' });
             });
 
             // Not "complete": the files are the remix's
             it('keeps the original out once the remix is complete', async () => {
                 lidarrHas({ ...pinnedRemix, statistics: { trackFileCount: 2, totalTrackCount: 2 } });
 
-                expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key')).toEqual({ success: false, message: held });
+                expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key')).toEqual({ success: false, message: held, heldRelease: 'Cola (Robin Schulz remix)' });
             });
 
             it('keeps another remix out', async () => {
                 lidarrHas({ ...pinnedRemix, releases: [...remixSelected, { id: 3, foreignReleaseId: 'rel-dub', title: 'Cola (Dub)', monitored: false }] });
 
-                expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-dub'))).toEqual({ success: false, message: held });
+                expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', required('rel-dub'))).toEqual({ success: false, message: held, heldRelease: 'Cola (Robin Schulz remix)' });
                 expect(searched()).toBe(false);
             });
         });

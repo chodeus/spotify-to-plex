@@ -2,7 +2,7 @@ import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { OpenInNew, Refresh, Search, Visibility, VisibilityOff } from "@mui/icons-material";
 import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, IconButton, Link, Stack, Switch, Tooltip, Typography } from "@mui/material";
 import type { UnmappedAlbum } from "@spotify-to-plex/shared-types/lidarr/UnmappedAlbum";
-import { harmonyImportUrl, musicBrainzReleaseEditUrl, musicBrainzSearchUrl } from "@spotify-to-plex/shared-utils/musicbrainz/importLinks";
+import { harmonyImportUrl, musicBrainzReleaseEditUrl, musicBrainzReleaseGroupUrl, musicBrainzSearchUrl } from "@spotify-to-plex/shared-utils/musicbrainz/importLinks";
 import axios from "axios";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { GetUnmappedAlbumsResponse } from "../../pages/api/lidarr/unmapped";
@@ -27,8 +27,9 @@ function UnmappedAlbumRow(props: RowProps) {
     const waitingOnLidarr = album.stage === 'lidarr';
     const stuck = waitingOnLidarr && fetchedAt - (album.found_in_musicbrainz ?? album.first_seen) > STUCK_AFTER_MS;
     const missingStatus = album.stage === 'release_status';
+    const sharedAlbum = album.stage === 'shared_album' ? album.musicbrainz_release_group_id : undefined;
     // Already in MusicBrainz: importing again would only make a duplicate
-    const harmony = waitingOnLidarr || missingStatus ? undefined : harmonyImportUrl(album.spotify_album_id);
+    const harmony = album.stage && album.stage !== 'musicbrainz' ? undefined : harmonyImportUrl(album.spotify_album_id);
     const statusReleases = missingStatus ? album.releases_without_status ?? [] : [];
 
     const handleRetry = useCallback(() => {
@@ -68,6 +69,24 @@ function UnmappedAlbumRow(props: RowProps) {
                         <Tooltip title="MusicBrainz has this album, but none of its releases has a status, and Lidarr's metadata leaves those out. Set the status (usually Official) on each release; Lidarr sees it 2-3 hours later.">
                             <Chip size="small" color="warning" label="No release status" sx={{ cursor: 'help' }} />
                         </Tooltip>
+                    ) : null}
+                    {sharedAlbum ? (
+                        <Tooltip title={`Lidarr's album is set to the release "${album.held_release ?? ''}" and holds one release per album. A remix MusicBrainz files in another single's release group needs a group of its own there; Lidarr then adds it as an album of its own.`}>
+                            <Chip size="small" color="warning" label="Shares a Lidarr album" sx={{ cursor: 'help' }} />
+                        </Tooltip>
+                    ) : null}
+                    {sharedAlbum ? (
+                        <Button
+                            size="small"
+                            variant="contained"
+                            component={Link}
+                            href={musicBrainzReleaseGroupUrl(sharedAlbum)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            endIcon={<OpenInNew fontSize="small" />}
+                        >
+                            Open in MusicBrainz
+                        </Button>
                     ) : null}
                     {statusReleases.map((releaseId, index) => (
                         <Button

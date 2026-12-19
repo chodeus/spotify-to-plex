@@ -1,10 +1,11 @@
 /**
  * 'musicbrainz': no MusicBrainz entry, import it; 'lidarr': in MusicBrainz, not yet on Lidarr's metadata server;
  * 'release_status': in MusicBrainz, but no release has a status, so Lidarr's metadata leaves them all out.
+ * 'shared_album': Lidarr's album holds another release of its group, and Lidarr holds one release per album.
  */
-export type UnmappedStage = 'musicbrainz' | 'lidarr' | 'release_status';
+export type UnmappedStage = 'musicbrainz' | 'lidarr' | 'release_status' | 'shared_album';
 
-/** An album the Lidarr sync could not add for want of metadata, kept across runs until Lidarr takes it or it stops being missing. */
+/** An album the Lidarr sync could not add or search, kept across runs until Lidarr takes it or it stops being missing. */
 export type UnmappedAlbum = {
     spotify_album_id: string;
     artist_name: string;
@@ -18,6 +19,9 @@ export type UnmappedAlbum = {
     found_in_musicbrainz?: number;
     /** release_status only: the MusicBrainz releases to set a status on. */
     releases_without_status?: string[];
+    /** shared_album only: the release Lidarr's album holds, and the MusicBrainz group both are in. */
+    held_release?: string;
+    musicbrainz_release_group_id?: string;
     dismissed?: boolean;
 };
 

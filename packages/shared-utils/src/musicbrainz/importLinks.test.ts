@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { musicBrainzReleaseEditUrl, harmonyImportUrl, isSpotifyId, musicBrainzSearchUrl } from './importLinks';
+import { musicBrainzReleaseEditUrl, harmonyImportUrl, isSpotifyId, musicBrainzReleaseGroupUrl, musicBrainzSearchUrl } from './importLinks';
 
 describe('harmonyImportUrl', () => {
     // The form Harmony's own page submits: the release url, then every provider to combine
@@ -32,6 +32,12 @@ describe('musicBrainzSearchUrl', () => {
         expect(url.origin + url.pathname).toBe('https://musicbrainz.org/search');
         expect(url.searchParams.get('query')).toBe('Deathwish Locked Years');
         expect(url.searchParams.get('type')).toBe('release_group');
+    });
+});
+
+describe('musicBrainzReleaseGroupUrl', () => {
+    it("links the release group's page", () => {
+        expect(musicBrainzReleaseGroupUrl('052bc99d-9c66-4942-a40a-d1ce4e66ddd7')).toBe('https://musicbrainz.org/release-group/052bc99d-9c66-4942-a40a-d1ce4e66ddd7');
     });
 });
 

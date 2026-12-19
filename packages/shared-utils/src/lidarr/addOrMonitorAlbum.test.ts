@@ -2,15 +2,16 @@ import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { LidarrLookupResult } from '@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult';
 import { addOrMonitorAlbum, NO_RELEASE_STATUS_MESSAGE } from './addOrMonitorAlbum';
-import { getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
+import { getReleaseStatus, getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
 vi.mock('axios', () => ({
     default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), isAxiosError: (error: { isAxiosError?: boolean }) => error?.isAxiosError === true }
 }));
 
-vi.mock('../musicbrainz/getReleasesWithoutStatus', () => ({ getReleasesWithoutStatus: vi.fn(async () => []) }));
+vi.mock('../musicbrainz/getReleasesWithoutStatus', () => ({ getReleasesWithoutStatus: vi.fn(async () => []), getReleaseStatus: vi.fn(async () => 'Official') }));
 
 const statusMock = getReleasesWithoutStatus as unknown as Mock;
+const releaseStatusMock = getReleaseStatus as unknown as Mock;
 const getMock = axios.get as unknown as Mock;
 const postMock = axios.post as unknown as Mock;
 const putMock = axios.put as unknown as Mock;
@@ -145,7 +146,7 @@ describe('addOrMonitorAlbum', () => {
 
         const outcome = await addOrMonitorAlbum({ ...lookup, releases: [] }, { ...spotify, releaseRequired: true }, settings, 'key');
 
-        expect(outcome).toEqual({ result: 'not_found', ok: false, message: NO_RELEASE_STATUS_MESSAGE, releasesWithoutStatus: ['rel-spotify'] });
+        expect(outcome).toEqual({ result: 'not_found', ok: false, message: NO_RELEASE_STATUS_MESSAGE, listing: { stage: 'release_status', releases_without_status: ['rel-spotify'] } });
         expect(adds()).toHaveLength(0);
     });
 
@@ -160,7 +161,7 @@ describe('addOrMonitorAlbum', () => {
 
         expect(adds()).toHaveLength(0);
         expect(searches()).toHaveLength(0);
-        expect(outcome).toEqual({ result: 'not_found', ok: false, message: "Lidarr's metadata has no releases for this album yet" });
+        expect(outcome).toEqual({ result: 'not_found', ok: false, message: "Lidarr's metadata has no releases for this album yet", listing: { stage: 'lidarr' } });
     });
 
     // Lidarr's metadata server leaves such releases out, so waiting for it would never help
@@ -171,7 +172,7 @@ describe('addOrMonitorAlbum', () => {
 
         expect(statusMock).toHaveBeenCalledWith('rg-1');
         expect(adds()).toHaveLength(0);
-        expect(outcome).toMatchObject({ result: 'not_found', ok: false, releasesWithoutStatus: ['rel-a', 'rel-b'] });
+        expect(outcome).toMatchObject({ result: 'not_found', ok: false, listing: { stage: 'release_status', releases_without_status: ['rel-a', 'rel-b'] } });
         expect(outcome.message).toMatch(/no status/);
     });
 
@@ -180,7 +181,7 @@ describe('addOrMonitorAlbum', () => {
 
         const outcome = await addOrMonitorAlbum({ ...lookup, releases: [] }, spotify, settings, 'key');
 
-        expect(outcome).toEqual({ result: 'not_found', ok: false, message: "Lidarr's metadata has no releases for this album yet" });
+        expect(outcome).toEqual({ result: 'not_found', ok: false, message: "Lidarr's metadata has no releases for this album yet", listing: { stage: 'lidarr' } });
     });
 
     // Lidarr answers any failed database constraint with 409, not only a second add of the same album
@@ -238,7 +239,7 @@ describe('addOrMonitorAlbum', () => {
     // Added, it would sit open to any release, and Lidarr's own grabs would bring the original
     it("neither adds nor searches for a release no other will do that Lidarr's metadata does not list", async () => {
         const required = { releaseId: 'rel-remix', releaseRequired: true };
-        const notListed = { result: 'not_found', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true };
+        const notListed = { result: 'not_found', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true, listing: { stage: 'lidarr' } };
 
         expect(await addOrMonitorAlbum(lookup, required, unpinned, 'key')).toEqual(notListed);
         expect(await addOrMonitorAlbum({ ...lookup, id: 7 }, required, unpinned, 'key')).toEqual(notListed);
@@ -250,7 +251,30 @@ describe('addOrMonitorAlbum', () => {
     it("says so when the album Lidarr has does not list a release no other will do, though its lookup did", async () => {
         const outcome = await addOrMonitorAlbum({ ...lookup, id: 7, releases: [{ foreignReleaseId: 'rel-remix' }] } as LidarrLookupResult, { releaseId: 'rel-remix', releaseRequired: true }, unpinned, 'key');
 
-        expect(outcome).toEqual({ result: 'existing', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true });
+        expect(outcome).toEqual({ result: 'existing', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true, listing: { stage: 'lidarr' } });
+        expect(searches()).toHaveLength(0);
+    });
+
+    // Lidarr's metadata leaves out a release with no status, so it never arrives: its status is what to fix
+    it.each([
+        ['added', lookup],
+        ['already in Lidarr', { ...lookup, id: 7, releases: [{ foreignReleaseId: 'rel-remix' }] } as LidarrLookupResult]
+    ])('lists a release no other will do that Lidarr lacks and MusicBrainz has no status for, when %s', async (_case, album) => {
+        releaseStatusMock.mockResolvedValueOnce(null);
+
+        const outcome = await addOrMonitorAlbum(album, { releaseId: 'rel-remix', releaseRequired: true }, unpinned, 'key');
+
+        expect(releaseStatusMock).toHaveBeenCalledWith('rel-remix');
+        expect(outcome).toMatchObject({ ok: false, releaseNotListed: true, listing: { stage: 'release_status', releases_without_status: ['rel-remix'] } });
+    });
+
+    it('lists a release no other will do as sharing the album Lidarr holds another release of', async () => {
+        getMock.mockResolvedValue({ data: [{ id: 7, foreignAlbumId: 'rg-1', title: 'Hooked', monitored: true, artistId: 1, anyReleaseOk: false, releases, statistics: { trackFileCount: 0, totalTrackCount: 1 } }] });
+
+        const outcome = await addOrMonitorAlbum({ ...lookup, id: 7 }, { releaseId: 'rel-spotify', releaseRequired: true }, unpinned, 'key');
+
+        expect(outcome).toMatchObject({ result: 'existing', ok: false, listing: { stage: 'shared_album', held_release: 'Hooked', musicbrainz_release_group_id: 'rg-1' } });
+        expect(outcome).not.toHaveProperty('releaseNotListed');
         expect(searches()).toHaveLength(0);
     });
 

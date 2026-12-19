@@ -257,6 +257,7 @@ export default function LidarrSettings() {
                     recording, such as a remix MusicBrainz files under the original single, is pinned whatever this says, and is
                     not searched while Lidarr cannot pin it, such as when its metadata lacks the release or the album holds another.
                     Lidarr holds one release per album, so once it is pinned, other Spotify albums of that album are not searched.
+                    When its metadata lacks the release, or the album holds another, a sync lists it on the Not in MusicBrainz page with what to do.
                 </Typography>
 
                 <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>

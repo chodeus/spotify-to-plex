@@ -22,3 +22,17 @@ export async function getReleasesWithoutStatus(releaseGroupId: string): Promise<
         return undefined;
     }
 }
+
+/** A release's status in MusicBrainz, null when it has none; undefined when MusicBrainz could not be asked or said nothing. */
+export async function getReleaseStatus(releaseId: string): Promise<string | null | undefined> {
+    try {
+        const { data } = await musicBrainzGet<{ status?: string | null }>(`https://musicbrainz.org/ws/2/release/${encodeURIComponent(releaseId)}?fmt=json`);
+        // MusicBrainz always sends the field, null for none: without it, the answer is not a release
+        if (typeof data !== 'object' || data === null || !('status' in data))
+            return undefined;
+
+        return data.status ?? null;
+    } catch {
+        return undefined;
+    }
+}
