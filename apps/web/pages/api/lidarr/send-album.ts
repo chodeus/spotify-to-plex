@@ -87,7 +87,11 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             if (releaseNotListed)
                 await recheckMusicBrainzRelease(spotify_album_id);
 
-            updateUnmappedAlbums(list => (listing ? touchListing(list, spotify_album_id, listing) : clearUnmapped(list, spotify_album_id)));
+            // A failure says nothing about the album, so its row stays as it was
+            if (listing)
+                updateUnmappedAlbums(list => touchListing(list, spotify_album_id, listing));
+            else if (ok)
+                updateUnmappedAlbums(list => clearUnmapped(list, spotify_album_id));
 
             if (result === 'not_found') {
                 return res.status(404).json({

@@ -274,9 +274,12 @@ async function runLidarr() {
                 if (outcome.releaseNotListed)
                     await recheckMusicBrainzRelease(album.spotify_album_id);
 
-                // Listed when Lidarr cannot take it (no releases yet, a release it lacks or cannot hold), else dropped
+                // Listed when Lidarr cannot take it, dropped once it has; a failure says nothing, so the row stays as it was
                 const { listing } = outcome;
-                updateUnmappedAlbums(list => (listing ? recordListing(list, album, listing) : clearUnmapped(list, album.spotify_album_id)));
+                if (listing)
+                    updateUnmappedAlbums(list => recordListing(list, album, listing));
+                else if (outcome.ok)
+                    updateUnmappedAlbums(list => clearUnmapped(list, album.spotify_album_id));
 
                 if (outcome.result === 'not_found') {
                     albumLog.status = 'not_found';

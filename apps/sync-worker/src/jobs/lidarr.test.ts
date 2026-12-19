@@ -209,6 +209,93 @@ describe('syncLidarr with an original and its remix in one release group', () =>
     }, 20_000);
 });
 
+// A row stays as it was through a run that could not tell: only Lidarr taking the album, or a new answer, changes it
+describe('syncLidarr and the rows of releases Lidarr cannot pin', () => {
+    const ORIGINAL = '1aawyAB9vmqN3uQ7FjRGTy';
+    const REMIX = '2aawyAB9vmqN3uQ7FjRGTy';
+    const releases = [{ id: 1, foreignReleaseId: 'rel-original', title: 'Cola', monitored: true }, { id: 2, foreignReleaseId: 'rel-remix', title: 'Cola (Robin Schulz remix)', monitored: false }];
+    const notFound = () => Object.assign(new Error('Request failed with status code 404'), { isAxiosError: true, response: { status: 404, headers: {} } });
+    let album: { anyReleaseOk: boolean; releases: typeof releases };
+    let lidarrDown: boolean;
+    let musicBrainzDown: boolean;
+
+    beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'lidarr-job-'));
+        process.env.STORAGE_DIR = dir;
+        process.env.LIDARR_API_KEY = 'key';
+        lidarrDown = false;
+        musicBrainzDown = false;
+        writeFileSync(join(dir, 'lidarr.json'), JSON.stringify({ enabled: true, url: 'http://lidarr.test', root_folder_path: '/m', quality_profile_id: 1, metadata_profile_id: 1, auto_sync: true }));
+        writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify([
+            { artist_name: 'CAMELPHAT', album_name: 'Cola', spotify_album_id: ORIGINAL },
+            { artist_name: 'CAMELPHAT', album_name: 'Cola (Robin Schulz Remix)', spotify_album_id: REMIX }
+        ]));
+        writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify([
+            { spotify_album_id: ORIGINAL, musicbrainz_release_group_id: 'rg-cola', musicbrainz_artist_id: 'ar', musicbrainz_release_id: null, musicbrainz_release_required: false, cached_at: Date.now() },
+            { spotify_album_id: REMIX, musicbrainz_release_group_id: 'rg-cola', musicbrainz_artist_id: 'ar', musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true, cached_at: Date.now() }
+        ]));
+        album = { anyReleaseOk: true, releases: structuredClone(releases) };
+        const lidarrAlbum = () => ({ id: 1, foreignAlbumId: 'rg-cola', title: 'Cola', monitored: true, artistId: 1, ...structuredClone(album), statistics: { trackFileCount: 0, totalTrackCount: 1 } });
+        getMock.mockReset();
+        getMock.mockImplementation(async (url: string) => {
+            if (url.includes('musicbrainz.org')) {
+                if (musicBrainzDown)
+                    throw notFound();
+
+                // The remix release has no status in MusicBrainz
+                return { data: { title: 'Cola (Robin Schulz remix)', status: null, 'release-group': { id: 'rg-cola', title: 'Cola' }, 'artist-credit': [{ artist: { id: 'ar' } }] } };
+            }
+
+            if (url.includes('/album/lookup'))
+                return { data: [{ ...lidarrAlbum(), artist: { foreignArtistId: 'ar', artistName: 'CAMELPHAT' } }] };
+
+            if (lidarrDown)
+                throw new Error('Request failed with status code 500');
+
+            return { data: [lidarrAlbum()] };
+        });
+        putMock.mockReset();
+        putMock.mockImplementation(async (_url: string, body: typeof album) => {
+            album = { anyReleaseOk: body.anyReleaseOk, releases: structuredClone(body.releases) };
+
+            return { data: {} };
+        });
+        postMock.mockReset();
+        postMock.mockImplementation(async () => ({ data: {} }));
+        vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+        vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });
+    });
+
+    afterEach(() => {
+        rmSync(dir, { recursive: true, force: true });
+        vi.restoreAllMocks();
+    });
+
+    it('keeps a dismissed "Shares a Lidarr album" row through a run where Lidarr fails', async () => {
+        await syncLidarr();
+        expect(readList()[ORIGINAL]).toMatchObject({ stage: 'shared_album' });
+        updateUnmappedAlbums(list => setUnmappedDismissed(list, ORIGINAL, true));
+
+        lidarrDown = true;
+        await syncLidarr();
+        expect(readList()[ORIGINAL]).toMatchObject({ stage: 'shared_album', dismissed: true });
+
+        lidarrDown = false;
+        await syncLidarr();
+        expect(readList()[ORIGINAL]).toMatchObject({ stage: 'shared_album', dismissed: true });
+    }, 60_000);
+
+    it('lists a remix release with no status as such, and keeps that row while MusicBrainz cannot say', async () => {
+        album.releases = album.releases.filter(release => release.foreignReleaseId !== 'rel-remix');
+        await syncLidarr();
+        expect(readList()[REMIX]).toMatchObject({ stage: 'release_status', releases_without_status: ['rel-remix'] });
+
+        musicBrainzDown = true;
+        await syncLidarr();
+        expect(readList()[REMIX]).toMatchObject({ stage: 'release_status', releases_without_status: ['rel-remix'] });
+    }, 60_000);
+});
+
 // After one lookup gives up, calls fail at once for two minutes: without a wait, every album
 // after it is logged "unavailable"
 describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
