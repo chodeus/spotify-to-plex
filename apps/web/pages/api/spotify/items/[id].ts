@@ -2,6 +2,7 @@ import { generateError } from '@/helpers/errors/generateError';
 import { getAccessToken } from '@spotify-to-plex/shared-utils/spotify/getAccessToken';
 import { getLikedSongs } from '@spotify-to-plex/shared-utils/spotify/getLikedSongs';
 import { getSpotifyData } from '@spotify-to-plex/shared-utils/spotify/getSpotifyData';
+import { loadExternalPlaylist } from '@spotify-to-plex/shared-utils/sources/loadExternalPlaylist';
 import { getStorageDir } from '@spotify-to-plex/shared-utils/utils/getStorageDir';
 import { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { SpotifyCredentials } from '@spotify-to-plex/shared-types/spotify/SpotifyCredentials';
@@ -11,8 +12,19 @@ import { createRouter } from 'next-connect';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+/** Answers a saved playlist of another source than Spotify, which needs no Spotify credentials; any other request goes on. */
+async function externalPlaylist(req: NextApiRequest, res: NextApiResponse, next: () => unknown) {
+    const savedItemsPath = join(getStorageDir(), 'spotify_saved_items.json')
+    const savedItems: SavedItem[] = existsSync(savedItemsPath) ? JSON.parse(readFileSync(savedItemsPath, 'utf8')) : []
+    const savedItem = savedItems.find(item => item.id === req.query.id)
+    const external = savedItem && await loadExternalPlaylist(savedItem.uri)
+
+    return external ? res.json(external) : next()
+}
+
 const router = createRouter<NextApiRequest, NextApiResponse>()
     .get(
+        externalPlaylist,
         async (req, res) => {
 
             const { id, full } = req.query

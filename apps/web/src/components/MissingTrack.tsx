@@ -2,6 +2,7 @@ import { GetTidalTracksResponse } from "@/pages/api/tidal";
 import { Alert, Box, Button, Divider, Typography } from "@mui/material";
 import { Track } from "@spotify-to-plex/shared-types/spotify/Track";
 import type { PlexTrack } from "@spotify-to-plex/plex-music-search/types/PlexTrack";
+import { type Source, trackLink } from "@spotify-to-plex/shared-utils/sources/sourceLinks";
 import axios from "axios";
 import { forwardRef, useCallback, useImperativeHandle, useMemo, useRef, useState } from "react";
 import ManualSearchPopup from "./popups/ManualSearchPopup";
@@ -27,6 +28,7 @@ type SlskdSearchResult = {
 
 export type MissingTrackProps = {
     readonly track: Track;
+    readonly source: Source;
     readonly tidalTrack?: GetTidalTracksResponse;
     readonly slskdEnabled: boolean;
     readonly slskdBusy?: boolean;
@@ -39,7 +41,7 @@ export type MissingTrackHandle = {
 }
 
 const MissingTrack = forwardRef<MissingTrackHandle, MissingTrackProps>((props, ref) => {
-    const { track, tidalTrack, slskdEnabled, slskdBusy = false, onManualSelect } = props;
+    const { track, source, tidalTrack, slskdEnabled, slskdBusy = false, onManualSelect } = props;
 
     // Already in Plex under another name: picking it stops the track being sent for download again
     const [showManualSearch, setShowManualSearch] = useState(false);
@@ -233,11 +235,7 @@ const MissingTrack = forwardRef<MissingTrackHandle, MissingTrackProps>((props, r
     }, [sendToSlskd]);
 
 
-    const spotifyId = useMemo(()=>{
-        if (!track.id) return null;
-
-        return track.id.replace('spotify:track:', '');
-    }, [track.id]);
+    const link = useMemo(() => trackLink(source, track.id), [source, track.id]);
 
     return (
         <>
@@ -307,12 +305,12 @@ const MissingTrack = forwardRef<MissingTrackHandle, MissingTrackProps>((props, r
                         </Box>
                     )}
 
-                    {/* Spotify Button */}
-                    {!!spotifyId && 
+                    {/* The track's public page: see trackLink */}
+                    {!!link && 
                         <Box>
                             <Button
                                 component="a"
-                                href={`https://open.spotify.com/track/${spotifyId}`}
+                                href={link.url}
                                 target="_blank"
                                 className="btn"
                                 color="inherit"
@@ -320,7 +318,7 @@ const MissingTrack = forwardRef<MissingTrackHandle, MissingTrackProps>((props, r
                                 size="small"
                                 sx={{ fontSize: '.8em' }}
                             >
-                                Spotify
+                                {link.site}
                             </Button>
                         </Box>
                     }

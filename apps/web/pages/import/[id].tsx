@@ -45,7 +45,7 @@ const Page: NextPage = () => {
                 user_title: savedItem.title
             })
             setLoading(false)
-        })
+        }, () => { setLoading(false) })
 
     }, [router.isReady, router.query.id])
 
@@ -70,7 +70,7 @@ const Page: NextPage = () => {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, maxWidth: 300, border: '2px solid rgba(255,255,255,0.5)', borderRadius: '4px', p: 2, textAlign: 'center' }}>
                         <CircularProgress size={20} />
                         <Typography variant="body1">
-                            Loading Spotify data...
+                            Loading tracks...
                         </Typography>
                     </Box>
                 </Box>}

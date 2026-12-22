@@ -1,4 +1,5 @@
 /* eslint-disable @eslint-react/no-missing-component-display-name */
+import { trackToAnalyze } from "@/helpers/analyzerHandoff";
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { GetSpotifyTrackByIdResponse } from "@/pages/api/spotify/tracks/[id]";
 import { CheckCircle, Close, Block } from "@mui/icons-material";
@@ -10,6 +11,12 @@ import { forwardRef, Fragment, useCallback, useImperativeHandle, useState } from
 
 type TrackAnalyzerHandles = {
     readonly analyze: (trackId: string, type: 'plex' | 'tidal' | 'slskd') => void
+}
+
+async function spotifyTrack(trackId: string) {
+    const result = await axios.get<GetSpotifyTrackByIdResponse>(`/api/spotify/tracks/${trackId}`)
+
+    return result.data
 }
 
 function getRoundedSimilarity(value: number) {
@@ -56,9 +63,9 @@ const TrackAnalyzer = forwardRef<TrackAnalyzerHandles, unknown>((_props, ref) =>
             setTrack(undefined)
             setSearchResponse(undefined)
 
-            // First load the Spotify track data
-            const trackResult = await axios.get<GetSpotifyTrackByIdResponse>(`/api/spotify/tracks/${trackId}`)
-            setTrack(trackResult.data)
+            // First the track itself: trackToAnalyze says where it comes from
+            const item = await trackToAnalyze(trackId, spotifyTrack)
+            setTrack(item)
             setTrackLoading(false)
 
             // Then analyze with the specified service
@@ -72,7 +79,7 @@ const TrackAnalyzer = forwardRef<TrackAnalyzerHandles, unknown>((_props, ref) =>
             }
 
             const analyzeResult = await axios.post(analyzeEndpoint, {
-                item: trackResult.data
+                item
             })
 
             setSearchResponse(analyzeResult.data)

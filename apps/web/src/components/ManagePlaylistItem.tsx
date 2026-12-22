@@ -1,5 +1,6 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary"
 import { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem"
+import { sourceOf } from "@spotify-to-plex/shared-utils/sources/sourceLinks"
 // MIGRATED: Updated to use shared types package
 import { Close, QueueMusic, Settings, Sync, SyncDisabled } from "@mui/icons-material"
 import { Box, IconButton, Paper, Tooltip, Typography } from "@mui/material"
@@ -9,6 +10,7 @@ import { useCallback, useMemo, useState } from "react"
 import { selectListItem, useIsListItemSelected } from "@/hooks/useListSelection"
 import { confirm } from "./ConfirmProvider/ConfirmProvider"
 import PlaylistItemSettings from "./PlaylistSyncSettings"
+import SourceLogo from "./SourceLogo"
 
 type Props = {
     readonly item: SavedItem,
@@ -19,6 +21,7 @@ type Props = {
 export default function ManagePlaylistItem(props: Props) {
     const { item, orderedIds, labels, reloadSavedItems } = props;
     const layerSelected = useIsListItemSelected(item.id)
+    const source = sourceOf(item.uri)
 
     const onCheckboxChange = useCallback((e: React.MouseEvent<HTMLSpanElement>) => {
         selectListItem({
@@ -128,6 +131,7 @@ export default function ManagePlaylistItem(props: Props) {
                         <Typography variant="body1" sx={{ mb: 0.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.title}</Typography>
                         <Box sx={{ display: 'flex', gap: 0.5, alignItems: 'center' }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                                {!!source && <SourceLogo source={source} />}
                                 {item.type !== 'plex-media' && (
                                     <Tooltip title={item.sync ? `Automatically synced every ${item.sync_interval ?? "1"} days` : "Not automatically synced"}>
                                         {item.sync ?

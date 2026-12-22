@@ -6,8 +6,7 @@ import { useState, useRef, ElementRef, useEffect, useCallback } from "react"
 import { errorBoundary } from "@/helpers/errors/errorBoundary"
 import axios from "axios"
 import { spotifyTrackIdInText } from "@spotify-to-plex/shared-utils/spotify/spotifyLink"
-
-const STORAGE_KEY = 'spotify-test-track-id';
+import { ANALYZER_TRACK_ID_KEY } from "@/helpers/analyzerHandoff"
 
 // Text that names no track is taken as the id itself
 const extractSpotifyId = (input: string) => spotifyTrackIdInText(input) ?? input.trim();
@@ -44,7 +43,7 @@ const TestConfigPage: NextPage = () => {
 
 
     useEffect(() => {
-        const savedId = localStorage.getItem(STORAGE_KEY);
+        const savedId = localStorage.getItem(ANALYZER_TRACK_ID_KEY);
         if (savedId) {
             setSpotifyId(savedId);
         }
@@ -54,9 +53,9 @@ const TestConfigPage: NextPage = () => {
     const handleIdChange = (value: string) => {
         setSpotifyId(value);
         if (value.trim()) {
-            localStorage.setItem(STORAGE_KEY, value.trim());
+            localStorage.setItem(ANALYZER_TRACK_ID_KEY, value.trim());
         } else {
-            localStorage.removeItem(STORAGE_KEY);
+            localStorage.removeItem(ANALYZER_TRACK_ID_KEY);
         }
     };
 
