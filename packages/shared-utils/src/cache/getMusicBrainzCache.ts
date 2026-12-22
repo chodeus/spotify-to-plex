@@ -7,7 +7,7 @@ export type MusicBrainzAlbumCache = {
     spotify_album_id: string;
     musicbrainz_release_group_id: string;
     musicbrainz_artist_id: string;
-    // null: no release is linked to the Spotify URL; absent: cached before releases were kept
+    // null: the lookup named no release; absent: cached before releases were kept
     musicbrainz_release_id?: string | null;
     // absent: cached before it was kept
     musicbrainz_release_required?: boolean;

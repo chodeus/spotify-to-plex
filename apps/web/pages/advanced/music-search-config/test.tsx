@@ -5,8 +5,12 @@ import TrackAnalyzer from "@/components/TrackAnalyzer"
 import { useState, useRef, ElementRef, useEffect, useCallback } from "react"
 import { errorBoundary } from "@/helpers/errors/errorBoundary"
 import axios from "axios"
+import { spotifyTrackIdInText } from "@spotify-to-plex/shared-utils/spotify/spotifyLink"
 
 const STORAGE_KEY = 'spotify-test-track-id';
+
+// Text that names no track is taken as the id itself
+const extractSpotifyId = (input: string) => spotifyTrackIdInText(input) ?? input.trim();
 
 const TestConfigPage: NextPage = () => {
     const [spotifyId, setSpotifyId] = useState('');
@@ -73,21 +77,6 @@ const TestConfigPage: NextPage = () => {
 
         trackAnalyzerRef.current?.analyze(spotifyId.trim(), 'slskd');
     }, [spotifyId]);
-
-    const extractSpotifyId = (input: string) => {
-        // Handle Spotify URLs like: https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC
-        const urlRegex = /spotify\.com\/track\/([\dA-Za-z]+)/;
-        const urlMatch = urlRegex.exec(input);
-        if (urlMatch?.[1]) return urlMatch[1];
-
-        // Handle Spotify URIs like: spotify:track:4uLU6hMCjMI75M1A2tKUQC
-        const uriRegex = /spotify:track:([\dA-Za-z]+)/;
-        const uriMatch = uriRegex.exec(input);
-        if (uriMatch?.[1]) return uriMatch[1];
-
-        // Return as-is if it looks like a track ID
-        return input.trim();
-    };
 
     const handleInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
         const { value } = event.target;

@@ -196,7 +196,7 @@ describe('syncLidarr with an original and its remix in one release group', () =>
     it("asks MusicBrainz which group holds the remix's release when Lidarr's album does not list it", async () => {
         album.releases = album.releases.filter(release => release.foreignReleaseId !== 'rel-remix');
         const lidarrGet = getMock.getMockImplementation();
-        const moved = { title: 'Cola (Robin Schulz remix)', status: 'Official', 'release-group': { id: 'rg-remix', title: 'Cola (Robin Schulz remix)' }, 'artist-credit': [{ artist: { id: 'ar' } }] };
+        const moved = { id: 'rel-remix', title: 'Cola (Robin Schulz remix)', status: 'Official', 'release-group': { id: 'rg-remix', title: 'Cola (Robin Schulz remix)' }, 'artist-credit': [{ artist: { id: 'ar' } }] };
         getMock.mockImplementation(async (url: string) => (url.includes('musicbrainz.org/ws/2/release/rel-remix') ? { data: moved } : lidarrGet?.(url)));
 
         await syncLidarr();
@@ -243,7 +243,7 @@ describe('syncLidarr and the rows of releases Lidarr cannot pin', () => {
                     throw notFound();
 
                 // The remix release has no status in MusicBrainz
-                return { data: { title: 'Cola (Robin Schulz remix)', status: null, 'release-group': { id: 'rg-cola', title: 'Cola' }, 'artist-credit': [{ artist: { id: 'ar' } }] } };
+                return { data: { id: 'rel-remix', title: 'Cola (Robin Schulz remix)', status: null, 'release-group': { id: 'rg-cola', title: 'Cola' }, 'artist-credit': [{ artist: { id: 'ar' } }] } };
             }
 
             if (url.includes('/album/lookup'))

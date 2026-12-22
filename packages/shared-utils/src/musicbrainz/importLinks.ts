@@ -10,6 +10,13 @@ export function isSpotifyId(id: unknown): id is string {
     return typeof id === 'string' && SPOTIFY_ID.test(id);
 }
 
+const MUSICBRAINZ_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+/** A bare MusicBrainz id, which is a UUID. */
+export function isMusicBrainzId(id: unknown): id is string {
+    return typeof id === 'string' && MUSICBRAINZ_ID.test(id);
+}
+
 /** Harmony import URL for a Spotify album id, or undefined without a usable id; never pass a track id. */
 export function harmonyImportUrl(spotifyAlbumId: string | undefined, region = 'US'): string | undefined {
     if (!isSpotifyId(spotifyAlbumId))

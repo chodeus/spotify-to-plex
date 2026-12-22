@@ -70,7 +70,15 @@ describe('forgetHandMatchedTracks', () => {
         expect(p3.missing.spotify).toEqual(['t9']);
         expect(slskdIds()).toEqual(['t2', 't3', 't9']);
         expect(lidarr()).toEqual(['Artist|A', 'Artist|B', 'Artist|C']);
-        expect(read('missing_tracks_spotify.txt')).not.toContain('t1');
+    });
+
+    it('takes the track off the Spotify links', async () => {
+        const [matched, other] = ['4uLU6hMCjMI75M1A2tKUQC', '7BXKgh6qHpnNCx3Vkxj8jN'];
+        await storePlaylists({ p1: [song(matched, 'A'), song(other, 'B')] });
+
+        match(matched);
+
+        expect(read('missing_tracks_spotify.txt')).toBe(`https://open.spotify.com/track/${other}`);
     });
 
     it('takes off every copy of a song a playlist holds twice', async () => {
@@ -113,11 +121,11 @@ describe('forgetHandMatchedTracks', () => {
     });
 
     it('keeps an album on the album lists while another of its tracks is missing, and drops it after', async () => {
-        await storeAlbum('a1', [song('t1', 'A'), song('t2', 'A')]);
+        await storeAlbum('1WUQvJMTzdN3MmELwmMJFL', [song('t1', 'A'), song('t2', 'A')]);
 
         match('t1');
         expect(slskdIds('missing_albums_slskd.json')).toEqual(['t2']);
-        expect(read('missing_albums_spotify.txt')).toBe('https://open.spotify.com/album/a1');
+        expect(read('missing_albums_spotify.txt')).toBe('https://open.spotify.com/album/1WUQvJMTzdN3MmELwmMJFL');
 
         match('t2');
         expect(read('missing_albums_spotify.txt')).toBe('');

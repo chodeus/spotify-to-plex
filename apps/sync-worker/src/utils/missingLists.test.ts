@@ -8,6 +8,8 @@ vi.mock('./findMissingTidalAlbums', () => ({ findMissingTidalAlbums: async () =>
 
 const { mergeMissingLists, missingAlbumListsFor, missingListsFor, writeMissingLists } = await import('./missingLists');
 
+const [SPOTIFY_ID, OTHER_SPOTIFY_ID] = ['4uLU6hMCjMI75M1A2tKUQC', '7BXKgh6qHpnNCx3Vkxj8jN'];
+const [RECORDING_MBID, RELEASE_MBID] = ['e97f805a-ab48-4c52-855e-07049142113d', '386221ed-e25e-41cc-9e22-b9f7cac1626c'];
 const track = (id: string, extra: object = {}) => ({ id, title: 'Song', album: 'Album', album_id: 'al1', artists: ['Artist'], ...extra });
 const lists = (extra: object = {}) => ({ spotify: [], tidal: [], lidarr: [], slskd: [], ...extra });
 const album = (name: string, id = 'al1') => ({ artist_name: 'Artist', album_name: name, spotify_album_id: id });
@@ -72,12 +74,20 @@ describe('writeMissingLists', () => {
     afterEach(() => { rmSync(dir, { recursive: true, force: true }) });
 
     it('writes the playlists job its track files', () => {
-        writeMissingLists('track', lists({ spotify: ['a', 'b'], tidal: ['t1'], lidarr: [album('One')], slskd: [slskd('a')] }));
+        writeMissingLists('track', lists({ spotify: [SPOTIFY_ID, OTHER_SPOTIFY_ID], tidal: ['t1'], lidarr: [album('One')], slskd: [slskd(SPOTIFY_ID)] }));
 
-        expect(read('missing_tracks_spotify.txt')).toBe('https://open.spotify.com/track/a\nhttps://open.spotify.com/track/b');
+        expect(read('missing_tracks_spotify.txt')).toBe(`https://open.spotify.com/track/${SPOTIFY_ID}\nhttps://open.spotify.com/track/${OTHER_SPOTIFY_ID}`);
         expect(read('missing_tracks_tidal.txt')).toBe('https://tidal.com/browse/track/t1');
         expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([album('One')]);
-        expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([slskd('a')]);
+        expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([slskd(SPOTIFY_ID)]);
+    });
+
+    it('writes no Spotify link for a track whose id is not a Spotify id, and keeps it in the Lidarr and slskd lists', async () => {
+        writeMissingLists('track', await missingListsFor([track(RECORDING_MBID, { album_id: RELEASE_MBID }), track(SPOTIFY_ID)]));
+
+        expect(read('missing_tracks_spotify.txt')).toBe(`https://open.spotify.com/track/${SPOTIFY_ID}`);
+        expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([album('Album', RELEASE_MBID), album('Album')]);
+        expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([slskd(RECORDING_MBID, 'Song', RELEASE_MBID), slskd(SPOTIFY_ID)]);
     });
 
     it('replaces the text lists instead of writing into them, so a reader never sees half a list', () => {
@@ -86,16 +96,16 @@ describe('writeMissingLists', () => {
             linkSync(join(dir, file), join(dir, `${file}.old-inode`));
         }
 
-        writeMissingLists('track', lists({ spotify: ['a'], tidal: ['t1'] }));
+        writeMissingLists('track', lists({ spotify: [SPOTIFY_ID], tidal: ['t1'] }));
 
         expect(read('missing_tracks_spotify.txt.old-inode')).toBe('old');
         expect(read('missing_tracks_tidal.txt.old-inode')).toBe('old');
     });
 
     it('writes the albums job its album files', () => {
-        writeMissingLists('album', lists({ spotify: ['al7'], tidal: ['t9'], lidarr: [album('One')], slskd: [slskd('a')] }));
+        writeMissingLists('album', lists({ spotify: [SPOTIFY_ID], tidal: ['t9'], lidarr: [album('One')], slskd: [slskd('a')] }));
 
-        expect(read('missing_albums_spotify.txt')).toBe('https://open.spotify.com/album/al7');
+        expect(read('missing_albums_spotify.txt')).toBe(`https://open.spotify.com/album/${SPOTIFY_ID}`);
         expect(read('missing_albums_tidal.txt')).toBe('https://tidal.com/browse/album/t9');
         expect(JSON.parse(read('missing_albums_lidarr.json'))).toEqual([album('One')]);
         expect(JSON.parse(read('missing_albums_slskd.json'))).toEqual([slskd('a')]);

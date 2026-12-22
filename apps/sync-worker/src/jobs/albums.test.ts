@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const DAY = 24 * 60 * 60 * 1000;
+// A Spotify id is 22 characters: a shorter one gets no Spotify link
+const sp = (name: string) => name.padEnd(22, '0');
 const song = (id: string) => ({ id, title: `Song ${id}`, album: 'Album', album_id: 'x', artists: ['Artist'] });
 // a1 misses t1 in Plex; a2 is complete
 const albumTracks: Record<string, ReturnType<typeof song>[]> = { a1: [song('t1'), song('t2')], a2: [song('t3')] };
 const albumData = (uri: string) => {
     const id = uri.split(':')[2] ?? '';
 
-    return { type: 'spotify-album', id, title: id, image: '', tracks: albumTracks[id] ?? [] };
+    return { type: 'spotify-album', id: sp(id), title: id, image: '', tracks: albumTracks[id] ?? [] };
 };
 
 const { loadSpotifyData, manualPicks, cache, connection } = vi.hoisted(() => ({ loadSpotifyData: vi.fn(), manualPicks: [] as object[], cache: { manualUnanswered: false, searchFailed: false, add: vi.fn() }, connection: { checked: false } }));
@@ -40,11 +42,12 @@ const enrol = (...albums: { id: string; interval: string }[]) => {
 };
 const saveState = (state: object) => { writeFileSync(join(dir, 'albums_sync_state.json'), JSON.stringify(state)) };
 const readState = () => JSON.parse(read('albums_sync_state.json'));
-const stored = (spotify: string[], syncedAt: number) => ({ synced_at: syncedAt, missing: { spotify, tidal: [], lidarr: [], slskd: [] } });
+const stored = (spotify: string[], syncedAt: number) => ({ synced_at: syncedAt, missing: { spotify: spotify.map(sp), tidal: [], lidarr: [], slskd: [] } });
+// The listed albums by name, without the padding of their ids
 const albumList = () => read('missing_albums_spotify.txt')
     .split('\n')
     .filter(Boolean)
-    .map(line => line.split('/album/')[1]);
+    .map(line => line.split('/album/')[1]?.replace(/0+$/, ''));
 
 beforeEach(() => {
     connection.checked = false;
@@ -89,7 +92,7 @@ describe('syncAlbums missing lists', () => {
         await syncAlbums(false);
 
         expect(cache.add).not.toHaveBeenCalled();
-        expect(readState().a1.missing.spotify).toEqual(['a1']);
+        expect(readState().a1.missing.spotify).toEqual([sp('a1')]);
     });
 
     // Saved now, every track would be listed missing

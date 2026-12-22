@@ -3,6 +3,7 @@ import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir
 import { writeFileAtomic } from "@spotify-to-plex/shared-utils/utils/writeFileAtomic";
 import { writeJsonFileAtomic } from "@spotify-to-plex/shared-utils/utils/writeJsonFileAtomic";
 import { isLocalTrack } from "@spotify-to-plex/shared-utils/spotify/isLocalTrack";
+import { spotifyLinks } from "@spotify-to-plex/shared-utils/spotify/spotifyLink";
 import { LidarrAlbumData } from "@spotify-to-plex/shared-types/lidarr/LidarrAlbumData";
 import { SlskdTrackData } from "@spotify-to-plex/shared-types/slskd/SlskdTrackData";
 import { Track } from "@spotify-to-plex/shared-types/spotify/Track";
@@ -75,7 +76,7 @@ export function mergeMissingLists(lists: MissingLists[]): MissingLists {
 export function writeMissingLists(kind: 'track' | 'album', lists: MissingLists) {
     const path = (list: string) => join(getStorageDir(), `missing_${kind}s_${list}`);
 
-    writeFileAtomic(path('spotify.txt'), lists.spotify.map(id => `https://open.spotify.com/${kind}/${id}`).join('\n'))
+    writeFileAtomic(path('spotify.txt'), spotifyLinks(kind, lists.spotify).join('\n'))
     writeFileAtomic(path('tidal.txt'), lists.tidal.map(id => `https://tidal.com/browse/${kind}/${id}`).join('\n'))
     writeJsonFileAtomic(path('lidarr.json'), lists.lidarr, 2)
     writeJsonFileAtomic(path('slskd.json'), lists.slskd, 2)

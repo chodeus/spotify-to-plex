@@ -19,7 +19,6 @@ import { plexSettingsForUser, withPlexConnection } from "@spotify-to-plex/plex-h
 import { findPlaylist } from "@spotify-to-plex/plex-helpers/playlist/findPlaylist";
 import { getSettings } from "@spotify-to-plex/plex-config/functions/getSettings";
 import { findMissingTracks } from "../utils/findMissingTracks";
-import { readMissingSpotifyTrackIds } from "../utils/readMissingSpotifyTrackIds";
 import { emptyMissingLists, missingListsFor, writeMissingLists } from "../utils/missingLists";
 import { PLAYLISTS_STATE_FILE, clearSyncState, openSyncState } from "../utils/syncState";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
@@ -61,9 +60,8 @@ async function runPlaylists(force: boolean) {
             throw new Error("No plex connection found")
 
 
-        // Read before this run rewrites them
-        const lastMissing = readMissingSpotifyTrackIds()
         const syncState = openSyncState(PLAYLISTS_STATE_FILE)
+        const lastMissing = syncState.missingTrackIds()
 
         for (let i = 0; i < toSyncPlaylists.length; i++) {
             const item = toSyncPlaylists[i];
@@ -147,7 +145,7 @@ async function runPlaylists(force: boolean) {
                 // status, and the lists are still rewritten for every other track
                 const unsearched = result.filter((track: SearchResponse) => track.failed && track.result.length == 0)
                 if (unsearched.length > 0)
-                    console.log(`Plex or MusicBrainz did not answer for ${unsearched.length} tracks; they keep their status from the last missing list`)
+                    console.log(`Plex or MusicBrainz did not answer for ${unsearched.length} tracks; they keep their status from the last sync`)
 
                 const missingTracks = findMissingTracks(searched, result, lastMissing, standIns)
                 if (missingTracks.length > 0)
