@@ -241,7 +241,7 @@ describe('addOrMonitorAlbum', () => {
     // Added, it would sit open to any release, and Lidarr's own grabs would bring the original
     it("neither adds nor searches for a release no other will do that Lidarr's metadata does not list", async () => {
         const required = { releaseId: 'rel-remix', releaseRequired: true };
-        const notListed = { result: 'not_found', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true, listing: { stage: 'lidarr' } };
+        const notListed = { result: 'not_found', ok: false, message: "The wanted release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true, listing: { stage: 'lidarr' } };
 
         expect(await addOrMonitorAlbum(lookup, required, unpinned, 'key')).toEqual(notListed);
         expect(await addOrMonitorAlbum({ ...lookup, id: 7 }, required, unpinned, 'key')).toEqual(notListed);
@@ -253,7 +253,7 @@ describe('addOrMonitorAlbum', () => {
     it("says so when the album Lidarr has does not list a release no other will do, though its lookup did", async () => {
         const outcome = await addOrMonitorAlbum({ ...lookup, id: 7, releases: [{ foreignReleaseId: 'rel-remix' }] } as LidarrLookupResult, { releaseId: 'rel-remix', releaseRequired: true }, unpinned, 'key');
 
-        expect(outcome).toEqual({ result: 'existing', ok: false, message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true, listing: { stage: 'lidarr' } });
+        expect(outcome).toEqual({ result: 'existing', ok: false, message: "The wanted release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true, listing: { stage: 'lidarr' } });
         expect(searches()).toHaveLength(0);
     });
 
@@ -323,7 +323,7 @@ describe('addOrMonitorAlbum', () => {
 
             expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false, releases: [{ id: 1, monitored: false }, { id: 2, monitored: true }] });
             expect(searches()).toHaveLength(1);
-            expect(outcome).toEqual({ result: 'existing', ok: true, message: "Album already monitored, Spotify's release selected, search triggered" });
+            expect(outcome).toEqual({ result: 'existing', ok: true, message: "Album already monitored, the wanted release selected, search triggered" });
         });
     });
 
@@ -348,7 +348,7 @@ describe('addOrMonitorAlbum', () => {
 
             expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false });
             expect(searches()).toHaveLength(1);
-            expect(outcome.message).toBe("Album already monitored, Spotify's release selected, search triggered");
+            expect(outcome.message).toBe("Album already monitored, the wanted release selected, search triggered");
         });
 
         it('that never load still get a search, and the message says nothing was selected', async () => {
@@ -369,7 +369,7 @@ describe('addOrMonitorAlbum', () => {
             const pending = addOrMonitorAlbum(lookup, { ...spotify, releaseRequired: true }, settings, 'key');
             await vi.advanceTimersByTimeAsync(120_000);
 
-            expect(await pending).toEqual({ result: 'added', ok: false, message: "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" });
+            expect(await pending).toEqual({ result: 'added', ok: false, message: "The wanted release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" });
             expect(searches()).toHaveLength(0);
         });
 
@@ -393,7 +393,7 @@ describe('addOrMonitorAlbum', () => {
             const outcome = await pending;
 
             expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false });
-            expect(outcome.message).toBe("Album already monitored, Spotify's release selected, search triggered");
+            expect(outcome.message).toBe("Album already monitored, the wanted release selected, search triggered");
         });
     });
 

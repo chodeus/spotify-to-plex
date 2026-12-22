@@ -4,10 +4,10 @@ import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum, type LidarrAlbum } from './getLidarrAlbum';
 import { isOtherRecording } from '../music/isOtherRecording';
 
-/** Spotify's release of the album, whether Lidarr may import only that one, and whether no other release will do. */
+/** The release wanted of the album, whether Lidarr may import only that one, and whether no other release will do. */
 export type SpotifyRelease = { id: string; pin: boolean; required?: boolean };
 
-export const RELEASE_NOT_LISTED_MESSAGE = "Spotify's release is a different recording, and Lidarr's metadata does not list it";
+export const RELEASE_NOT_LISTED_MESSAGE = "The wanted release is a different recording, and Lidarr's metadata does not list it";
 
 type ReleaseChange = { change?: Partial<LidarrAlbum>; note?: string };
 type Refusal = { message: string; releaseNotListed?: true; heldRelease?: string };
@@ -108,7 +108,7 @@ const heldBy = (album: LidarrAlbum, selected: LidarrRelease): Refusal => ({
     heldRelease: selected.title
 });
 
-/** Why the album must not be searched for this Spotify album, if it must not. */
+/** Why the album must not be searched for the album sent, if it must not. */
 function refusalFor(album: LidarrAlbum, release: SpotifyRelease | undefined): Refusal | undefined {
     const held = pinnedToOtherRecording(album, release?.id);
     if (held || !release?.required)
@@ -117,7 +117,7 @@ function refusalFor(album: LidarrAlbum, release: SpotifyRelease | undefined): Re
     return requiredPinRefusal(album, release.id);
 }
 
-/** An album pinned to another recording than its title, such as a remix another Spotify album sent: it cannot hold this one too. */
+/** An album pinned to another recording than its title, such as a remix another album sent: it cannot hold this one too. */
 function pinnedToOtherRecording(album: LidarrAlbum, releaseId: string | undefined): Refusal | undefined {
     const selected = album.releases?.find(release => release.monitored);
     const held = album.anyReleaseOk === false && selected && selected.foreignReleaseId !== releaseId && isOtherRecording(selected.title, album.title);
@@ -128,7 +128,7 @@ function pinnedToOtherRecording(album: LidarrAlbum, releaseId: string | undefine
 /** Why a release no other will do for cannot be pinned: a search with any release allowed would fetch the original. */
 function requiredPinRefusal(album: LidarrAlbum, releaseId: string): Refusal | undefined {
     if (!album.statistics)
-        return { message: "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" };
+        return { message: "The wanted release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" };
 
     const releases = album.releases ?? [];
     if (!releases.some(release => release.foreignReleaseId === releaseId))
@@ -178,7 +178,7 @@ function selectRelease(album: LidarrAlbum, releaseId: string): ReleaseChange {
             anyReleaseOk: false,
             releases: releases.map(release => ({ ...release, monitored: release.foreignReleaseId === releaseId }))
         },
-        note: "Spotify's release selected"
+        note: "the wanted release selected"
     };
 }
 

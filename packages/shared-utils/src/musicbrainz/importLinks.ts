@@ -1,21 +1,8 @@
 // Pure link builders: the web client imports these, so nothing here may touch node:fs
-
-const SPOTIFY_ID = /^[\dA-Za-z]{22}$/;
+import { isSpotifyId } from '../sources/ids';
 
 /** The sources Harmony combines for an import, as its own form names them. */
 const HARMONY_PROVIDERS = ['musicbrainz', 'discogs', 'deezer', 'spotify', 'tidal', 'qobuz', 'beatport'] as const;
-
-/** A bare Spotify id: 22 base-62 characters, no uri or url around it. */
-export function isSpotifyId(id: unknown): id is string {
-    return typeof id === 'string' && SPOTIFY_ID.test(id);
-}
-
-const MUSICBRAINZ_ID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
-
-/** A bare MusicBrainz id, which is a UUID. */
-export function isMusicBrainzId(id: unknown): id is string {
-    return typeof id === 'string' && MUSICBRAINZ_ID.test(id);
-}
 
 /** Harmony import URL for a Spotify album id, or undefined without a usable id; never pass a track id. */
 export function harmonyImportUrl(spotifyAlbumId: string | undefined, region = 'US'): string | undefined {

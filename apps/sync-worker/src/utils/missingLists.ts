@@ -3,6 +3,7 @@ import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir
 import { writeFileAtomic } from "@spotify-to-plex/shared-utils/utils/writeFileAtomic";
 import { writeJsonFileAtomic } from "@spotify-to-plex/shared-utils/utils/writeJsonFileAtomic";
 import { isLocalTrack } from "@spotify-to-plex/shared-utils/spotify/isLocalTrack";
+import { isMusicBrainzId, isSourceAlbumId, isSpotifyId } from "@spotify-to-plex/shared-utils/sources/ids";
 import { spotifyLinks } from "@spotify-to-plex/shared-utils/spotify/spotifyLink";
 import { LidarrAlbumData } from "@spotify-to-plex/shared-types/lidarr/LidarrAlbumData";
 import { SlskdTrackData } from "@spotify-to-plex/shared-types/slskd/SlskdTrackData";
@@ -62,12 +63,27 @@ export function withoutTrack(lists: MissingLists, kind: 'track' | 'album', spoti
     };
 }
 
+const albumNames = (album: LidarrAlbumData) => `${album.artist_name}|${album.album_name}`;
+
+/** Of the albums listed under the same names, only those with a Spotify id when one has it: a pin to Spotify's edition goes by that id. Each of those keeps the MusicBrainz release a dropped one was listed by. */
+export function preferSpotifyIds(albums: LidarrAlbumData[]) {
+    const underSpotifyId = new Set(albums.filter(album => isSpotifyId(album.spotify_album_id)).map(albumNames));
+    const releases = new Map(albums.filter(album => isMusicBrainzId(album.spotify_album_id)).map((album): [string, string] => [albumNames(album), album.spotify_album_id]));
+
+    return albums.filter(album => isSpotifyId(album.spotify_album_id) || !underSpotifyId.has(albumNames(album))).map(album => {
+        const release = isSpotifyId(album.spotify_album_id) && releases.get(albumNames(album));
+
+        return release ? { ...album, musicbrainz_release_id: release } : album;
+    });
+}
+
 /** Every item's lists as one, each entry once, at its first listing. */
 export function mergeMissingLists(lists: MissingLists[]): MissingLists {
     return {
         spotify: unique(lists.flatMap(list => list.spotify), id => id),
         tidal: unique(lists.flatMap(list => list.tidal), id => id),
-        lidarr: unique(lists.flatMap(list => list.lidarr), album => `${album.artist_name}|${album.album_name}`),
+        // By its names, then by its id: with no album artist, an album is listed under each track's first artist
+        lidarr: unique(unique(preferSpotifyIds(lists.flatMap(list => list.lidarr)), albumNames), album => (isSourceAlbumId(album.spotify_album_id) ? album.spotify_album_id : albumNames(album))),
         slskd: unique(lists.flatMap(list => list.slskd), track => track.spotify_id)
     };
 }

@@ -127,6 +127,21 @@ describe('mergeMissingLists', () => {
         });
     });
 
+    // With no album artist, as when ListenBrainz holds no release of its own for a track, an album is listed under each track's first artist
+    it('lists an album once, by its id, when its tracks come under different artists', async () => {
+        const compilation = { album: 'Road Songs', album_id: RELEASE_MBID };
+        const missing = await missingListsFor([track(RECORDING_MBID, { ...compilation, artists: ['First'] }), track('2b1d7f0e-5a3c-4e8b-9f6d-1c4a7e9b0d52', { ...compilation, artists: ['Second'] })]);
+
+        expect(missing.lidarr.map(entry => entry.artist_name)).toEqual(['First', 'Second']);
+        expect(mergeMissingLists([missing]).lidarr).toEqual([{ artist_name: 'First', album_name: 'Road Songs', spotify_album_id: RELEASE_MBID }]);
+    });
+
+    it.each([['before', [RELEASE_MBID, SPOTIFY_ID]], ['after', [SPOTIFY_ID, RELEASE_MBID]]])("lists an album under its Spotify id, with the release a ListenBrainz playlist lists it by, %s the Spotify one", (_order, ids) => {
+        const merged = mergeMissingLists([...ids.map(id => lists({ lidarr: [album('One', id)] })), lists({ lidarr: [album('Two', OTHER_SPOTIFY_ID)] })]);
+
+        expect(merged.lidarr).toStrictEqual([{ ...album('One', SPOTIFY_ID), musicbrainz_release_id: RELEASE_MBID }, album('Two', OTHER_SPOTIFY_ID)]);
+    });
+
     it('drops a repeat within one playlist', () => {
         expect(mergeMissingLists([lists({ spotify: ['a', 'a'] })]).spotify).toEqual(['a']);
     });

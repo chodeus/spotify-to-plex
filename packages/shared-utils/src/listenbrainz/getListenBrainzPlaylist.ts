@@ -5,7 +5,7 @@ import { retryAfterMs } from '@spotify-to-plex/http-client/retryAfterMs';
 import type { GetSpotifyPlaylist } from '@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist';
 import type { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 import { USER_AGENT } from '../lidarr/utils/musicBrainzGet';
-import { isMusicBrainzId } from '../musicbrainz/importLinks';
+import { isMusicBrainzId } from '../sources/ids';
 
 const API = 'https://api.listenbrainz.org/1';
 const TRACK_EXTENSION = 'https://musicbrainz.org/doc/jspf#track';
