@@ -1,3 +1,4 @@
+import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -44,9 +45,9 @@ const { ensurePlexConnection } = await import('@spotify-to-plex/plex-helpers/uti
 
 let dir: string;
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
-const enrol = (...playlists: { id: string; interval: string }[]) => {
-    writeFileSync(join(dir, 'spotify_saved_items.json'), JSON.stringify(playlists.map(({ id, interval }) => (
-        { type: 'spotify-playlist', id, title: id, uri: `spotify:playlist:${id}`, sync: true, sync_interval: interval }
+const enrol = (...playlists: { id: string; interval: string; uri?: string }[]) => {
+    writeFileSync(join(dir, 'spotify_saved_items.json'), JSON.stringify(playlists.map(({ id, interval, uri }) => (
+        { type: 'spotify-playlist', id, title: id, uri: uri ?? `spotify:playlist:${id}`, sync: true, sync_interval: interval }
     ))));
 };
 const saveState = (state: object) => { writeFileSync(join(dir, 'playlists_sync_state.json'), JSON.stringify(state)) };
@@ -170,6 +171,57 @@ describe('syncPlaylists intervals', () => {
         await syncPlaylists(true);
 
         expect(spotifyList()).toEqual(['fresh']);
+    });
+});
+
+describe('syncPlaylists with a ListenBrainz playlist', () => {
+    const LB = '7f3d1c2a-9b4e-4c1d-8a6f-2e5b9c0d4a71';
+    const RECORDING = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
+    const RELEASE = '1637ac31-0dde-4552-8701-269d5d6730e1';
+    const listenBrainzItem = { id: LB, interval: '0', uri: `listenbrainz:playlist:${LB}` };
+    // One track as api.listenbrainz.org answers it; only the request itself is faked
+    const answer = { data: { playlist: { creator: 'listener', title: 'Road Mix', track: [{
+        album: 'Sempiternal', creator: 'Bring Me the Horizon', duration: 227_552, title: 'Can You Feel My Heart',
+        extension: { 'https://musicbrainz.org/doc/jspf#track': { additional_metadata: { artists: [{ artist_credit_name: 'Bring Me the Horizon' }], caa_id: 6_991_166_746, caa_release_mbid: RELEASE } } },
+        identifier: [`https://musicbrainz.org/recording/${RECORDING}`]
+    }] } } };
+    let listenBrainz: ReturnType<typeof vi.spyOn<typeof axios, 'get'>>;
+
+    beforeEach(() => {
+        vi.mocked(putPlexPlaylist).mockReset();
+        listenBrainz = vi.spyOn(axios, 'get').mockRejectedValue(new Error('no answer set for this request'));
+    });
+
+    afterEach(() => { listenBrainz.mockRestore() });
+
+    it('syncs it without asking Spotify, and lists its missing track under its MusicBrainz ids', async () => {
+        enrol(listenBrainzItem);
+        listenBrainz.mockResolvedValue(answer);
+
+        await syncPlaylists(false);
+
+        expect(loadSpotifyData).not.toHaveBeenCalled();
+        expect(vi.mocked(putPlexPlaylist).mock.calls[0]?.slice(4)).toEqual([LB, `https://coverartarchive.org/release/${RELEASE}/6991166746-500.jpg`]);
+        expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([
+            { spotify_id: RECORDING, artist_name: 'Bring Me the Horizon', track_name: 'Can You Feel My Heart', album_name: 'Sempiternal', spotify_album_id: RELEASE, duration_ms: 227_552 }
+        ]);
+        expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([{ artist_name: 'Bring Me the Horizon', album_name: 'Sempiternal', spotify_album_id: RELEASE }]);
+        expect(read('missing_tracks_spotify.txt')).toBe('');
+    });
+
+    it('keeps its last sync when ListenBrainz cannot be read, logs why, and syncs the next playlist', async () => {
+        const last = { synced_at: Date.now() - DAY, missing: await missingListsFor([{ id: RECORDING, title: 'Can You Feel My Heart', album: 'Sempiternal', album_id: RELEASE, artists: ['Bring Me the Horizon'] }]) };
+        enrol(listenBrainzItem, { id: 'p1', interval: '0' });
+        saveState({ [LB]: last });
+        listenBrainz.mockRejectedValue(new AxiosError('Request failed with status code 503', 'ERR_BAD_RESPONSE', undefined, undefined, { status: 503 } as AxiosResponse));
+
+        await syncPlaylists(false);
+
+        const log = JSON.parse(read('sync_log.json')).playlists.find((item: { id: string }) => item.id === LB);
+        expect(log.error).toBe(`Something went wrong while syncing: ListenBrainz could not be read for playlist ${LB}: HTTP 503`);
+        expect(vi.mocked(putPlexPlaylist).mock.calls.map(call => call[1])).toEqual(['p1']);
+        expect(readState()[LB]).toEqual(last);
+        expect(JSON.parse(read('missing_tracks_slskd.json')).map((track: { spotify_id: string }) => track.spotify_id)).toEqual([RECORDING, sp('gone')]);
     });
 });
 
