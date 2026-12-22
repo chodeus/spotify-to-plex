@@ -1,5 +1,6 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { getSpotifyData } from '@spotify-to-plex/shared-utils/spotify/getSpotifyData';
+import { spotifyLinkParts } from '@spotify-to-plex/shared-utils/spotify/spotifyLink';
 import { getStorageDir } from '@spotify-to-plex/shared-utils/utils/getStorageDir';
 import { BLANK_TITLE } from '@/helpers/plex/playlistWriteError';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
@@ -13,7 +14,6 @@ import { createRouter } from 'next-connect';
 import { existsSync, readFileSync } from 'node:fs';
 import { writeJsonFileAtomic } from '@spotify-to-plex/shared-utils/utils/writeJsonFileAtomic';
 import { join } from 'node:path';
-import { parse } from 'node:url';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
@@ -115,22 +115,11 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     if (!process.env.SPOTIFY_API_CLIENT_ID || !process.env.SPOTIFY_API_CLIENT_SECRET)
                         return res.status(400).json({ error: "Spotify Credentials missing. Please add the environment variables to use this feature." })
 
-                    let id = '';
+                    const link = spotifyLinkParts(query);
+                    if (!link)
+                        return res.status(400).json({ error: "No Spotify playlist or album could be read from this. Expected a link like https://open.spotify.com/playlist/... or a URI like spotify:playlist:id" });
 
-                    if (query.indexOf('http') > -1) {
-
-                        const { path } = parse(query, true);
-
-                        if (!path)
-                            return res.status(400).json({ error: "Invalid URL" });
-
-                        id = path.split("/").join(":");
-                        id = `spotify${id}`;
-                    } else if (query.split(":").length === 3) {
-                        id = query;
-                    } else {
-                        return res.status(400).json({ error: "Invalid Spotify URI, expecting spotify:playlist:id" });
-                    }
+                    const id = `spotify:${link.kind}:${link.id}`;
 
                     const api = SpotifyApi.withClientCredentials(process.env.SPOTIFY_API_CLIENT_ID, process.env.SPOTIFY_API_CLIENT_SECRET);
                     const data = await getSpotifyData(api, id, true)

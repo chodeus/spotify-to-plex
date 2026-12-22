@@ -4,6 +4,7 @@ import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
 import { needsThisRelease } from '../music/isOtherRecording';
+import { isMusicBrainzId } from '../musicbrainz/importLinks';
 
 /**
  * Response from MusicBrainz URL API
@@ -78,17 +79,23 @@ function lookupBySpotifyUrl(spotifyAlbumId: string): Promise<MusicBrainzLookup> 
     });
 }
 
-/** The release's group and artist as MusicBrainz has them now, and whether no other release of the group will do. */
-async function lookupRelease(releaseId: string): Promise<MusicBrainzLookup> {
-    const releaseApiUrl = `https://musicbrainz.org/ws/2/release/${releaseId}?inc=release-groups+artist-credits&fmt=json`;
+/** The release as MusicBrainz has it now: its id, group and artist, and whether no other release of the group will do. */
+async function lookupRelease(askedId: string): Promise<MusicBrainzLookup> {
+    const releaseApiUrl = `https://musicbrainz.org/ws/2/release/${askedId}?inc=release-groups+artist-credits&fmt=json`;
     const releaseResponse = await musicBrainzGet<MusicBrainzReleaseResponse>(releaseApiUrl);
 
-    const { 'release-group': releaseGroup, 'artist-credit': credits } = releaseResponse.data;
+    // MusicBrainz's own id for it, the one Lidarr lists: the asked id can be an older one, or in another case
+    const { id: releaseId, 'release-group': releaseGroup, 'artist-credit': credits } = releaseResponse.data;
     const artistId = credits?.[0]?.artist?.id;
     if (!releaseGroup?.id || !artistId)
         return { status: 'not-found' };
 
     return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: needsThisRelease(releaseResponse.data, releaseGroup.title) };
+}
+
+/** Asks by the id itself: a MusicBrainz release id names its release, any other id goes through the Spotify URL. */
+function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
+    return isMusicBrainzId(albumId) ? answered(() => lookupRelease(albumId)) : lookupBySpotifyUrl(albumId);
 }
 
 async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
@@ -116,11 +123,7 @@ export async function recheckMusicBrainzRelease(spotifyAlbumId: string) {
         getMusicBrainzCache().add(cacheEntry(spotifyAlbumId, found));
 }
 
-/**
- * Get MusicBrainz release group and artist IDs from Spotify album ID
- * Uses caching to minimize API calls
- * Falls back to text search when the album carries no Spotify URL relation
- */
+/** The album's MusicBrainz release group and artist: from the cache, else by its id, else by its names. */
 export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: string, albumName?: string, options: GetMusicBrainzIdsOptions = {}): Promise<MusicBrainzLookup> {
     const cache = getMusicBrainzCache();
 
@@ -131,7 +134,7 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
     if (!options.recheckMiss && cache.hasRecentMiss(spotifyAlbumId))
         return { status: 'not-found' };
 
-    const direct = await lookupBySpotifyUrl(spotifyAlbumId);
+    const direct = await lookupByAlbumId(spotifyAlbumId);
     if (direct.status === 'found') {
         cache.add(cacheEntry(spotifyAlbumId, direct));
 
@@ -141,8 +144,8 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
     if (direct.status === 'unavailable')
         return direct;
 
-    // The URL lookup returning nothing is the norm, not the answer - only the
-    // name search can say the release group is genuinely absent
+    // The lookup by id finding nothing is not the answer, and the norm for a Spotify
+    // id - only the name search can say the release group is genuinely absent
     if (!artistName || !albumName)
         return { status: 'not-found' };
 

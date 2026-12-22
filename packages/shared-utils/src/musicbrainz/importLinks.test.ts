@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { musicBrainzReleaseEditUrl, harmonyImportUrl, isSpotifyId, musicBrainzReleaseGroupUrl, musicBrainzSearchUrl } from './importLinks';
+import { musicBrainzReleaseEditUrl, harmonyImportUrl, isMusicBrainzId, isSpotifyId, musicBrainzReleaseGroupUrl, musicBrainzSearchUrl } from './importLinks';
 
 describe('harmonyImportUrl', () => {
     // The form Harmony's own page submits: the release url, then every provider to combine
@@ -23,6 +23,17 @@ describe('isSpotifyId', () => {
         expect(isSpotifyId('7BXKgh6qHpnNCx3Vkxj8j')).toBe(false);
         expect(isSpotifyId('7BXKgh6qHpnNCx3Vkxj8j!')).toBe(false);
         expect(isSpotifyId(42)).toBe(false);
+    });
+});
+
+describe('isMusicBrainzId', () => {
+    it('accepts a UUID in either case only', () => {
+        expect(isMusicBrainzId('052bc99d-9c66-4942-a40a-d1ce4e66ddd7')).toBe(true);
+        expect(isMusicBrainzId('052BC99D-9C66-4942-A40A-D1CE4E66DDD7')).toBe(true);
+        expect(isMusicBrainzId('052bc99d-9c66-4942-a40a-d1ce4e66ddd')).toBe(false);
+        expect(isMusicBrainzId('052bc99d9c664942a40ad1ce4e66ddd7')).toBe(false);
+        expect(isMusicBrainzId('7BXKgh6qHpnNCx3Vkxj8jN')).toBe(false);
+        expect(isMusicBrainzId(undefined)).toBe(false);
     });
 });
 

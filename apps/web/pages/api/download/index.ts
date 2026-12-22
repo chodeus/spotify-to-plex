@@ -1,8 +1,8 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { TrackLink } from '@spotify-to-plex/shared-types/common/track';
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
-import { isLocalTrack } from '@spotify-to-plex/shared-utils/spotify/isLocalTrack';
 import { extractTrackId } from '@spotify-to-plex/shared-utils/spotify/extractTrackId';
+import { spotifyLinks } from '@spotify-to-plex/shared-utils/spotify/spotifyLink';
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
@@ -55,11 +55,8 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
                 default:
                 case "spotify":
-                    res.send(trackIds
-                        // A local file has no public spotify url
-                        .filter(id => !isLocalTrack(id))
-                        .map(id => `https://open.spotify.com/track/${extractTrackId(id)}`)
-                        .join('\n'))
+                    // A local file has no public spotify url, nor has any id that is not Spotify's
+                    res.send(spotifyLinks('track', trackIds.map(id => extractTrackId(id))).join('\n'))
                     break;
             }
 

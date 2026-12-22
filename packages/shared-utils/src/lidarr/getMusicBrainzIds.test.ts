@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { musicBrainzGet } from './utils/musicBrainzGet';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
@@ -8,17 +9,20 @@ import { getMusicBrainzIds, recheckMusicBrainzRelease } from './getMusicBrainzId
 
 vi.mock('./utils/musicBrainzGet', () => ({ musicBrainzGet: vi.fn() }));
 vi.mock('./getMusicBrainzIdsByTextSearch', () => ({ getMusicBrainzIdsByTextSearch: vi.fn() }));
-vi.mock('./utils/isTransientError', () => ({ isTransientError: (error: { transient?: boolean }) => error?.transient === true }));
 
 const getMock = musicBrainzGet as unknown as Mock;
 const textSearchMock = getMusicBrainzIdsByTextSearch as unknown as Mock;
+
+// The errors axios itself throws, as the real isTransientError reads them
+const answeredWith = (status: number) => new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_RESPONSE', undefined, undefined, { status } as AxiosResponse);
+const timedOut = () => new AxiosError('timeout of 10000ms exceeded', 'ECONNABORTED');
 
 // The URL lookup: Spotify's album URL names a release, and the release names its group and artist
 function musicBrainzLinks(releaseId: string | null, releaseGroupId = 'rg-url', releaseTitle = 'Cola', groupTitle = 'Cola') {
     getMock.mockImplementation(async (url: string) => {
         if (url.includes('/ws/2/url?')) {
             if (!releaseId)
-                throw Object.assign(new Error('Request failed with status code 404'), { transient: false });
+                throw answeredWith(404);
 
             return { data: { relations: [{ direction: 'backward', 'target-type': 'release', release: { id: releaseId } }] } };
         }
@@ -27,13 +31,15 @@ function musicBrainzLinks(releaseId: string | null, releaseGroupId = 'rg-url', r
     });
 }
 
-// No Spotify URL on file: only the release lookup answers, or nothing does
+// No Spotify URL on file: only the release lookup answers, under the id it was asked for, or nothing does
 function noUrlOnFile(release?: { title: string; groupTitle: string }) {
     getMock.mockImplementation(async (url: string) => {
         if (url.includes('/ws/2/url?') || !release)
-            throw Object.assign(new Error('Request failed with status code 404'), { transient: false });
+            throw answeredWith(404);
 
-        return { data: { title: release.title, 'release-group': { id: 'rg-now', title: release.groupTitle }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
+        const id = url.split('/release/')[1]?.split('?')[0];
+
+        return { data: { id, title: release.title, 'release-group': { id: 'rg-now', title: release.groupTitle }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
     });
 }
 
@@ -72,7 +78,7 @@ describe('getMusicBrainzIds', () => {
             if (url.includes('/ws/2/url?'))
                 return { data: { relations: [{ direction: 'backward', 'target-type': 'release', release: { id: 'rel-pseudo' } }] } };
 
-            return { data: { title: 'Kōra', status: 'Pseudo-Release', 'release-group': { id: 'rg-url', title: 'コーラ' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
+            return { data: { id: 'rel-pseudo', title: 'Kōra', status: 'Pseudo-Release', 'release-group': { id: 'rg-url', title: 'コーラ' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
         });
 
         expect(await getMusicBrainzIds('sp-1', 'Artist', 'Kōra')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-pseudo', releaseRequired: false });
@@ -173,7 +179,7 @@ describe('getMusicBrainzIds', () => {
 
         it('answers unavailable and stays unfilled when MusicBrainz does not answer', async () => {
             cacheHolds({});
-            getMock.mockRejectedValue(Object.assign(new Error('timeout'), { transient: true }));
+            getMock.mockRejectedValue(timedOut());
 
             expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'unavailable' });
             expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-cached' });
@@ -213,11 +219,59 @@ describe('getMusicBrainzIds', () => {
         // Taken as not required, a remix would be searched with any release allowed
         it('answers unavailable and stays unmarked when MusicBrainz does not answer', async () => {
             cacheHolds({ musicbrainz_release_id: 'rel-cached' });
-            getMock.mockRejectedValue(Object.assign(new Error('timeout'), { transient: true }));
+            getMock.mockRejectedValue(timedOut());
 
             expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'unavailable' });
             expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-cached' });
             expect(links()[0]).not.toHaveProperty('musicbrainz_release_required');
+        });
+    });
+
+    describe('an album id that is a MusicBrainz release id', () => {
+        const RELEASE = '386221ed-e25e-41cc-9e22-b9f7cac1626c';
+        const asked = () => getMock.mock.calls.map(([url]) => url as string);
+        const answersAs = (id: string) => getMock.mockResolvedValue({ data: { id, title: 'Sempiternal', 'release-group': { id: 'rg-own', title: 'Sempiternal' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } });
+
+        it('asks for that release alone, and caches it under the id', async () => {
+            answersAs(RELEASE);
+
+            expect(await getMusicBrainzIds(RELEASE, 'Artist', 'Album')).toEqual({ status: 'found', releaseGroupId: 'rg-own', artistId: 'ar-1', releaseId: RELEASE, releaseRequired: false });
+            expect(asked()).toEqual([`https://musicbrainz.org/ws/2/release/${RELEASE}?inc=release-groups+artist-credits&fmt=json`]);
+            expect(links()[0]).toMatchObject({ spotify_album_id: RELEASE, musicbrainz_release_group_id: 'rg-own', musicbrainz_release_id: RELEASE });
+        });
+
+        // Lidarr lists a release under the id MusicBrainz holds now, so that is the one to pin
+        it('returns and caches the release id MusicBrainz answers with, when it is not the one asked', async () => {
+            answersAs('rel-merged-into');
+
+            expect(await getMusicBrainzIds(RELEASE.toUpperCase(), 'Artist', 'Album')).toMatchObject({ status: 'found', releaseId: 'rel-merged-into' });
+            expect(links()[0]).toMatchObject({ spotify_album_id: RELEASE.toUpperCase(), musicbrainz_release_id: 'rel-merged-into' });
+        });
+
+        it('searches by name when MusicBrainz has no such release', async () => {
+            noUrlOnFile();
+            textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2' });
+
+            expect(await getMusicBrainzIds(RELEASE, 'Artist', 'Album')).toMatchObject({ status: 'found', releaseGroupId: 'rg-text' });
+            expect(asked()).toEqual([expect.stringContaining(`/ws/2/release/${RELEASE}?`)]);
+            expect(textSearchMock).toHaveBeenCalledWith('Artist', 'Album');
+        });
+
+        it('answers unavailable, with no name search and nothing cached, when MusicBrainz does not answer', async () => {
+            getMock.mockRejectedValue(answeredWith(503));
+
+            expect(await getMusicBrainzIds(RELEASE, 'Artist', 'Album')).toEqual({ status: 'unavailable' });
+            expect(textSearchMock).not.toHaveBeenCalled();
+            expect(existsSync(join(dir, 'album_musicbrainz_links.json'))).toBe(false);
+            expect(existsSync(join(dir, 'album_musicbrainz_misses.json'))).toBe(false);
+        });
+
+        it('still asks for the Spotify URL of any other id first', async () => {
+            musicBrainzLinks('rel-1');
+
+            await getMusicBrainzIds('7BXKgh6qHpnNCx3Vkxj8jN', 'Artist', 'Album');
+
+            expect(asked()[0]).toContain('/ws/2/url?resource=https://open.spotify.com/album/7BXKgh6qHpnNCx3Vkxj8jN');
         });
     });
 });

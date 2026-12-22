@@ -4,13 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const DAY = 24 * 60 * 60 * 1000;
+// A Spotify id is 22 characters: a shorter one gets no Spotify link
+const sp = (name: string) => name.padEnd(22, '0');
 const tracks = [
-    { id: 'gone', title: 'Gone', album: 'Album', album_id: 'al1', artists: ['Artist'] },
-    { id: 'unasked', title: 'Unasked', album: 'Other', album_id: 'al2', artists: ['Artist'] }
+    { id: sp('gone'), title: 'Gone', album: 'Album', album_id: 'al1', artists: ['Artist'] },
+    { id: sp('unasked'), title: 'Unasked', album: 'Other', album_id: 'al2', artists: ['Artist'] }
 ];
 const playlistTracks: Record<string, typeof tracks> = {
     'spotify:playlist:p1': tracks,
-    'spotify:playlist:p2': [{ id: 'fresh', title: 'Fresh', album: 'New', album_id: 'al3', artists: ['Artist'] }]
+    'spotify:playlist:p2': [{ id: sp('fresh'), title: 'Fresh', album: 'New', album_id: 'al3', artists: ['Artist'] }]
 };
 const spotifyData = (uri: string) => ({ title: 'Playlist', image: '', tracks: playlistTracks[uri] ?? [] });
 
@@ -30,11 +32,12 @@ vi.mock('../utils/findMissingTidalTracks', () => ({ findMissingTidalTracks: asyn
 // Plex has none of the tracks, and answered no query for "Unasked"
 vi.mock('@spotify-to-plex/plex-music-search/functions/search', () => ({
     search: async (_config: unknown, items: { id: string; title: string; album: string }[]) => items.map(item => ({
-        id: item.id, artist: 'Artist', title: item.title, album: item.album, result: [], ...(item.id == 'unasked' ? { failed: true } : {})
+        id: item.id, artist: 'Artist', title: item.title, album: item.album, result: [], ...(item.id == sp('unasked') ? { failed: true } : {})
     }))
 }));
 
 const { syncPlaylists } = await import('./playlists');
+const { missingListsFor, writeMissingLists } = await import('../utils/missingLists');
 const { putPlexPlaylist } = await import('../utils/putPlexTracks');
 const { AxiosRequest } = await import('@spotify-to-plex/http-client/AxiosRequest');
 const { ensurePlexConnection } = await import('@spotify-to-plex/plex-helpers/utils/ensurePlexConnection');
@@ -48,10 +51,15 @@ const enrol = (...playlists: { id: string; interval: string }[]) => {
 };
 const saveState = (state: object) => { writeFileSync(join(dir, 'playlists_sync_state.json'), JSON.stringify(state)) };
 const readState = () => JSON.parse(read('playlists_sync_state.json'));
-const stored = (spotify: string[], syncedAt: number) => ({ synced_at: syncedAt, missing: { spotify, tidal: [], lidarr: [], slskd: [] } });
+// A playlist's state as an earlier run saved it, its lists built by the job's own missingListsFor
+const stored = async (names: string[], syncedAt: number) => ({
+    synced_at: syncedAt,
+    missing: await missingListsFor(names.map(name => ({ id: sp(name), title: name, album: 'Old', album_id: 'al-old', artists: ['Artist'] })))
+});
+// The listed tracks by name, without the padding of their ids
 const spotifyList = () => read('missing_tracks_spotify.txt')
     .split('\n')
-    .map(line => line.split('/track/')[1]);
+    .map(line => line.split('/track/')[1]?.replace(/0+$/, ''));
 
 beforeEach(() => {
     connection.checked = false;
@@ -69,21 +77,22 @@ describe('syncPlaylists missing lists', () => {
         await syncPlaylists(false);
 
         expect(existsSync(join(dir, 'missing_tracks_spotify.txt'))).toBe(true);
-        expect(read('missing_tracks_spotify.txt')).toBe('https://open.spotify.com/track/gone');
+        expect(read('missing_tracks_spotify.txt')).toBe(`https://open.spotify.com/track/${sp('gone')}`);
         expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([{ artist_name: 'Artist', album_name: 'Album', spotify_album_id: 'al1' }]);
     });
 
     it('keeps an unsearched track in the lists when the last run had it missing', async () => {
-        writeFileSync(join(dir, 'missing_tracks_spotify.txt'), 'https://open.spotify.com/track/unasked\nhttps://open.spotify.com/track/fixed');
+        // The last run's lists, as it wrote them
+        writeMissingLists('track', await missingListsFor(['unasked', 'fixed'].map(name => ({ id: sp(name), title: name, album: 'Other', album_id: 'al2', artists: ['Artist'] }))));
 
         await syncPlaylists(false);
 
-        expect(read('missing_tracks_spotify.txt').split('\n')).toEqual(['https://open.spotify.com/track/gone', 'https://open.spotify.com/track/unasked']);
-        expect(JSON.parse(read('missing_tracks_slskd.json')).map((track: { spotify_id: string }) => track.spotify_id)).toEqual(['gone', 'unasked']);
+        expect(spotifyList()).toEqual(['gone', 'unasked']);
+        expect(JSON.parse(read('missing_tracks_slskd.json')).map((track: { spotify_id: string }) => track.spotify_id)).toEqual([sp('gone'), sp('unasked')]);
     });
 
     it('keeps the missing tracks of a playlist that could not load, and still rewrites the lists', async () => {
-        const p2 = stored(['old'], Date.now() - DAY);
+        const p2 = await stored(['old'], Date.now() - DAY);
         enrol({ id: 'p1', interval: '0' }, { id: 'p2', interval: '0' });
         saveState({ p2 });
         loadSpotifyData.mockImplementation(async (uri: string) => uri.endsWith('p2') ? null : spotifyData(uri));
@@ -104,7 +113,7 @@ describe('syncPlaylists missing lists', () => {
     });
 
     it('drops a playlist no longer enrolled from the lists and the state', async () => {
-        saveState({ removed: stored(['stale'], Date.now() - DAY) });
+        saveState({ removed: await stored(['stale'], Date.now() - DAY) });
 
         await syncPlaylists(false);
 
@@ -114,7 +123,7 @@ describe('syncPlaylists missing lists', () => {
 
     it('clears the state when no playlist is enrolled', async () => {
         enrol();
-        saveState({ p1: stored(['old'], Date.now() - DAY) });
+        saveState({ p1: await stored(['old'], Date.now() - DAY) });
 
         await syncPlaylists(false);
 
@@ -137,7 +146,7 @@ describe('syncPlaylists connection check', () => {
 describe('syncPlaylists intervals', () => {
     it('skips a playlist synced within its interval and keeps its missing tracks in the lists', async () => {
         enrol({ id: 'p1', interval: '0' }, { id: 'p2', interval: '7' });
-        saveState({ p2: stored(['old'], Date.now() - DAY) });
+        saveState({ p2: await stored(['old'], Date.now() - DAY) });
 
         await syncPlaylists(false);
 
@@ -147,7 +156,7 @@ describe('syncPlaylists intervals', () => {
 
     it('syncs a playlist whose interval has passed and records when', async () => {
         enrol({ id: 'p1', interval: '0' }, { id: 'p2', interval: '7' });
-        saveState({ p2: stored(['old'], Date.now() - 8 * DAY) });
+        saveState({ p2: await stored(['old'], Date.now() - 8 * DAY) });
 
         await syncPlaylists(false);
 
@@ -157,7 +166,7 @@ describe('syncPlaylists intervals', () => {
 
     it('syncs every playlist when forced, whatever its interval', async () => {
         enrol({ id: 'p2', interval: '7' });
-        saveState({ p2: stored(['old'], Date.now() - DAY) });
+        saveState({ p2: await stored(['old'], Date.now() - DAY) });
 
         await syncPlaylists(true);
 

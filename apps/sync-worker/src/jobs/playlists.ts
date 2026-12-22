@@ -19,7 +19,7 @@ import { plexSettingsForUser, withPlexConnection } from "@spotify-to-plex/plex-h
 import { findPlaylist } from "@spotify-to-plex/plex-helpers/playlist/findPlaylist";
 import { getSettings } from "@spotify-to-plex/plex-config/functions/getSettings";
 import { findMissingTracks } from "../utils/findMissingTracks";
-import { readMissingSpotifyTrackIds } from "../utils/readMissingSpotifyTrackIds";
+import { readLastMissingTrackIds } from "../utils/readLastMissingTrackIds";
 import { emptyMissingLists, missingListsFor, writeMissingLists } from "../utils/missingLists";
 import { PLAYLISTS_STATE_FILE, clearSyncState, openSyncState } from "../utils/syncState";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
@@ -62,7 +62,7 @@ async function runPlaylists(force: boolean) {
 
 
         // Read before this run rewrites them
-        const lastMissing = readMissingSpotifyTrackIds()
+        const lastMissing = readLastMissingTrackIds()
         const syncState = openSyncState(PLAYLISTS_STATE_FILE)
 
         for (let i = 0; i < toSyncPlaylists.length; i++) {

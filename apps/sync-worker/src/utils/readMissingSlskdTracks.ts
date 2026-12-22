@@ -4,13 +4,14 @@ import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir
 import { SlskdTrackData } from "@spotify-to-plex/shared-types/slskd/SlskdTrackData";
 
 // One file per job, so the albums job cannot overwrite the playlists job's queue
-const QUEUE_FILES = ['missing_tracks_slskd.json', 'missing_albums_slskd.json'];
+export const PLAYLISTS_QUEUE_FILE = 'missing_tracks_slskd.json';
+const QUEUE_FILES = [PLAYLISTS_QUEUE_FILE, 'missing_albums_slskd.json'];
 
-/** Both jobs' missing tracks, one per Spotify id; throws when a file does not parse. */
-export function readMissingSlskdTracks() {
+/** The missing tracks in the given queue files, both jobs' by default, one per track id; throws when a file does not parse. */
+export function readMissingSlskdTracks(files = QUEUE_FILES) {
     const tracks = new Map<string, SlskdTrackData>();
 
-    for (const file of QUEUE_FILES) {
+    for (const file of files) {
         const path = join(getStorageDir(), file);
         if (!existsSync(path))
             continue;
