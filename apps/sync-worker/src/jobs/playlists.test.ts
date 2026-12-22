@@ -179,24 +179,32 @@ describe('syncPlaylists with a ListenBrainz playlist', () => {
     const RECORDING = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
     const RELEASE = '1637ac31-0dde-4552-8701-269d5d6730e1';
     const listenBrainzItem = { id: LB, interval: '0', uri: `listenbrainz:playlist:${LB}` };
-    // One track as api.listenbrainz.org answers it; only the request itself is faked
+    // One track as api.listenbrainz.org answers it; the loader runs for real, on faked requests
     const answer = { data: { playlist: { creator: 'listener', title: 'Road Mix', track: [{
         album: 'Sempiternal', creator: 'Bring Me the Horizon', duration: 227_552, title: 'Can You Feel My Heart',
         extension: { 'https://musicbrainz.org/doc/jspf#track': { additional_metadata: { artists: [{ artist_credit_name: 'Bring Me the Horizon' }], caa_id: 6_991_166_746, caa_release_mbid: RELEASE } } },
         identifier: [`https://musicbrainz.org/recording/${RECORDING}`]
     }] } } };
+    // The recording's own release as ListenBrainz's metadata answers it, with the rest of the answer left out
+    const ownRelease = { data: { [RECORDING]: { recording: { name: 'Can You Feel My Heart' }, release: { album_artist_name: 'Bring Me the Horizon', caa_id: 6_991_166_746, caa_release_mbid: RELEASE, mbid: RELEASE, name: 'Sempiternal', year: 2013 } } } };
     let listenBrainz: ReturnType<typeof vi.spyOn<typeof axios, 'get'>>;
+    let metadata: ReturnType<typeof vi.spyOn<typeof axios, 'post'>>;
 
     beforeEach(() => {
         vi.mocked(putPlexPlaylist).mockReset();
         listenBrainz = vi.spyOn(axios, 'get').mockRejectedValue(new Error('no answer set for this request'));
+        metadata = vi.spyOn(axios, 'post').mockRejectedValue(new Error('no answer set for this request'));
     });
 
-    afterEach(() => { listenBrainz.mockRestore() });
+    afterEach(() => {
+        listenBrainz.mockRestore();
+        metadata.mockRestore();
+    });
 
     it('syncs it without asking Spotify, and lists its missing track under its MusicBrainz ids', async () => {
         enrol(listenBrainzItem);
         listenBrainz.mockResolvedValue(answer);
+        metadata.mockResolvedValue(ownRelease);
 
         await syncPlaylists(false);
 
