@@ -4,7 +4,7 @@ import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
 import { needsThisRelease } from '../music/isOtherRecording';
-import { isMusicBrainzId } from '../musicbrainz/importLinks';
+import { isMusicBrainzId } from '../sources/ids';
 
 /**
  * Response from MusicBrainz URL API
@@ -93,9 +93,14 @@ async function lookupRelease(askedId: string): Promise<MusicBrainzLookup> {
     return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: needsThisRelease(releaseResponse.data, releaseGroup.title) };
 }
 
-/** Asks by the id itself: a MusicBrainz release id names its release, any other id goes through the Spotify URL. */
-function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
-    return isMusicBrainzId(albumId) ? answered(() => lookupRelease(albumId)) : lookupBySpotifyUrl(albumId);
+/** Asks by the id itself: any id but a MusicBrainz release id goes through the Spotify URL. */
+async function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
+    if (!isMusicBrainzId(albumId))
+        return lookupBySpotifyUrl(albumId);
+
+    const found = await answered(() => lookupRelease(albumId));
+
+    return found.status === 'found' ? keptFor(albumId, found) : found;
 }
 
 async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
@@ -110,6 +115,8 @@ async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBra
 export type GetMusicBrainzIdsOptions = {
     /** Bypass a recent cached miss, e.g. for an album just imported with Harmony. */
     recheckMiss?: boolean;
+    /** The MusicBrainz release another source listed the album by: asked when the album's own id finds nothing. */
+    otherReleaseId?: string;
 };
 
 /** Asks MusicBrainz which group holds the album's cached release now, and caches that; keeps the entry when it cannot say. */
@@ -120,10 +127,10 @@ export async function recheckMusicBrainzRelease(spotifyAlbumId: string) {
 
     const found = await answered(() => lookupRelease(releaseId));
     if (found.status === 'found')
-        getMusicBrainzCache().add(cacheEntry(spotifyAlbumId, found));
+        getMusicBrainzCache().add(cacheEntry(spotifyAlbumId, keptFor(spotifyAlbumId, found)));
 }
 
-/** The album's MusicBrainz release group and artist: from the cache, else by its id, else by its names. */
+/** The album's MusicBrainz release group and artist: from the cache, else by its id, else by the release another source listed it by, else by its names. */
 export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: string, albumName?: string, options: GetMusicBrainzIdsOptions = {}): Promise<MusicBrainzLookup> {
     const cache = getMusicBrainzCache();
 
@@ -134,7 +141,10 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
     if (!options.recheckMiss && cache.hasRecentMiss(spotifyAlbumId))
         return { status: 'not-found' };
 
-    const direct = await lookupByAlbumId(spotifyAlbumId);
+    let direct = await lookupByAlbumId(spotifyAlbumId);
+    if (direct.status === 'not-found' && options.otherReleaseId)
+        direct = await lookupByAlbumId(options.otherReleaseId);
+
     if (direct.status === 'found') {
         cache.add(cacheEntry(spotifyAlbumId, direct));
 
@@ -160,6 +170,14 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
 }
 
 type Found = Extract<MusicBrainzLookup, { status: 'found' }>;
+
+/** Under an album id that is a MusicBrainz release id, the release is kept only when no other will do: ListenBrainz's pick is no edition to pin. */
+function keptFor(albumId: string, found: Found): Found {
+    if (!isMusicBrainzId(albumId) || found.releaseRequired)
+        return found;
+
+    return { status: 'found', releaseGroupId: found.releaseGroupId, artistId: found.artistId };
+}
 
 function fromCache(cached: MusicBrainzAlbumCache): Found {
     return {

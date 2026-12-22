@@ -61,7 +61,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
                 return res.status(404).json({
                     success: false,
-                    message: `No MusicBrainz mapping found for Spotify album: ${spotify_album_id}`,
+                    message: `No MusicBrainz mapping found for album: ${spotify_album_id}`,
                 });
             }
 

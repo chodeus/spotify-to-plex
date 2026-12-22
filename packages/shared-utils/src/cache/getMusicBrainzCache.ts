@@ -4,6 +4,7 @@ import { writeJsonFileAtomic } from "../utils/writeJsonFileAtomic"
 import { readCacheFile } from "./readCacheFile"
 
 export type MusicBrainzAlbumCache = {
+    // The id the album was looked up by (see LidarrAlbumData)
     spotify_album_id: string;
     musicbrainz_release_group_id: string;
     musicbrainz_artist_id: string;

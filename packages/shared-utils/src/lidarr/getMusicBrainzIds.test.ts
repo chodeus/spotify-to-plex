@@ -138,6 +138,17 @@ describe('getMusicBrainzIds', () => {
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_required: false })]);
     });
 
+    // Lidarr lists a release under the id MusicBrainz holds now, so that is the one to pin
+    it('caches the id MusicBrainz answers a rechecked release with, when it has merged it into another', async () => {
+        cacheHolds({ musicbrainz_release_id: 'rel-old', musicbrainz_release_required: true });
+        getMock.mockResolvedValue({ data: { id: 'rel-merged-into', title: 'Cola (Robin Schulz remix)', 'release-group': { id: 'rg-url', title: 'Cola' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } });
+
+        await recheckMusicBrainzRelease('sp-1');
+
+        expect(getMock).toHaveBeenCalledWith(expect.stringContaining('/ws/2/release/rel-old?'));
+        expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_id: 'rel-merged-into', musicbrainz_release_required: true })]);
+    });
+
     // Taken as not required, or answered by a cached miss or a name search's original, it would be searched with any release
     it('keeps a rechecked release required when MusicBrainz cannot say which group holds it', async () => {
         cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
@@ -230,22 +241,40 @@ describe('getMusicBrainzIds', () => {
     describe('an album id that is a MusicBrainz release id', () => {
         const RELEASE = '386221ed-e25e-41cc-9e22-b9f7cac1626c';
         const asked = () => getMock.mock.calls.map(([url]) => url as string);
-        const answersAs = (id: string) => getMock.mockResolvedValue({ data: { id, title: 'Sempiternal', 'release-group': { id: 'rg-own', title: 'Sempiternal' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } });
+        const answersWith = (title: string, groupTitle: string) => getMock.mockResolvedValue({ data: { id: RELEASE, title, 'release-group': { id: 'rg-own', title: groupTitle }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } });
 
-        it('asks for that release alone, and caches it under the id', async () => {
-            answersAs(RELEASE);
+        it("asks for that release alone, and caches its album under the id", async () => {
+            answersWith('Sempiternal', 'Sempiternal');
 
-            expect(await getMusicBrainzIds(RELEASE, 'Artist', 'Album')).toEqual({ status: 'found', releaseGroupId: 'rg-own', artistId: 'ar-1', releaseId: RELEASE, releaseRequired: false });
+            expect(await getMusicBrainzIds(RELEASE, 'Artist', 'Album')).toMatchObject({ status: 'found', releaseGroupId: 'rg-own', artistId: 'ar-1' });
             expect(asked()).toEqual([`https://musicbrainz.org/ws/2/release/${RELEASE}?inc=release-groups+artist-credits&fmt=json`]);
-            expect(links()[0]).toMatchObject({ spotify_album_id: RELEASE, musicbrainz_release_group_id: 'rg-own', musicbrainz_release_id: RELEASE });
+            expect(links()[0]).toMatchObject({ spotify_album_id: RELEASE, musicbrainz_release_group_id: 'rg-own', musicbrainz_artist_id: 'ar-1' });
         });
 
-        // Lidarr lists a release under the id MusicBrainz holds now, so that is the one to pin
-        it('returns and caches the release id MusicBrainz answers with, when it is not the one asked', async () => {
-            answersAs('rel-merged-into');
+        it.each([
+            ['names no release for an edition of the album itself', 'Sempiternal (Deluxe Edition)', 'Sempiternal', undefined, false],
+            // Filed in the original's group, as a remix single is: the album alone would fetch the original
+            ['keeps and requires a release that is another recording than its album', 'Unleashed Beyond', 'Unleashed', RELEASE, true]
+        ])('%s, on the lookup and from the cache', async (_case, title, groupTitle, releaseId, required) => {
+            answersWith(title, groupTitle);
 
-            expect(await getMusicBrainzIds(RELEASE.toUpperCase(), 'Artist', 'Album')).toMatchObject({ status: 'found', releaseId: 'rel-merged-into' });
-            expect(links()[0]).toMatchObject({ spotify_album_id: RELEASE.toUpperCase(), musicbrainz_release_id: 'rel-merged-into' });
+            const looked = await getMusicBrainzIds(RELEASE, 'Artist', 'Album');
+            const cached = await getMusicBrainzIds(RELEASE, 'Artist', 'Album');
+
+            expect([looked, cached].map(found => found.status === 'found' && [found.releaseGroupId, found.releaseId, !!found.releaseRequired])).toEqual([['rg-own', releaseId, required], ['rg-own', releaseId, required]]);
+            expect(links()[0]).toMatchObject({ musicbrainz_release_id: releaseId ?? null, musicbrainz_release_required: required });
+            expect(asked()).toHaveLength(1);
+        });
+
+        // Moved to a group of its own, it is that group's album
+        it('drops a rechecked release that is no longer another recording than its album', async () => {
+            answersWith('Unleashed Beyond', 'Unleashed');
+            await getMusicBrainzIds(RELEASE, 'Artist', 'Album');
+            answersWith('Unleashed Beyond', 'Unleashed Beyond');
+
+            await recheckMusicBrainzRelease(RELEASE);
+
+            expect(links()).toEqual([expect.objectContaining({ spotify_album_id: RELEASE, musicbrainz_release_id: null, musicbrainz_release_required: false })]);
         });
 
         it('searches by name when MusicBrainz has no such release', async () => {
@@ -264,6 +293,21 @@ describe('getMusicBrainzIds', () => {
             expect(textSearchMock).not.toHaveBeenCalled();
             expect(existsSync(join(dir, 'album_musicbrainz_links.json'))).toBe(false);
             expect(existsSync(join(dir, 'album_musicbrainz_misses.json'))).toBe(false);
+        });
+
+        it('finds a Spotify album MusicBrainz has no link for by the release another source listed it by, and names no release for an edition of the album itself', async () => {
+            noUrlOnFile({ title: 'Sempiternal (Deluxe Edition)', groupTitle: 'Sempiternal' });
+
+            expect(await getMusicBrainzIds('7BXKgh6qHpnNCx3Vkxj8jN', 'Artist', 'Album', { otherReleaseId: RELEASE })).toEqual({ status: 'found', releaseGroupId: 'rg-now', artistId: 'ar-1' });
+            expect(textSearchMock).not.toHaveBeenCalled();
+            expect(links()).toEqual([expect.objectContaining({ spotify_album_id: '7BXKgh6qHpnNCx3Vkxj8jN', musicbrainz_release_group_id: 'rg-now', musicbrainz_release_id: null })]);
+        });
+
+        it("leaves the other source's release unasked when MusicBrainz has a link for the Spotify id", async () => {
+            musicBrainzLinks('rel-1');
+
+            expect(await getMusicBrainzIds('7BXKgh6qHpnNCx3Vkxj8jN', 'Artist', 'Album', { otherReleaseId: RELEASE })).toMatchObject({ status: 'found', releaseGroupId: 'rg-url', releaseId: 'rel-1' });
+            expect(asked().filter(url => url.includes(RELEASE))).toEqual([]);
         });
 
         it('still asks for the Spotify URL of any other id first', async () => {

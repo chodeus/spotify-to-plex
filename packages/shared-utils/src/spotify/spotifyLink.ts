@@ -1,5 +1,5 @@
 // Pure: the web client imports this, so nothing here may touch node:fs
-import { isSpotifyId } from '../musicbrainz/importLinks';
+import { isSpotifyId } from '../sources/ids';
 
 // These three are looked for anywhere in the text: a paste can land beside what a field already held
 // A link's host opens the text or follows a space or a scheme. A link and a uri end at a letter or digit, before a sentence's full stop

@@ -2,7 +2,7 @@ import type { UnmappedAlbum, UnmappedAlbums } from '@spotify-to-plex/shared-type
 import type { UnmappedListing } from '@spotify-to-plex/shared-types/lidarr/UnmappedListing';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { isSpotifyId } from '../musicbrainz/importLinks';
+import { isSourceAlbumId } from '../sources/ids';
 import { getStorageDir } from '../utils/getStorageDir';
 import { writeJsonFileAtomic } from '../utils/writeJsonFileAtomic';
 
@@ -52,8 +52,8 @@ export function listedUnmapped(list: UnmappedAlbums, spotifyAlbumId: string | un
 
 function record(list: UnmappedAlbums, album: AlbumRef, listing: UnmappedListing, now: number): UnmappedAlbums {
     const id = album.spotify_album_id;
-    // Without an album id there is no Harmony link to offer and nothing to key on
-    if (!isSpotifyId(id))
+    // Without its source's album id there is nothing to key on
+    if (!isSourceAlbumId(id))
         return list;
 
     const existing = listedUnmapped(list, id);

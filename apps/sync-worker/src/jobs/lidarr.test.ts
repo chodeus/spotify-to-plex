@@ -184,7 +184,7 @@ describe('syncLidarr with an original and its remix in one release group', () =>
         expect(searches).toBe(1);
         // In the order sent: the remix first
         expect(logged().map(({ album_name, status, error }) => ({ album_name, status, error }))).toEqual([
-            { album_name: 'Cola (Robin Schulz Remix)', status: 'success', error: "Album already monitored, Spotify's release selected, search triggered" },
+            { album_name: 'Cola (Robin Schulz Remix)', status: 'success', error: "Album already monitored, the wanted release selected, search triggered" },
             { album_name: 'Cola', status: 'error', error: 'Lidarr\'s album "Cola" is set to its release "Cola (Robin Schulz remix)" and holds one release per album, so this one was not searched' }
         ]);
         const list = JSON.parse(readFileSync(join(dir, 'lidarr_unmapped_albums.json'), 'utf8'));

@@ -18,6 +18,7 @@ import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLi
 import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
 import { clearMissingFromMusicBrainz, clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
+import { preferSpotifyIds } from "../utils/missingLists";
 
 // Outage waits per run, never reset: an album answered from the cache says nothing about MusicBrainz
 const MAX_OUTAGE_WAITS_PER_RUN = 5;
@@ -27,7 +28,7 @@ function musicBrainzLookup() {
     let waits = 0;
 
     return async (album: LidarrAlbumData, recheckMiss: boolean) => {
-        const lookUp = () => getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss });
+        const lookUp = () => getMusicBrainzIds(album.spotify_album_id, album.artist_name, album.album_name, { recheckMiss, otherReleaseId: album.musicbrainz_release_id });
         const ids = await lookUp();
         // A search refused outright (403) is "unavailable" too, with no outage to wait out
         const wait = musicBrainzDownForMs();
@@ -127,7 +128,7 @@ async function runLidarr() {
 
         // Merge both arrays and deduplicate
         const albumMap = new Map<string, LidarrAlbumData>();
-        [...readAlbumList(albumsPath), ...readAlbumList(tracksPath)].forEach(album => {
+        preferSpotifyIds([...readAlbumList(albumsPath), ...readAlbumList(tracksPath)]).forEach(album => {
             const key = `${album.artist_name}|${album.album_name}`;
             albumMap.set(key, album);
         });

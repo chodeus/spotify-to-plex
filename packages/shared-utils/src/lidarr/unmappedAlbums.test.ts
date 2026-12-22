@@ -22,6 +22,13 @@ describe('recordUnmapped', () => {
         expect(recordUnmapped(dismissed, deathwish, 200)[ID]?.dismissed).toBe(true);
     });
 
+    // A ListenBrainz track's album id is a MusicBrainz release id
+    it('adds an album under a MusicBrainz release id', () => {
+        const album = { spotify_album_id: '1637ac31-0dde-4552-8701-269d5d6730e1', artist_name: 'Bring Me the Horizon', album_name: 'Sempiternal' };
+
+        expect(recordUnmapped({}, album, 100)).toEqual({ [album.spotify_album_id]: { ...album, first_seen: 100, last_checked: 100, attempts: 1, stage: 'musicbrainz' } });
+    });
+
     it('skips an album without a usable id', () => {
         expect(recordUnmapped({}, { ...deathwish, spotify_album_id: 'unknown' })).toEqual({});
         expect(recordUnmapped({}, { artist_name: 'A', album_name: 'B' })).toEqual({});

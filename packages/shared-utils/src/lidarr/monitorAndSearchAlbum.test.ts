@@ -87,7 +87,7 @@ describe('monitorAndSearchAlbum', () => {
                 releases: [{ id: 1, monitored: false }, { id: 2, monitored: true }]
             });
             expect(order()).toEqual(['put', 'post']);
-            expect(outcome.message).toBe("Album already monitored, Spotify's release selected, search triggered");
+            expect(outcome.message).toBe("Album already monitored, the wanted release selected, search triggered");
         });
 
         it('monitors and pins an unmonitored empty album in one update', async () => {
@@ -204,7 +204,7 @@ describe('monitorAndSearchAlbum', () => {
 
             expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false, releases: [{ id: 1, monitored: false }, { id: 2, monitored: true }] });
             expect(searched()).toBe(true);
-            expect(outcome).toEqual({ success: true, message: "Album already monitored, Spotify's release selected, search triggered" });
+            expect(outcome).toEqual({ success: true, message: "Album already monitored, the wanted release selected, search triggered" });
         });
 
         it('stays pinned with pinning off', async () => {
@@ -229,9 +229,9 @@ describe('monitorAndSearchAlbum', () => {
         // A search with any release allowed would fetch the original
         it.each([
             ['Lidarr has not loaded the releases', { title: 'Cola', anyReleaseOk: true, releases: cola }, 'rel-remix',
-                { message: "Spotify's release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" }],
+                { message: "The wanted release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" }],
             ["it is not in Lidarr's list", emptyCola, 'rel-elsewhere',
-                { message: "Spotify's release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true }],
+                { message: "The wanted release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true }],
             ['the album has files of another release', { ...emptyCola, statistics: { trackFileCount: 1, totalTrackCount: 2 } }, 'rel-remix',
                 { message: 'Lidarr\'s album "Cola" is set to its release "Cola" and holds one release per album, so this one was not searched', heldRelease: 'Cola' }],
             ['the album is complete with another release', { ...emptyCola, statistics: { trackFileCount: 2, totalTrackCount: 2 } }, 'rel-remix',
