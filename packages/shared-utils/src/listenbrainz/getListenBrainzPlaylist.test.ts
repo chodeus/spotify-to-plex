@@ -121,7 +121,7 @@ describe('getListenBrainzPlaylist', () => {
         expect(tracks).toEqual([]);
     });
 
-    it('fails when no track of the playlist has data, where an empty list would read as an emptied playlist', async () => {
+    it('fails when no track of the playlist has data', async () => {
         get.mockResolvedValue(answer([noData, noData]));
 
         await expect(getListenBrainzPlaylist(PLAYLIST)).rejects.toThrow(`ListenBrainz gave no title or recording id for any of the 2 tracks of playlist ${PLAYLIST}`);

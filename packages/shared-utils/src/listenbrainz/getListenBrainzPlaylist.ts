@@ -38,7 +38,7 @@ export async function getListenBrainzPlaylist(id: string): Promise<GetSpotifyPla
     const listed: (JspfTrack | null)[] = playlist.track;
     const read = listed.flatMap(track => readTrack(track) ?? []);
     const leftOut = listed.length - read.length;
-    // Every track unreadable is a failed read at ListenBrainz: an empty list would sync as an emptied playlist
+    // Every track unreadable is a failed read at ListenBrainz: an empty list would be recorded as a sync with nothing missing
     if (leftOut > 0 && read.length === 0)
         throw new Error(`ListenBrainz gave no title or recording id for any of the ${listed.length} tracks of playlist ${id}`);
 
