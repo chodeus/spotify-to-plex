@@ -143,7 +143,7 @@ export default function ManagePlaylists() {
                                 sx={{
                                     mb: 0.5
                                 }}>
-                                Add any existing Spotify Playlist or Album. Once added you can sync it with Plex or change settings for the automated synchronisation.
+                                Add a Spotify playlist or album, or a public ListenBrainz playlist. Once added you can sync it with Plex or change settings for the automated synchronisation.
                             </Typography>
                             <Divider sx={{ mt: 2, mb: 2 }} />
                             <Typography
@@ -168,13 +168,16 @@ export default function ManagePlaylists() {
                                     Spotify URI (e.g. spotify:playlist:37i9dQZF1EQqA6klNdJvwx )
                                 </Box>
                                 <Box component="li" sx={{ mb: 0.5 }}>
+                                    URL of a public ListenBrainz playlist (e.g. https://listenbrainz.org/playlist/8a2f6c1e-3b7d-4e9a-9c5f-0d1b2a3c4e5f )
+                                </Box>
+                                <Box component="li" sx={{ mb: 0.5 }}>
                                     Liked songs using format <strong>{'{username}'}:liked</strong> (e.g. john_doe:liked), where username should be replaced with your connected Spotify username
                                 </Box>
                                 {/* <Box component="li">Plex Content id, for <Link href="https://github.com/jjdenhertog/spotify-to-plex/blob/main/README.md#dashboarding" target="_blank">dashboarding</Link> &#40;e.g. /library/metadata/12345 &#41;</Box> */}
                             </Box>
                             <TextField
                                 fullWidth
-                                placeholder="Enter your Spotify URL/URI or Plex ID here.."
+                                placeholder="Spotify URL/URI, ListenBrainz URL or Plex ID"
                                 disabled={generating}
                                 value={searchInput}
                                 onChange={onChangeSpotifyInput}

@@ -131,10 +131,10 @@ With the default topic prefix, messages are published to:
 
 ## Manual Sync
 
-To manually trigger an MQTT publish:
+To manually trigger an MQTT publish, send a POST request:
 
 ```
-http://[IP-ADDRESS]:9030/api/sync/mqtt
+curl -X POST http://[IP-ADDRESS]:9030/api/sync/mqtt
 ```
 
 ---

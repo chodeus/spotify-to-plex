@@ -23,10 +23,29 @@ export async function syncUsers() {
     return runExclusive('users', () => runUsers());
 }
 
+/** Whether a Spotify user is connected: false with no file, and with the empty list that removing the last user leaves. */
+function hasConnectedUser(credentialsPath: string) {
+    if (!existsSync(credentialsPath))
+        return false;
+
+    try {
+        const users: unknown = JSON.parse(readFileSync(credentialsPath, 'utf8'));
+
+        return !Array.isArray(users) || users.length > 0;
+    } catch {
+        // Unreadable: the run goes on and reports it
+        return true;
+    }
+}
+
 async function runUsers() {
     const credentialsPath = join(getStorageDir(), 'spotify.json')
-    if (!existsSync(credentialsPath))
-        throw new Error("No users are currently connected.")
+    // Not a failure: a throw here stops "Sync All" before the syncs that need no Spotify user
+    if (!hasConnectedUser(credentialsPath)) {
+        console.log('No Spotify user is connected; nothing to sync for users')
+
+        return;
+    }
 
     // Start sync type logging
     startSyncType('users');

@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
@@ -8,16 +9,37 @@ vi.mock('@/helpers/plex/playlistWriteError', async () => import('../../../web/sr
 const { getSpotifyData } = vi.hoisted(() => ({ getSpotifyData: vi.fn() }));
 vi.mock('@spotify-to-plex/shared-utils/spotify/getSpotifyData', () => ({ getSpotifyData }));
 
+const SAVED = { type: 'spotify-playlist', id: 'p1', title: 'Mix', uri: 'spotify:playlist:p1', image: '', plex_target: 'collection' };
+const LB = '7f3d1c2a-9b4e-4c1d-8a6f-2e5b9c0d4a71';
+const COVER_RELEASE = '386221ed-e25e-41cc-9e22-b9f7cac1626c';
+// A one-track playlist as api.listenbrainz.org answers it; its metadata request then finds no release of the track's own
+const roadMix = { data: { playlist: { creator: 'listener', title: 'Road Mix', track: [{
+    title: 'Can You Feel My Heart', creator: 'Bring Me the Horizon', identifier: ['https://musicbrainz.org/recording/863dd3b3-c525-427c-a0fb-faa75b1dde37'],
+    extension: { 'https://musicbrainz.org/doc/jspf#track': { additional_metadata: { caa_id: 12_345, caa_release_mbid: COVER_RELEASE } } }
+}] } } };
+const ROAD_MIX = { type: 'spotify-playlist', uri: `listenbrainz:playlist:${LB}`, id: LB, title: 'Road Mix', image: `https://coverartarchive.org/release/${COVER_RELEASE}/12345-500.jpg` };
+
 let dir: string;
+let listenBrainz: ReturnType<typeof vi.spyOn<typeof axios, 'get'>>;
+let metadata: ReturnType<typeof vi.spyOn<typeof axios, 'post'>>;
 const write = (name: string, data: unknown) => { writeFileSync(join(dir, name), JSON.stringify(data)) };
 const read = (name: string) => JSON.parse(readFileSync(join(dir, name), 'utf8'));
+const spotifyCredentials = (value: string) => {
+    vi.stubEnv('SPOTIFY_API_CLIENT_ID', value);
+    vi.stubEnv('SPOTIFY_API_CLIENT_SECRET', value);
+};
 
 beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'saved-items-'));
     process.env.STORAGE_DIR = dir;
-    write('spotify_saved_items.json', [{ type: 'spotify-playlist', id: 'p1', title: 'Mix', uri: 'spotify:playlist:p1', image: '', plex_target: 'collection' }]);
+    write('spotify_saved_items.json', [SAVED]);
+    getSpotifyData.mockReset();
+    listenBrainz = vi.spyOn(axios, 'get').mockRejectedValue(new Error('no answer set for this request'));
+    metadata = vi.spyOn(axios, 'post').mockRejectedValue(new Error('no answer set for this request'));
 });
 afterEach(() => {
+    listenBrainz.mockRestore();
+    metadata.mockRestore();
     vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
 });
@@ -111,5 +133,74 @@ describe('POST /api/saved-items search', () => {
 
         expect({ status, json }).toEqual({ status: 400, json: { error: 'Plex not configured' } });
         expect(read('spotify_saved_items.json')).toHaveLength(1);
+    });
+});
+
+describe('POST /api/saved-items link', () => {
+    const NO_LINK_READ = 'No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, or a ListenBrainz playlist link like https://listenbrainz.org/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.';
+    const CREDENTIALS_MISSING = 'Spotify Credentials missing. Please add the environment variables to use this feature.';
+
+    it('adds a ListenBrainz playlist by its link, under its lower-case id, with no Spotify credentials set', async () => {
+        spotifyCredentials('');
+        listenBrainz.mockResolvedValue(roadMix);
+        metadata.mockResolvedValue({ data: {} });
+
+        expect(await call('POST', { search: `https://listenbrainz.org/playlist/${LB.toUpperCase()}/` })).toEqual({ status: 200, json: [ROAD_MIX, SAVED] });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED, ROAD_MIX]);
+        expect(listenBrainz.mock.calls.map(([url]) => url)).toEqual([`https://api.listenbrainz.org/1/playlist/${LB}`]);
+        expect(getSpotifyData).not.toHaveBeenCalled();
+    });
+
+    it('refuses a ListenBrainz playlist that is already added, also when its link names another host and has the id in upper case', async () => {
+        write('spotify_saved_items.json', [SAVED, ROAD_MIX]);
+        listenBrainz.mockResolvedValue(roadMix);
+        metadata.mockResolvedValue({ data: {} });
+
+        expect(await call('POST', { search: `beta.listenbrainz.org/playlist/${LB.toUpperCase()}` })).toEqual({ status: 400, json: { error: `Road Mix (id: ${LB}) is already added.` } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED, ROAD_MIX]);
+    });
+
+    it("gives ListenBrainz's reason for a playlist it does not show, and saves nothing", async () => {
+        listenBrainz.mockRejectedValue(new AxiosError('Request failed with status code 404', 'ERR_BAD_REQUEST', undefined, undefined, { status: 404 } as AxiosResponse));
+
+        expect(await call('POST', { search: `https://listenbrainz.org/playlist/${LB}` })).toEqual({ status: 500, json: { error: `ListenBrainz has no public playlist ${LB}: it may be private or deleted` } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
+    });
+
+    it('asks for the Spotify credentials when the link is Spotify\'s and they are not set, and saves nothing', async () => {
+        spotifyCredentials('');
+
+        expect(await call('POST', { search: 'https://open.spotify.com/playlist/37i9dQZF1EQqA6klNdJvwx' })).toEqual({ status: 400, json: { error: CREDENTIALS_MISSING } });
+        expect(getSpotifyData).not.toHaveBeenCalled();
+        expect(listenBrainz).not.toHaveBeenCalled();
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
+    });
+
+    it.each(['road mix', 'https://spotify.link/AbCdEf', 'https://listenbrainz.org/user/listener/playlists/'])('names the links it reads when it reads none from %j, with and without Spotify credentials', async search => {
+        spotifyCredentials('');
+        expect(await call('POST', { search })).toEqual({ status: 400, json: { error: NO_LINK_READ } });
+
+        spotifyCredentials('set');
+        expect(await call('POST', { search })).toEqual({ status: 400, json: { error: NO_LINK_READ } });
+        expect(getSpotifyData).not.toHaveBeenCalled();
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
+    });
+
+    it('saves a Spotify album as an album, with the user and the label it was added under', async () => {
+        spotifyCredentials('set');
+        getSpotifyData.mockResolvedValueOnce({ type: 'spotify-album', id: 'a2', title: 'Album', image: 'cover.jpg', tracks: [] });
+
+        const { status } = await call('POST', { search: 'spotify:album:a2', user_id: 'u1', label: 'Rock' });
+
+        expect(status).toBe(200);
+        expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'spotify-album', uri: 'spotify:album:a2', id: 'a2', title: 'Album', image: 'cover.jpg', user: 'u1', label: 'Rock' });
+    });
+
+    it('says that Spotify gave no data for a link it has nothing for, and saves nothing', async () => {
+        spotifyCredentials('set');
+        getSpotifyData.mockResolvedValueOnce(null);
+
+        expect(await call('POST', { search: 'spotify:playlist:p9' })).toEqual({ status: 400, json: { error: 'No data found, it might be a private playlist' } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
     });
 });

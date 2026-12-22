@@ -1,6 +1,7 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { getSpotifyData } from '@spotify-to-plex/shared-utils/spotify/getSpotifyData';
-import { spotifyLinkParts } from '@spotify-to-plex/shared-utils/spotify/spotifyLink';
+import { loadExternalPlaylist } from '@spotify-to-plex/shared-utils/sources/loadExternalPlaylist';
+import { toSourceUri } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 import { getStorageDir } from '@spotify-to-plex/shared-utils/utils/getStorageDir';
 import { BLANK_TITLE } from '@/helpers/plex/playlistWriteError';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
@@ -15,6 +16,38 @@ import { existsSync, readFileSync } from 'node:fs';
 import { writeJsonFileAtomic } from '@spotify-to-plex/shared-utils/utils/writeJsonFileAtomic';
 import { join } from 'node:path';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
+
+const NO_LINK_READ = "No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, or a ListenBrainz playlist link like https://listenbrainz.org/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.";
+
+type Refusal = { refused: string };
+
+/** A Spotify playlist's or album's data, read with the app's own credentials; a refusal without them or without data. */
+async function spotifyData(uri: string) {
+    const { SPOTIFY_API_CLIENT_ID: clientId, SPOTIFY_API_CLIENT_SECRET: clientSecret } = process.env;
+    if (!clientId || !clientSecret)
+        return { refused: "Spotify Credentials missing. Please add the environment variables to use this feature." };
+
+    const data = await getSpotifyData(SpotifyApi.withClientCredentials(clientId, clientSecret), uri, true);
+
+    return data ?? { refused: "No data found, it might be a private playlist" };
+}
+
+/** The item to save for a pasted Spotify or ListenBrainz link, read from its source; a refusal says why there is none. */
+async function linkedItem(text: string): Promise<SavedItem | Refusal> {
+    const uri = toSourceUri(text);
+    if (!uri)
+        return { refused: NO_LINK_READ };
+
+    const data = await loadExternalPlaylist(uri) ?? await spotifyData(uri);
+    if ('refused' in data)
+        return data;
+
+    const { id, title, image } = data;
+    // getSpotifyData types its kind as any string: an album when it says so, else a playlist
+    const type = data.type === 'spotify-album' ? 'spotify-album' : 'spotify-playlist';
+
+    return { type, uri, id, title, image };
+}
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
     .get(
@@ -112,32 +145,16 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     if (typeof label === 'string')
                         savedItem.label = label;
                 } else {
-                    if (!process.env.SPOTIFY_API_CLIENT_ID || !process.env.SPOTIFY_API_CLIENT_SECRET)
-                        return res.status(400).json({ error: "Spotify Credentials missing. Please add the environment variables to use this feature." })
+                    const linked = await linkedItem(query);
+                    if ('refused' in linked)
+                        return res.status(400).json({ error: linked.refused });
 
-                    const link = spotifyLinkParts(query);
-                    if (!link)
-                        return res.status(400).json({ error: "No Spotify playlist or album could be read from this. Expected a link like https://open.spotify.com/playlist/... or a URI like spotify:playlist:id" });
-
-                    const id = `spotify:${link.kind}:${link.id}`;
-
-                    const api = SpotifyApi.withClientCredentials(process.env.SPOTIFY_API_CLIENT_ID, process.env.SPOTIFY_API_CLIENT_SECRET);
-                    const data = await getSpotifyData(api, id, true)
-                    if (!data)
-                        return res.status(400).json({ error: "No datas found, it might be a private playlist" })
-
-                    const { type, id: resultId, title: name, image } = data;
-
-                    // @ts-ignore
-                    savedItem = { type, uri: id, id: resultId, title: name, image }
+                    savedItem = linked;
                     if (typeof user_id === 'string')
-                        // @ts-ignore
                         savedItem.user = user_id;
 
                     if (typeof label === 'string')
-                        // @ts-ignore
                         savedItem.label = label;
-
                 }
 
                 if (!savedItem)
@@ -148,7 +165,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
                     const savedItems: SavedItem[] = JSON.parse(readFileSync(savedItemsPath, 'utf8'))
                     if (savedItems.some(item => item.id === savedItem.id))
-                        return res.status(400).json({ error: `${savedItem.title} (spotify id: ${savedItem.id}) is already added.` })
+                        return res.status(400).json({ error: `${savedItem.title} (id: ${savedItem.id}) is already added.` })
 
                     savedItems.push(savedItem)
                     writeJsonFileAtomic(savedItemsPath, savedItems)
