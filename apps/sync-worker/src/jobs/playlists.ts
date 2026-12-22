@@ -11,6 +11,7 @@ import { hasNothingEnrolled } from "../utils/hasNothingEnrolled";
 import { errorSyncType } from "../utils/errorSyncType";
 import { updateSyncTypeProgress } from "../utils/updateSyncTypeProgress";
 import { loadSpotifyData } from "../utils/loadSpotifyData";
+import { loadExternalPlaylist } from "@spotify-to-plex/shared-utils/sources/loadExternalPlaylist";
 import { putPlexPlaylist } from "../utils/putPlexTracks";
 import { putPlexCollection } from "../utils/putPlexCollection";
 import { plexItemsFor } from "../utils/plexItemsFor";
@@ -94,7 +95,9 @@ async function runPlaylists(force: boolean) {
                 //////////////////////////////////
                 // Load Spotify Data
                 //////////////////////////////////
-                const data = await loadSpotifyData(uri, user)
+                // Another source's playlist needs no Spotify credentials. Its loader throws on a failed read,
+                // so only Spotify's can give no data below
+                const data = await loadExternalPlaylist(uri) ?? await loadSpotifyData(uri, user)
                 if (!data) {
                     logError(itemLog, `Spotify data could not be loaded`)
                     continue;
