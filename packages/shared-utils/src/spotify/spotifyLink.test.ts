@@ -33,6 +33,20 @@ describe('spotifyLinkParts', () => {
         expect(spotifyLinkParts(`${OTHER_ID}https://open.spotify.com/track/${ID}?si=abc123`)).toEqual({ kind: 'track', id: ID });
         expect(spotifyLinkParts(`${OTHER_ID}spotify:track:${ID}`)).toEqual({ kind: 'track', id: ID });
         expect(spotifyLinkParts(`Listen: https://open.spotify.com/intl-de/playlist/${ID} tonight`)).toEqual({ kind: 'playlist', id: ID });
+        expect(spotifyLinkParts(`see open.spotify.com/track/${ID} tonight`)).toEqual({ kind: 'track', id: ID });
+    });
+
+    // A link copied out of a sentence or a Markdown link brings what follows it
+    it('reads a link or uri with punctuation after its id', () => {
+        expect(spotifyLinkParts(`Listen: https://open.spotify.com/track/${ID}.`)).toEqual({ kind: 'track', id: ID });
+        expect(spotifyLinkParts(`[tonight](https://open.spotify.com/playlist/${ID})`)).toEqual({ kind: 'playlist', id: ID });
+        expect(spotifyLinkParts(`"spotify:album:${ID}",`)).toEqual({ kind: 'album', id: ID });
+        expect(spotifyLinkParts(`(https://open.spotify.com/album/${ID}/).`)).toEqual({ kind: 'album', id: ID });
+    });
+
+    // An archive's address holds the whole link it saved
+    it('reads a whole Spotify link that sits inside another link', () => {
+        expect(spotifyLinkParts(`https://web.archive.org/web/2024/https://open.spotify.com/playlist/${ID}`)).toEqual({ kind: 'playlist', id: ID });
     });
 
     // An album link can carry the song it was opened for, as ?highlight=spotify:track:<id>
@@ -40,10 +54,12 @@ describe('spotifyLinkParts', () => {
         expect(spotifyLinkParts(`https://open.spotify.com/album/${ID}?highlight=spotify:track:${OTHER_ID}`)).toEqual({ kind: 'album', id: ID });
     });
 
-    it("gives nothing for a link whose host only resembles Spotify's, or whose path alone is Spotify-shaped", () => {
+    it("gives nothing for another site's link: a Spotify-shaped path, a host that resembles Spotify's, or a path that holds Spotify's host with no scheme", () => {
         expect(spotifyLinkParts(`https://listenbrainz.org/playlist/${ID}`)).toBeUndefined();
         expect(spotifyLinkParts(`https://notspotify.com/playlist/${ID}`)).toBeUndefined();
         expect(spotifyLinkParts(`https://open.spotify.com.example.org/playlist/${ID}`)).toBeUndefined();
+        expect(spotifyLinkParts(`https://example.org/open.spotify.com/playlist/${ID}`)).toBeUndefined();
+        expect(spotifyLinkParts(`example.org/open.spotify.com/playlist/${ID}`)).toBeUndefined();
     });
 
     it('gives nothing for a link with no id or a bad id, a uri that names the owner first, or plain text', () => {
@@ -62,6 +78,7 @@ describe('spotifyTrackIdInText', () => {
         expect(spotifyTrackIdInText(`spotify:track:${ID}`)).toBe(ID);
         expect(spotifyTrackIdInText(`${OTHER_ID}https://open.spotify.com/track/${ID}`)).toBe(ID);
         expect(spotifyTrackIdInText(`${OTHER_ID}spotify:track:${ID}`)).toBe(ID);
+        expect(spotifyTrackIdInText(`Listen: https://open.spotify.com/track/${ID}.`)).toBe(ID);
     });
 
     it('reads the track an album link highlights', () => {

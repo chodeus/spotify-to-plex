@@ -2,8 +2,9 @@
 import { isSpotifyId } from '../musicbrainz/importLinks';
 
 // These three are looked for anywhere in the text: a paste can land beside what a field already held
-const LINK_PATH = /\.spotify\.com\/([^\s#?]*)/i;
-const URI_PARTS = /spotify:(\S+)/;
+// A link's host opens the text or follows a space or a scheme. A link and a uri end at a letter or digit, before a sentence's full stop
+const LINK_PATH = /(?:^|\s|:\/\/)(?:[\w-]+\.)+spotify\.com\/([^\s#?]*[\dA-Za-z])/i;
+const URI_PARTS = /spotify:(\S*[\dA-Za-z])/;
 const TRACK_URI = /spotify:track:([\dA-Za-z]+)/;
 
 const KIND_AND_ID = /^([a-z]+):([\dA-Za-z]+)$/;

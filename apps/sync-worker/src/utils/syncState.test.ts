@@ -2,7 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { findMissingTracks } from './findMissingTracks';
+import { missingListsFor } from './missingLists';
 import { clearSyncState, notDueUntil, openSyncState, readSyncState } from './syncState';
+
+// Tidal is faked; the lists are built by the real code
+vi.mock('./findMissingTidalTracks', () => ({ findMissingTidalTracks: async () => [] }));
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 9, 16, 2);
@@ -10,6 +15,11 @@ const FILE = 'test_sync_state.json';
 const lists = (spotify: string[]) => ({ spotify, tidal: [], lidarr: [], slskd: [] });
 const missing = lists(['a']);
 const syncedAgo = (ms: number) => ({ synced_at: NOW - ms, missing });
+const SPOTIFY_ID = '4uLU6hMCjMI75M1A2tKUQC';
+const RECORDING_MBID = 'e97f805a-ab48-4c52-855e-07049142113d';
+const song = (id: string) => ({ id, title: 'Song', album: 'Album', album_id: 'al1', artists: ['Artist'] });
+// A playlist's sync as the job stores it
+const syncOf = async (...ids: string[]) => ({ synced_at: NOW - DAY, missing: await missingListsFor(ids.map(song)) });
 
 let dir: string;
 const writeState = (state: unknown) => { writeFileSync(join(dir, FILE), typeof state === 'string' ? state : JSON.stringify(state)) };
@@ -114,6 +124,23 @@ describe('openSyncState', () => {
 
         expect(openSyncState(FILE).notDueUntil('weekly', 7)).toBeInstanceOf(Date);
         expect(openSyncState(FILE).notDueUntil('unknown', 7)).toBeUndefined();
+    });
+
+    it('gives the id of every track the stored syncs list as missing, a Spotify id or not', async () => {
+        writeState({ p1: await syncOf(`spotify:track:${SPOTIFY_ID}`), p2: await syncOf(RECORDING_MBID, SPOTIFY_ID) });
+
+        expect([...openSyncState(FILE).missingTrackIds()]).toEqual([SPOTIFY_ID, RECORDING_MBID]);
+    });
+
+    it('keeps a track with no Spotify id missing while Plex cannot search it', async () => {
+        writeState({ p1: await syncOf(RECORDING_MBID) });
+        const unsearched = [{ id: RECORDING_MBID, artist: 'Artist', title: 'Song', album: 'Album', result: [], failed: true }];
+
+        expect(findMissingTracks([song(RECORDING_MBID)], unsearched, openSyncState(FILE).missingTrackIds(), new Map())).toEqual([song(RECORDING_MBID)]);
+    });
+
+    it('has no missing track before the first sync', () => {
+        expect(openSyncState(FILE).missingTrackIds().size).toBe(0);
     });
 });
 

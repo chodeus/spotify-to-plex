@@ -37,7 +37,7 @@ vi.mock('@spotify-to-plex/plex-music-search/functions/search', () => ({
 }));
 
 const { syncPlaylists } = await import('./playlists');
-const { missingListsFor, writeMissingLists } = await import('../utils/missingLists');
+const { missingListsFor } = await import('../utils/missingLists');
 const { putPlexPlaylist } = await import('../utils/putPlexTracks');
 const { AxiosRequest } = await import('@spotify-to-plex/http-client/AxiosRequest');
 const { ensurePlexConnection } = await import('@spotify-to-plex/plex-helpers/utils/ensurePlexConnection');
@@ -81,9 +81,8 @@ describe('syncPlaylists missing lists', () => {
         expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([{ artist_name: 'Artist', album_name: 'Album', spotify_album_id: 'al1' }]);
     });
 
-    it('keeps an unsearched track in the lists when the last run had it missing', async () => {
-        // The last run's lists, as it wrote them
-        writeMissingLists('track', await missingListsFor(['unasked', 'fixed'].map(name => ({ id: sp(name), title: name, album: 'Other', album_id: 'al2', artists: ['Artist'] }))));
+    it('keeps an unsearched track in the lists when the last sync had it missing', async () => {
+        saveState({ p1: await stored(['unasked', 'fixed'], Date.now() - DAY) });
 
         await syncPlaylists(false);
 
