@@ -21,7 +21,7 @@
 ## Features
 
 - Sync any Spotify playlist with Plex (including Spotify-owned playlists)
-- Sync public [ListenBrainz](https://listenbrainz.org/) playlists too, with no Spotify credentials
+- Sync public [ListenBrainz](https://listenbrainz.org/) and [Apple Music](https://music.apple.com/) playlists too, with no Spotify credentials
 - Advanced track matching with multiple search strategies
 - Download missing tracks via Lidarr or SLSKD, or export them as Tidal links for the [companion Tidal downloader](https://chodeus.github.io/spotify-to-plex/integrations/tidal)
 - Multiple Spotify user support
@@ -94,13 +94,18 @@ This fork is [jjdenhertog/spotify-to-plex](https://github.com/jjdenhertog/spotif
 - A public ListenBrainz playlist is added by its link and needs no Spotify credentials. It is matched and synced like a Spotify playlist, and a missing album goes to Lidarr by its MusicBrainz release when ListenBrainz gives one.
 - Cards and track rows show which source an item comes from.
 
+**Apple Music**
+
+- A public Apple Music playlist is added by its link and needs no Apple account and no Spotify credentials: its tracks are read from the playlist's public page. That page lists only a playlist's first 300 tracks, so a playlist with more is refused instead of synced short.
+- A missing album is looked up in MusicBrainz by its names before it goes to Lidarr, and one MusicBrainz lacks gets a Harmony link to its Apple Music album.
+
 **Sync, web and container**
 
 - Saved items are appended instead of rewritten from a stale copy, the recently-played switch is honoured, and having nothing enrolled is a quiet no-op that clears the missing-track files.
 - MQTT is skipped when no broker is configured, `TZ` reaches the scheduler, and the web app no longer sends `Access-Control-Allow-Origin: *` on every path.
 - One of each sync runs at a time, a job that ends early or fails still settles its status, and MQTT keeps Home Assistant's entities when Plex fails to answer.
 - "Sync All" goes on to the other syncs on an install with no connected Spotify user, instead of stopping at the users step.
-- Node 22, Next.js 15, React 19 and MUI 9, and current pins for the scraper's Python packages.
+- Node 26, Next.js 16, React 19 and MUI 9, and current pins for the scraper's Python packages.
 
 ### What landed upstream
 

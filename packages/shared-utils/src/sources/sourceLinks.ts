@@ -11,6 +11,10 @@ const LISTENBRAINZ_PLAYLIST = 'listenbrainz:playlist:';
 const APPLE_MUSIC_PLAYLIST = 'applemusic:playlist:';
 // A playlist's page on ListenBrainz, anywhere in the text. Its host opens the text or follows a space or a scheme; its id ends at a letter or digit
 const LISTENBRAINZ_PLAYLIST_LINK = /(?:^|\s|:\/\/)(?:[\w-]+\.)*listenbrainz\.org\/playlist\/([\w-]*[\da-z])/i;
+// An address on Apple Music, anywhere in the text
+const APPLE_MUSIC_LINK = /(?:^|\s|:\/\/)(?:[\w-]+\.)*music\.apple\.com(?![\w.-])/i;
+// A playlist's: a storefront, the playlist's name or none, then its id, read up to its last letter or digit
+const APPLE_MUSIC_PLAYLIST_LINK = new RegExp(String.raw`${APPLE_MUSIC_LINK.source}\/([^\s/?#]+)\/playlist\/(?:[^\s/?#]+\/)?([\w.-]*[\da-z])`, 'i');
 const STOREFRONT = /^[a-z]{2}$/;
 // Its case matters: Apple Music has another playlist, or none, under the same letters in another case
 const APPLE_MUSIC_PLAYLIST_ID = /^pl\.[\dA-Za-z-]+$/;
@@ -35,12 +39,21 @@ export function isAppleMusicPlaylistRef(storefront: string, id: string) {
     return STOREFRONT.test(storefront) && APPLE_MUSIC_PLAYLIST_ID.test(id);
 }
 
-/** The uri of what a pasted text names: its first ListenBrainz playlist link's when that holds a playlist id, else its first Spotify link's or uri's; undefined with neither. */
+/** Whether a text holds an address on Apple Music, a playlist's or any other. */
+export function isAppleMusicLink(text: string) {
+    return APPLE_MUSIC_LINK.test(text);
+}
+
+/** The uri of what a pasted text names: its first ListenBrainz playlist link's when that holds a playlist id, else its first Apple Music playlist link's when that holds a storefront and a playlist id, else its first Spotify link's or uri's; undefined with none. */
 export function toSourceUri(text: string): string | undefined {
     const listenBrainzId = LISTENBRAINZ_PLAYLIST_LINK.exec(text)?.[1];
     // Lower case: one playlist is saved under one id, however its link was typed
     if (isMusicBrainzId(listenBrainzId))
         return `${LISTENBRAINZ_PLAYLIST}${listenBrainzId.toLowerCase()}`;
+
+    const [, storefront = '', appleMusicId = ''] = APPLE_MUSIC_PLAYLIST_LINK.exec(text) ?? [];
+    if (isAppleMusicPlaylistRef(storefront.toLowerCase(), appleMusicId))
+        return `${APPLE_MUSIC_PLAYLIST}${storefront.toLowerCase()}:${appleMusicId}`;
 
     const spotify = spotifyLinkParts(text);
 

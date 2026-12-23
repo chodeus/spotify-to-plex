@@ -18,6 +18,13 @@ const roadMix = { data: { playlist: { creator: 'listener', title: 'Road Mix', tr
     extension: { 'https://musicbrainz.org/doc/jspf#track': { additional_metadata: { caa_id: 12_345, caa_release_mbid: COVER_RELEASE } } }
 }] } } };
 const ROAD_MIX = { type: 'spotify-playlist', uri: `listenbrainz:playlist:${LB}`, id: LB, title: 'Road Mix', image: `https://coverartarchive.org/release/${COVER_RELEASE}/12345-500.jpg` };
+const APPLE = 'pl.u-AbCd3fGh1Jk';
+// A one-track playlist's page as music.apple.com serves it, cut to the fields the reader takes; the listener's name is made up
+const dinnerMix = { data: `<!DOCTYPE html><html><body><script type="application/json" id="serialized-server-data">${JSON.stringify({ data: [{ data: { sections: [
+    { itemKind: 'containerDetailHeaderLockup', items: [{ title: 'Dinner Mix', subtitleLinks: [{ title: 'listener' }], artwork: null, trackCount: 1 }] },
+    { itemKind: 'trackLockup', items: [{ title: 'Housewife', artistName: 'Tate McRae', duration: 208_810, contentDescriptor: { kind: 'song', identifiers: { storeAdamID: '6822497774' } }, artwork: { dictionary: { url: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6822497774.jpg/{w}x{h}bb.{f}' } } }] }
+] } }] })}</script></body></html>` };
+const DINNER_MIX = { type: 'spotify-playlist', uri: `applemusic:playlist:us:${APPLE}`, id: APPLE, title: 'Dinner Mix', image: 'https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6822497774.jpg/500x500bb.jpg' };
 
 let dir: string;
 let listenBrainz: ReturnType<typeof vi.spyOn<typeof axios, 'get'>>;
@@ -137,7 +144,8 @@ describe('POST /api/saved-items search', () => {
 });
 
 describe('POST /api/saved-items link', () => {
-    const NO_LINK_READ = 'No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, or a ListenBrainz playlist link like https://listenbrainz.org/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.';
+    const NO_LINK_READ = 'No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, a ListenBrainz playlist link like https://listenbrainz.org/playlist/..., or an Apple Music playlist link like https://music.apple.com/us/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.';
+    const NO_APPLE_MUSIC_PLAYLIST_READ = "No playlist could be read from this Apple Music link. Expected a public playlist's link with its storefront and its id, like https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb From Apple Music, an album, a song, an artist or a playlist in your own library cannot be added.";
     const CREDENTIALS_MISSING = 'Spotify Credentials missing. Please add the environment variables to use this feature.';
 
     it('adds a ListenBrainz playlist by its link, under its lower-case id, with no Spotify credentials set', async () => {
@@ -164,6 +172,29 @@ describe('POST /api/saved-items link', () => {
         listenBrainz.mockRejectedValue(new AxiosError('Request failed with status code 404', 'ERR_BAD_REQUEST', undefined, undefined, { status: 404 } as AxiosResponse));
 
         expect(await call('POST', { search: `https://listenbrainz.org/playlist/${LB}` })).toEqual({ status: 500, json: { error: `ListenBrainz has no public playlist ${LB}: it may be private or deleted` } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
+    });
+
+    it('adds an Apple Music playlist by its link, under its storefront in lower case, with no Spotify credentials set', async () => {
+        spotifyCredentials('');
+        listenBrainz.mockResolvedValue(dinnerMix);
+
+        expect(await call('POST', { search: `https://music.apple.com/US/playlist/dinner-mix/${APPLE}?l=en-GB` })).toEqual({ status: 200, json: [DINNER_MIX, SAVED] });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED, DINNER_MIX]);
+        expect(listenBrainz.mock.calls.map(([url]) => url)).toEqual([`https://music.apple.com/us/playlist/${APPLE}`]);
+        expect(getSpotifyData).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        'https://music.apple.com/us/album/sempiternal/1440935467',
+        `https://music.apple.com/playlist/${APPLE}`,
+        'https://music.apple.com/library/playlist/p.AbCd3fGh1JkLmN'
+    ])('names the Apple Music link it reads when it reads no playlist from one, and asks Apple Music nothing: %s', async search => {
+        spotifyCredentials('set');
+
+        expect(await call('POST', { search })).toEqual({ status: 400, json: { error: NO_APPLE_MUSIC_PLAYLIST_READ } });
+        expect(listenBrainz).not.toHaveBeenCalled();
+        expect(getSpotifyData).not.toHaveBeenCalled();
         expect(read('spotify_saved_items.json')).toEqual([SAVED]);
     });
 

@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { appleMusicPlaylistRef, listenBrainzPlaylistId, sourceOf, sourceOfLoaded, toSourceUri, trackLink } from './sourceLinks';
+import { appleMusicPlaylistRef, isAppleMusicLink, listenBrainzPlaylistId, sourceOf, sourceOfLoaded, toSourceUri, trackLink } from './sourceLinks';
 
 const SPOTIFY_ID = '4uLU6hMCjMI75M1A2tKUQC';
 const MBID = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
 const APPLE_SONG = '6822497774';
+const APPLE_PLAYLIST = 'pl.u-AbCd3fGh1Jk';
 
 describe('listenBrainzPlaylistId', () => {
     it("gives the id in a ListenBrainz playlist's uri, and none for another uri", () => {
@@ -49,10 +50,32 @@ describe('toSourceUri', () => {
         `https://listenbrainz.org/playlist/${MBID}0`,
         `https://musicbrainz.org/recording/${MBID}`,
         'https://spotify.link/AbCdEf',
+        'https://music.apple.com/us/album/sempiternal/1440935467',
+        'https://music.apple.com/us/song/housewife/6822497774',
+        `https://music.apple.com/playlist/${APPLE_PLAYLIST}`,
+        `https://music.apple.com/usa/playlist/${APPLE_PLAYLIST}`,
+        'https://music.apple.com/library/playlist/p.AbCd3fGh1JkLmN',
+        'https://music.apple.com/us/playlist/todays-hits',
+        `https://music.apple.com/us/playlist/dinner-mix/${APPLE_PLAYLIST}_x`,
+        `https://notmusic.apple.com/us/playlist/${APPLE_PLAYLIST}`,
+        `https://music.apple.com.example.com/us/playlist/${APPLE_PLAYLIST}`,
+        `https://example.com/music.apple.com/us/playlist/${APPLE_PLAYLIST}`,
         'road mix',
         ''
     ])('reads nothing from %j', text => {
         expect(toSourceUri(text)).toBeUndefined();
+    });
+
+    it.each([
+        ['https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb', 'us:pl.f4d106fed2bd41149aaacabb233eb5eb'],
+        [`https://music.apple.com/de/playlist/${APPLE_PLAYLIST}`, `de:${APPLE_PLAYLIST}`],
+        [`https://music.apple.com/us/playlist/dinner-mix/${APPLE_PLAYLIST}/?l=en-GB`, `us:${APPLE_PLAYLIST}`],
+        [`music.apple.com/jp/playlist/ディナー・ミックス/${APPLE_PLAYLIST}#top`, `jp:${APPLE_PLAYLIST}`],
+        [`https://embed.music.apple.com/us/playlist/dinner-mix/${APPLE_PLAYLIST}`, `us:${APPLE_PLAYLIST}`],
+        [`HTTPS://MUSIC.APPLE.COM/US/playlist/dinner-mix/${APPLE_PLAYLIST}`, `us:${APPLE_PLAYLIST}`],
+        [`My dinner mix: https://music.apple.com/us/playlist/dinner-mix/${APPLE_PLAYLIST}.`, `us:${APPLE_PLAYLIST}`]
+    ])("reads an Apple Music playlist's page into its uri, with the storefront in lower case and the id as typed: %s", (link, parts) => {
+        expect(toSourceUri(link)).toBe(`applemusic:playlist:${parts}`);
     });
 
     it('reads a Spotify link or uri as before, whatever its kind', () => {
@@ -63,6 +86,35 @@ describe('toSourceUri', () => {
 
     it("reads the ListenBrainz playlist's page from a text that also holds a Spotify link", () => {
         expect(toSourceUri(`https://open.spotify.com/playlist/${SPOTIFY_ID} https://listenbrainz.org/playlist/${MBID}`)).toBe(uri);
+    });
+
+    it("reads the Apple Music playlist's page from a text that also holds a Spotify link, and the ListenBrainz one's from a text that holds all three", () => {
+        const both = `https://open.spotify.com/playlist/${SPOTIFY_ID} https://music.apple.com/us/playlist/${APPLE_PLAYLIST}`;
+
+        expect(toSourceUri(both)).toBe(`applemusic:playlist:us:${APPLE_PLAYLIST}`);
+        expect(toSourceUri(`${both} https://listenbrainz.org/playlist/${MBID}`)).toBe(uri);
+    });
+});
+
+describe('isAppleMusicLink', () => {
+    it.each([
+        'https://music.apple.com/us/album/sempiternal/1440935467',
+        `https://music.apple.com/playlist/${APPLE_PLAYLIST}`,
+        'https://embed.music.apple.com/us/album/1440935467',
+        'my mix is on MUSIC.APPLE.COM'
+    ])('finds an address on Apple Music in %j', text => {
+        expect(isAppleMusicLink(text)).toBe(true);
+    });
+
+    it.each([
+        'https://notmusic.apple.com/us/album/1440935467',
+        'https://music.apple.com.example.com/us/album/1440935467',
+        'https://example.com/music.apple.com/us/album/1440935467',
+        'https://www.apple.com/apple-music/',
+        `https://open.spotify.com/playlist/${SPOTIFY_ID}`,
+        ''
+    ])('finds none in %j', text => {
+        expect(isAppleMusicLink(text)).toBe(false);
     });
 });
 
