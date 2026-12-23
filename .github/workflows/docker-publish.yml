@@ -1,5 +1,5 @@
 # From chodeus-ops templates/caller-docker.yml. Builds, scans and smoke-tests every PR; pushes to GHCR from
-# main, nightly and dispatch under the tags docker-build picks. No v* trigger: the fork cuts no releases.
+# main, nightly and dispatch under the tags docker-build picks. No v* trigger: the release job passes the version.
 
 name: Docker build & publish
 
@@ -24,8 +24,23 @@ jobs:
       - id: now
         run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
+  # Runs only on a push to main: opens or updates release-please's release PR, and cuts the release once that PR is merged.
+  # A release whose build then fails: re-run the failed jobs only. A full re-run finds no release and tags no version.
+  release:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # What release-please.yml's job declares; GitHub checks it at startup, even on the runs that skip this job.
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    uses: chodeus/chodeus-ops/.github/workflows/release-please.yml@cbd544d21103cfe854c8e0ec717ee2be4f097ad7 # main
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
   build:
-    needs: stamp
+    needs: [stamp, release]
+    # release is skipped off main, on pull requests and on manual runs; after a failed release job no image is pushed.
+    if: ${{ !cancelled() && needs.stamp.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
     # The union of what docker-build's jobs declare; GitHub checks it at startup,
     # even for the push job a PR run skips.
     permissions:
@@ -42,12 +57,15 @@ jobs:
       # A new value per build re-runs the image's apt upgrade, which a refresh build exists for
       build_args: |
         BUILD_DATE=${{ needs.stamp.outputs.date }}
+      # Set on the run that cuts a release: that build also gets the X.Y.Z and X.Y tags.
+      release_version: ${{ needs.release.outputs.release_created == 'true' && needs.release.outputs.version || '' }}
 
   # Temporary: :testing follows :nightly for installs that predate the two tags.
   # Remove once the first release's notes have told them to move.
   retag:
     needs: build
-    if: github.ref == 'refs/heads/nightly'
+    # Keep the status function: without one, the release job skipped upstream of build skips this job too.
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/nightly' }}
     permissions:
       packages: write
     runs-on: ubuntu-latest
@@ -64,7 +82,7 @@ jobs:
 
   notify:
     if: always() && github.event_name != 'pull_request'
-    needs: [build, retag]
+    needs: [release, build, retag]
     permissions: {}
     uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@cbd544d21103cfe854c8e0ec717ee2be4f097ad7 # main
     with:
