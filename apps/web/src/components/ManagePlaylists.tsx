@@ -171,7 +171,7 @@ export default function ManagePlaylists() {
                                     URL of a public ListenBrainz playlist (e.g. https://listenbrainz.org/playlist/8a2f6c1e-3b7d-4e9a-9c5f-0d1b2a3c4e5f )
                                 </Box>
                                 <Box component="li" sx={{ mb: 0.5 }}>
-                                    URL of a public Apple Music playlist (e.g. https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb ). A playlist that its public page does not list in full (more than 300 tracks at present) cannot be added.
+                                    URL of a public Apple Music playlist (e.g. https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb ). A playlist with more than 300 tracks cannot be added, because its public page lists only the first 300 at present.
                                 </Box>
                                 <Box component="li" sx={{ mb: 0.5 }}>
                                     Liked songs using format <strong>{'{username}'}:liked</strong> (e.g. john_doe:liked), where username should be replaced with your connected Spotify username
