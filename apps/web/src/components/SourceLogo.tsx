@@ -2,7 +2,8 @@ import type { Source } from "@spotify-to-plex/shared-utils/sources/sourceLinks";
 
 const LOGOS: Record<Source, { src: string; name: string }> = {
     spotify: { src: '/img/spotify.png', name: 'Spotify' },
-    listenbrainz: { src: '/img/listenbrainz.svg', name: 'ListenBrainz' }
+    listenbrainz: { src: '/img/listenbrainz.svg', name: 'ListenBrainz' },
+    applemusic: { src: '/img/applemusic.png', name: 'Apple Music' }
 };
 
 type Props = {

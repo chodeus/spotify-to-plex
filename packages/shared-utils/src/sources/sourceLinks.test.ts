@@ -3,6 +3,7 @@ import { listenBrainzPlaylistId, sourceOf, sourceOfLoaded, toSourceUri, trackLin
 
 const SPOTIFY_ID = '4uLU6hMCjMI75M1A2tKUQC';
 const MBID = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
+const APPLE_SONG = '6822497774';
 
 describe('listenBrainzPlaylistId', () => {
     it("gives the id in a ListenBrainz playlist's uri, and none for another uri", () => {
@@ -57,6 +58,7 @@ describe('sourceOf', () => {
         expect(sourceOf(`spotify:playlist:${SPOTIFY_ID}`)).toBe('spotify');
         expect(sourceOf('spotify:liked:someone')).toBe('spotify');
         expect(sourceOf(`listenbrainz:playlist:${MBID}`)).toBe('listenbrainz');
+        expect(sourceOf('applemusic:playlist:us:pl.u-AbCd3fGh1Jk')).toBe('applemusic');
     });
 
     it('names no source for Plex media', () => {
@@ -86,9 +88,17 @@ describe('trackLink', () => {
         expect(trackLink('listenbrainz', MBID)).toEqual({ site: 'MusicBrainz', url: `https://musicbrainz.org/recording/${MBID}` });
     });
 
-    it('gives no link for a local file, nor for an id of the other source', () => {
+    it('leads an Apple Music track to its song page, with no storefront named', () => {
+        expect(trackLink('applemusic', APPLE_SONG)).toEqual({ site: 'Apple Music', url: `https://music.apple.com/song/${APPLE_SONG}` });
+    });
+
+    it('gives no link for a local file, nor for an id of another source', () => {
         expect(trackLink('spotify', 'spotify:local:Artist:Album:Song:200')).toBeUndefined();
         expect(trackLink('spotify', MBID)).toBeUndefined();
+        expect(trackLink('spotify', APPLE_SONG)).toBeUndefined();
         expect(trackLink('listenbrainz', SPOTIFY_ID)).toBeUndefined();
+        expect(trackLink('listenbrainz', APPLE_SONG)).toBeUndefined();
+        expect(trackLink('applemusic', SPOTIFY_ID)).toBeUndefined();
+        expect(trackLink('applemusic', MBID)).toBeUndefined();
     });
 });

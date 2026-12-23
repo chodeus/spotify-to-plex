@@ -3,11 +3,12 @@ import type { GetSpotifyAlbum } from '@spotify-to-plex/shared-types/spotify/GetS
 import type { GetSpotifyPlaylist } from '@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist';
 import { extractTrackId } from '../spotify/extractTrackId';
 import { spotifyLinkParts, spotifyLinks } from '../spotify/spotifyLink';
-import { isMusicBrainzId } from './ids';
+import { isAppleMusicId, isMusicBrainzId } from './ids';
 
 export type Source = 'spotify' | NonNullable<GetSpotifyPlaylist['source']>;
 
 const LISTENBRAINZ_PLAYLIST = 'listenbrainz:playlist:';
+const APPLE_MUSIC_PLAYLIST = 'applemusic:playlist:';
 // A playlist's page on ListenBrainz, anywhere in the text. Its host opens the text or follows a space or a scheme; its id ends at a letter or digit
 const LISTENBRAINZ_PLAYLIST_LINK = /(?:^|\s|:\/\/)(?:[\w-]+\.)*listenbrainz\.org\/playlist\/([\w-]*[\da-z])/i;
 
@@ -33,6 +34,9 @@ export function sourceOf(uri: string): Source | undefined {
     if (uri.startsWith(LISTENBRAINZ_PLAYLIST))
         return 'listenbrainz';
 
+    if (uri.startsWith(APPLE_MUSIC_PLAYLIST))
+        return 'applemusic';
+
     return uri.startsWith('spotify:') ? 'spotify' : undefined;
 }
 
@@ -45,6 +49,10 @@ export function sourceOfLoaded(loaded: GetSpotifyAlbum | GetSpotifyPlaylist): So
 export function trackLink(source: Source, id: string): { site: string; url: string } | undefined {
     if (source === 'listenbrainz')
         return isMusicBrainzId(id) ? { site: 'MusicBrainz', url: `https://musicbrainz.org/recording/${id}` } : undefined;
+
+    // With no storefront named, Apple sends this address on to the song's page in one
+    if (source === 'applemusic')
+        return isAppleMusicId(id) ? { site: 'Apple Music', url: `https://music.apple.com/song/${id}` } : undefined;
 
     const [url] = spotifyLinks('track', [extractTrackId(id)]);
 
