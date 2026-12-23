@@ -1,12 +1,13 @@
 # From chodeus-ops templates/caller-docker.yml. Builds, scans and smoke-tests every PR; pushes to GHCR from
-# main, nightly and dispatch under the tags docker-build picks. No v* trigger: the release job passes the version.
+# main, nightly and dispatch under the tags docker-build picks. No v* trigger: stamp reads a release's version off its tag.
 
 name: Docker build & publish
 
 on:
   push:
     branches: [main, nightly]
-    # Not on pull_request: required checks must report there, docs-only PRs included
+    # Not on pull_request: required checks must report there, docs-only PRs included.
+    # A docs-only push runs no release job, so docs stay hidden in release-please-config.json.
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
   workflow_dispatch:
@@ -15,17 +16,7 @@ permissions:
   contents: read
 
 jobs:
-  stamp:
-    permissions: {}
-    runs-on: ubuntu-latest
-    outputs:
-      date: ${{ steps.now.outputs.date }}
-    steps:
-      - id: now
-        run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
-
   # Runs only on a push to main: opens or updates release-please's release PR, and cuts the release once that PR is merged.
-  # If that release's build fails, re-run only the failed jobs: a full re-run, or a later push, tags no version.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     # What release-please.yml's job declares; GitHub checks it at startup, even on the runs that skip this job.
@@ -37,35 +28,74 @@ jobs:
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
 
-  # On release-please's release PR: fails while nightly holds commits that main lacks, as no release would list them.
-  # Runs on every pull request, and passes on the others, so that it can be a required check.
+  # On a push: sets the release-guard status on release-please's open release PR, red when nightly holds commits main lacks.
+  # release-please lists a commit in no release when it is older than a release and reaches main after it.
   release-guard:
-    if: github.event_name == 'pull_request'
+    needs: release
+    # Keep the status function: release is skipped off main, which would skip this job too.
+    if: ${{ !cancelled() && github.event_name == 'push' }}
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tell the release PR whether nightly is promoted
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Only a branch of this repository: a fork can borrow the name
+          head=$(gh api "repos/${GITHUB_REPOSITORY}/pulls?state=open&base=main&per_page=100" \
+            --jq ".[] | select(.head.repo.full_name == \"${GITHUB_REPOSITORY}\" and (.head.ref | startswith(\"release-please--\"))) | .head.sha")
+          if [ -z "$head" ]; then
+            echo "No release pull request is open."
+            exit 0
+          fi
+          ahead=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...nightly" --jq .ahead_by)
+          if [ "$ahead" = "0" ]; then
+            state=success
+            text="main holds every code change of nightly."
+          else
+            state=failure
+            text="nightly has ${ahead} commit(s) that main lacks. Promote nightly before merging this."
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${head}" --silent \
+            -f context=release-guard -f state="$state" -f description="$text"
+          echo "${state}: ${text}"
+
+  # What build puts on the image: the date and, on a push to main, the newest release's version if it was cut from that commit.
+  stamp:
+    needs: release
+    # Keep the status function: release is skipped on all but pushes to main, and a failed one must not hold back the image.
+    if: ${{ !cancelled() }}
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    outputs:
+      date: ${{ steps.now.outputs.date }}
+      version: ${{ steps.tag.outputs.version }}
     steps:
-      - name: A release waits until nightly is promoted
+      - id: now
+        run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+      # Not from the release job's outputs: a second run of it has none, and in a run of an older commit they can name a newer release.
+      # The newest release only: an older one run again would move the X.Y tag back.
+      - id: tag
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
         run: |
           set -euo pipefail
-          case "$HEAD_REF" in
-            release-please--*) ;;
-            *) echo "Not release-please's pull request: nothing to check."; exit 0 ;;
-          esac
-          ahead=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...nightly" --jq .ahead_by)
-          if [ "$ahead" != "0" ]; then
-            echo "::error::nightly has ${ahead} commit(s) that main lacks. Promote nightly, then re-run this job. release-please lists a commit in no release when it is older than a release and reaches main after it."
-            exit 1
+          newest=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" \
+            --jq '.[] | select(.ref | test("^refs/tags/v[0-9.]+$")) | "\(.ref | ltrimstr("refs/tags/v")) \(.object.sha)"' | sort -V | tail -n 1)
+          if [ "${newest#* }" = "$GITHUB_SHA" ]; then
+            echo "version=${newest% *}" >> "$GITHUB_OUTPUT"
           fi
-          echo "nightly is fully promoted."
 
   build:
-    needs: [stamp, release]
-    # release is skipped off main, on pull requests and on manual runs; after a failed release job no image is pushed.
-    if: ${{ !cancelled() && needs.stamp.result == 'success' && (needs.release.result == 'success' || needs.release.result == 'skipped') }}
+    needs: stamp
+    # Keep the status function: without one, the release job skipped upstream of stamp skips this job too.
+    if: ${{ !cancelled() && needs.stamp.result == 'success' }}
     # The union of what docker-build's jobs declare; GitHub checks it at startup,
     # even for the push job a PR run skips.
     permissions:
@@ -82,8 +112,8 @@ jobs:
       # A new value per build re-runs the image's apt upgrade, which a refresh build exists for
       build_args: |
         BUILD_DATE=${{ needs.stamp.outputs.date }}
-      # Set on the run that cuts a release: that build also gets the X.Y.Z and X.Y tags.
-      release_version: ${{ needs.release.outputs.release_created == 'true' && needs.release.outputs.version || '' }}
+      # Set only on the push to main that a release was cut from: docker-build then adds the X.Y.Z and X.Y tags.
+      release_version: ${{ needs.stamp.outputs.version }}
 
   # Temporary: :testing follows :nightly for installs that predate the two tags.
   # Remove once the first release's notes have told them to move.
@@ -107,14 +137,14 @@ jobs:
 
   notify:
     if: always() && github.event_name != 'pull_request'
-    needs: [release, build, retag]
+    needs: [release, release-guard, stamp, build, retag]
     permissions: {}
     uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@cbd544d21103cfe854c8e0ec717ee2be4f097ad7 # main
     with:
       event_type: build
-      # Off nightly, retag is skipped by design
-      status: ${{ needs.build.result == 'success' && (needs.retag.result == 'success' || needs.retag.result == 'skipped') && 'success' || 'failure' }}
-      # Names the job that failed, which can be retag after a good build
+      # release, release-guard and retag are each skipped on some runs by design
+      status: ${{ needs.build.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && 'success' || 'failure' }}
+      # Names the jobs that failed: with a good build, that is another one
       needs: ${{ toJSON(needs) }}
       commit_sha: ${{ github.sha }}
     secrets:
