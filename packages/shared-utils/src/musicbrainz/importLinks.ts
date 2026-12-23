@@ -1,22 +1,28 @@
 // Pure link builders: the web client imports these, so nothing here may touch node:fs
-import { isSpotifyId } from '../sources/ids';
+import { isAppleMusicId, isSpotifyId } from '../sources/ids';
 
 /** The sources Harmony combines for an import, as its own form names them. */
 const HARMONY_PROVIDERS = ['musicbrainz', 'discogs', 'deezer', 'spotify', 'tidal', 'qobuz', 'beatport'] as const;
 
-/** Harmony import URL for a Spotify album id, or undefined without a usable id; never pass a track id. */
-export function harmonyImportUrl(spotifyAlbumId: string | undefined, region = 'US'): string | undefined {
-    if (!isSpotifyId(spotifyAlbumId))
+/** The album's address at Spotify or Apple Music, by its id there; undefined for any other id. */
+function albumUrl(albumId: unknown) {
+    if (isSpotifyId(albumId))
+        return `https://open.spotify.com/album/${albumId}`;
+
+    // Harmony takes this address with no storefront in it: the region goes beside it
+    return isAppleMusicId(albumId) ? `https://music.apple.com/album/${albumId}` : undefined;
+}
+
+/** Harmony import URL for an album by its id at Spotify or Apple Music, or undefined without one; never pass a track id. */
+export function harmonyImportUrl(albumId: string | undefined, region = 'US'): string | undefined {
+    const url = albumUrl(albumId);
+    if (!url)
         return;
 
-    const params = new URLSearchParams({
-        url: `https://open.spotify.com/album/${spotifyAlbumId}`,
-        gtin: '',
-        region
-    });
+    const params = new URLSearchParams({ url, gtin: '', region });
 
     // Harmony takes each provider named, even empty, as one to look the release up in too:
-    // the others add what Spotify lacks (label, catalogue numbers, other editions' links)
+    // the others add what the album's source lacks (label, catalogue numbers, other editions' links)
     for (const provider of HARMONY_PROVIDERS)
         params.append(provider, '');
 

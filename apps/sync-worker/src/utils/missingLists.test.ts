@@ -10,6 +10,7 @@ const { mergeMissingLists, missingAlbumListsFor, missingListsFor, writeMissingLi
 
 const [SPOTIFY_ID, OTHER_SPOTIFY_ID] = ['4uLU6hMCjMI75M1A2tKUQC', '7BXKgh6qHpnNCx3Vkxj8jN'];
 const [RECORDING_MBID, RELEASE_MBID] = ['e97f805a-ab48-4c52-855e-07049142113d', '386221ed-e25e-41cc-9e22-b9f7cac1626c'];
+const [APPLE_SONG, APPLE_ALBUM] = ['6822497774', '1440935467'];
 const track = (id: string, extra: object = {}) => ({ id, title: 'Song', album: 'Album', album_id: 'al1', artists: ['Artist'], ...extra });
 const lists = (extra: object = {}) => ({ spotify: [], tidal: [], lidarr: [], slskd: [], ...extra });
 const album = (name: string, id = 'al1') => ({ artist_name: 'Artist', album_name: name, spotify_album_id: id });
@@ -82,12 +83,12 @@ describe('writeMissingLists', () => {
         expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([slskd(SPOTIFY_ID)]);
     });
 
-    it('writes no Spotify link for a track whose id is not a Spotify id, and keeps it in the Lidarr and slskd lists', async () => {
-        writeMissingLists('track', await missingListsFor([track(RECORDING_MBID, { album_id: RELEASE_MBID }), track(SPOTIFY_ID)]));
+    it.each([['a ListenBrainz', RECORDING_MBID, RELEASE_MBID], ['an Apple Music', APPLE_SONG, APPLE_ALBUM]])('writes no Spotify link for %s track, whose id is not a Spotify id, and keeps it in the Lidarr and slskd lists', async (_source, id, albumId) => {
+        writeMissingLists('track', await missingListsFor([track(id, { album_id: albumId }), track(SPOTIFY_ID)]));
 
         expect(read('missing_tracks_spotify.txt')).toBe(`https://open.spotify.com/track/${SPOTIFY_ID}`);
-        expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([album('Album', RELEASE_MBID), album('Album')]);
-        expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([slskd(RECORDING_MBID, 'Song', RELEASE_MBID), slskd(SPOTIFY_ID)]);
+        expect(JSON.parse(read('missing_tracks_lidarr.json'))).toEqual([album('Album', albumId), album('Album')]);
+        expect(JSON.parse(read('missing_tracks_slskd.json'))).toEqual([slskd(id, 'Song', albumId), slskd(SPOTIFY_ID)]);
     });
 
     it('replaces the text lists instead of writing into them, so a reader never sees half a list', () => {
@@ -127,19 +128,53 @@ describe('mergeMissingLists', () => {
         });
     });
 
-    // With no album artist, as when ListenBrainz holds no release of its own for a track, an album is listed under each track's first artist
-    it('lists an album once, by its id, when its tracks come under different artists', async () => {
-        const compilation = { album: 'Road Songs', album_id: RELEASE_MBID };
-        const missing = await missingListsFor([track(RECORDING_MBID, { ...compilation, artists: ['First'] }), track('2b1d7f0e-5a3c-4e8b-9f6d-1c4a7e9b0d52', { ...compilation, artists: ['Second'] })]);
+    // With no album artist, as when ListenBrainz holds no release of its own for a track or the track is Apple Music's, an album is listed under each track's first artist
+    it.each([['a MusicBrainz release id', RELEASE_MBID, RECORDING_MBID, '2b1d7f0e-5a3c-4e8b-9f6d-1c4a7e9b0d52'], ['an Apple Music album id', APPLE_ALBUM, APPLE_SONG, '6822497775']])('lists an album once, by its id, when its tracks come under different artists and the id is %s', async (_kind, albumId, first, second) => {
+        const compilation = { album: 'Road Songs', album_id: albumId };
+        const missing = await missingListsFor([track(first, { ...compilation, artists: ['First'] }), track(second, { ...compilation, artists: ['Second'] })]);
 
         expect(missing.lidarr.map(entry => entry.artist_name)).toEqual(['First', 'Second']);
-        expect(mergeMissingLists([missing]).lidarr).toEqual([{ artist_name: 'First', album_name: 'Road Songs', spotify_album_id: RELEASE_MBID }]);
+        expect(mergeMissingLists([missing]).lidarr).toEqual([{ artist_name: 'First', album_name: 'Road Songs', spotify_album_id: albumId }]);
     });
 
     it.each([['before', [RELEASE_MBID, SPOTIFY_ID]], ['after', [SPOTIFY_ID, RELEASE_MBID]]])("lists an album under its Spotify id, with the release a ListenBrainz playlist lists it by, %s the Spotify one", (_order, ids) => {
         const merged = mergeMissingLists([...ids.map(id => lists({ lidarr: [album('One', id)] })), lists({ lidarr: [album('Two', OTHER_SPOTIFY_ID)] })]);
 
         expect(merged.lidarr).toStrictEqual([{ ...album('One', SPOTIFY_ID), musicbrainz_release_id: RELEASE_MBID }, album('Two', OTHER_SPOTIFY_ID)]);
+    });
+
+    it('lists an album under its Spotify id alone when an Apple Music playlist lists it first', () => {
+        expect(mergeMissingLists([APPLE_ALBUM, SPOTIFY_ID].map(id => lists({ lidarr: [album('One', id)] }))).lidarr).toStrictEqual([album('One', SPOTIFY_ID)]);
+    });
+
+    it.each([
+        ['before', [APPLE_ALBUM, RELEASE_MBID], { ...album('One', APPLE_ALBUM), musicbrainz_release_id: RELEASE_MBID }],
+        ['after', [RELEASE_MBID, APPLE_ALBUM], album('One', RELEASE_MBID)]
+    ])('lists an album once, with the release a ListenBrainz playlist lists it by, when an Apple Music playlist lists it %s that one', (_order, ids, expected) => {
+        expect(mergeMissingLists(ids.map(id => lists({ lidarr: [album('One', id)] }))).lidarr).toStrictEqual([expected]);
+    });
+
+    describe('an Apple Music album that its playlist lists under two artists', () => {
+        const [first, second] = ['First', 'Second'].map(artist => ({ artist_name: artist, album_name: 'Road Songs', spotify_album_id: APPLE_ALBUM }));
+
+        it('takes the release a ListenBrainz playlist lists the album by under the second of them', () => {
+            const merged = mergeMissingLists([lists({ lidarr: [first, second] }), lists({ lidarr: [{ ...second, spotify_album_id: RELEASE_MBID }] })]);
+
+            expect(merged.lidarr).toStrictEqual([{ artist_name: 'First', album_name: 'Road Songs', spotify_album_id: APPLE_ALBUM, musicbrainz_release_id: RELEASE_MBID }]);
+        });
+
+        it('leaves the list when a Spotify playlist lists the album under the second of them', () => {
+            const merged = mergeMissingLists([lists({ lidarr: [first, second] }), lists({ lidarr: [{ ...second, spotify_album_id: SPOTIFY_ID }] })]);
+
+            expect(merged.lidarr).toStrictEqual([{ artist_name: 'Second', album_name: 'Road Songs', spotify_album_id: SPOTIFY_ID }]);
+        });
+    });
+
+    it('keeps a ListenBrainz release on the list under the first of its two artists when a Spotify playlist lists the album under the second', () => {
+        const [first, second] = ['First', 'Second'].map(artist => ({ artist_name: artist, album_name: 'Road Songs', spotify_album_id: RELEASE_MBID }));
+        const merged = mergeMissingLists([lists({ lidarr: [first, second] }), lists({ lidarr: [{ ...second, spotify_album_id: SPOTIFY_ID }] })]);
+
+        expect(merged.lidarr).toStrictEqual([first, { ...second, spotify_album_id: SPOTIFY_ID, musicbrainz_release_id: RELEASE_MBID }]);
     });
 
     it('drops a repeat within one playlist', () => {

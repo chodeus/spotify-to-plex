@@ -10,6 +10,9 @@ import { getMusicBrainzIds, recheckMusicBrainzRelease } from './getMusicBrainzId
 vi.mock('./utils/musicBrainzGet', () => ({ musicBrainzGet: vi.fn() }));
 vi.mock('./getMusicBrainzIdsByTextSearch', () => ({ getMusicBrainzIdsByTextSearch: vi.fn() }));
 
+// In Spotify's real shape: only such an id is asked for by its Spotify URL
+const SPOTIFY_ALBUM = '5Z9iiGl2FcIfa3BMiv6OIw';
+const RELEASE = '386221ed-e25e-41cc-9e22-b9f7cac1626c';
 const getMock = musicBrainzGet as unknown as Mock;
 const textSearchMock = getMusicBrainzIdsByTextSearch as unknown as Mock;
 
@@ -46,7 +49,7 @@ function noUrlOnFile(release?: { title: string; groupTitle: string }) {
 describe('getMusicBrainzIds', () => {
     let dir: string;
     const links = () => JSON.parse(readFileSync(join(dir, 'album_musicbrainz_links.json'), 'utf8'));
-    const cacheHolds = (entry: object) => writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify([{ spotify_album_id: 'sp-1', musicbrainz_release_group_id: 'rg-cached', musicbrainz_artist_id: 'ar-cached', cached_at: 1, ...entry }]));
+    const cacheHolds = (entry: object) => writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify([{ spotify_album_id: SPOTIFY_ALBUM, musicbrainz_release_group_id: 'rg-cached', musicbrainz_artist_id: 'ar-cached', cached_at: 1, ...entry }]));
 
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'mb-ids-'));
@@ -60,7 +63,7 @@ describe('getMusicBrainzIds', () => {
     it("returns and caches the release Spotify's album URL is linked to", async () => {
         musicBrainzLinks('rel-1');
 
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-1', releaseRequired: false });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Album')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-1', releaseRequired: false });
         expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-url', musicbrainz_release_id: 'rel-1', musicbrainz_release_required: false });
     });
 
@@ -68,7 +71,7 @@ describe('getMusicBrainzIds', () => {
     it('marks a linked release that is another recording than its group as required, and caches that', async () => {
         musicBrainzLinks('rel-remix', 'rg-url', 'Cola (Robin Schulz remix)');
 
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toMatchObject({ releaseId: 'rel-remix', releaseRequired: true });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Album')).toMatchObject({ releaseId: 'rel-remix', releaseRequired: true });
         expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
     });
 
@@ -81,14 +84,14 @@ describe('getMusicBrainzIds', () => {
             return { data: { id: 'rel-pseudo', title: 'Kōra', status: 'Pseudo-Release', 'release-group': { id: 'rg-url', title: 'コーラ' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } };
         });
 
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Kōra')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-pseudo', releaseRequired: false });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Kōra')).toEqual({ status: 'found', releaseGroupId: 'rg-url', artistId: 'ar-1', releaseId: 'rel-pseudo', releaseRequired: false });
     });
 
     it('caches a release-group name match as having no release', async () => {
         musicBrainzLinks(null);
         textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: undefined });
 
-        const found = await getMusicBrainzIds('sp-1', 'Artist', 'Album');
+        const found = await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Album');
 
         expect(found).toMatchObject({ releaseGroupId: 'rg-text' });
         expect(found).not.toHaveProperty('releaseId', expect.anything());
@@ -100,30 +103,30 @@ describe('getMusicBrainzIds', () => {
         const found = { status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2', releaseId: 'rel-text', releaseRequired: true };
         textSearchMock.mockResolvedValue(found);
 
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toEqual(found);
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Album')).toEqual(found);
         expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-text', musicbrainz_release_id: 'rel-text', musicbrainz_release_required: true });
         // Served from the cache next time, release included
         getMock.mockReset();
-        expect(await getMusicBrainzIds('sp-1')).toEqual(found);
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual(found);
         expect(getMock).not.toHaveBeenCalled();
     });
 
     it('answers a recent miss from the cache, unless asked to recheck it', async () => {
-        writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify([{ spotify_album_id: 'sp-1', cached_at: Date.now() }]));
+        writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify([{ spotify_album_id: SPOTIFY_ALBUM, cached_at: Date.now() }]));
         musicBrainzLinks('rel-1');
 
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album')).toEqual({ status: 'not-found' });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Album')).toEqual({ status: 'not-found' });
         expect(getMock).not.toHaveBeenCalled();
 
         // Imported since: the recheck finds it and caches the mapping
-        expect(await getMusicBrainzIds('sp-1', 'Artist', 'Album', { recheckMiss: true })).toMatchObject({ status: 'found', releaseGroupId: 'rg-url' });
-        expect(links()[0]).toMatchObject({ spotify_album_id: 'sp-1', musicbrainz_release_group_id: 'rg-url' });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'Artist', 'Album', { recheckMiss: true })).toMatchObject({ status: 'found', releaseGroupId: 'rg-url' });
+        expect(links()[0]).toMatchObject({ spotify_album_id: SPOTIFY_ALBUM, musicbrainz_release_group_id: 'rg-url' });
     });
 
     it('serves a cached release without asking MusicBrainz', async () => {
         cacheHolds({ musicbrainz_release_id: 'rel-cached', musicbrainz_release_required: true });
 
-        expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: 'rel-cached', releaseRequired: true });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: 'rel-cached', releaseRequired: true });
         expect(getMock).not.toHaveBeenCalled();
     });
 
@@ -132,9 +135,9 @@ describe('getMusicBrainzIds', () => {
         cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
         musicBrainzLinks('rel-remix', 'rg-remix', 'Cola (Robin Schulz remix)', 'Cola (Robin Schulz remix)');
 
-        await recheckMusicBrainzRelease('sp-1');
+        await recheckMusicBrainzRelease(SPOTIFY_ALBUM);
 
-        expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-remix', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: false });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'found', releaseGroupId: 'rg-remix', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: false });
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_group_id: 'rg-remix', musicbrainz_release_required: false })]);
     });
 
@@ -143,7 +146,7 @@ describe('getMusicBrainzIds', () => {
         cacheHolds({ musicbrainz_release_id: 'rel-old', musicbrainz_release_required: true });
         getMock.mockResolvedValue({ data: { id: 'rel-merged-into', title: 'Cola (Robin Schulz remix)', 'release-group': { id: 'rg-url', title: 'Cola' }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } });
 
-        await recheckMusicBrainzRelease('sp-1');
+        await recheckMusicBrainzRelease(SPOTIFY_ALBUM);
 
         expect(getMock).toHaveBeenCalledWith(expect.stringContaining('/ws/2/release/rel-old?'));
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_id: 'rel-merged-into', musicbrainz_release_required: true })]);
@@ -152,13 +155,13 @@ describe('getMusicBrainzIds', () => {
     // Taken as not required, or answered by a cached miss or a name search's original, it would be searched with any release
     it('keeps a rechecked release required when MusicBrainz cannot say which group holds it', async () => {
         cacheHolds({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
-        writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify([{ spotify_album_id: 'sp-1', cached_at: Date.now() }]));
+        writeFileSync(join(dir, 'album_musicbrainz_misses.json'), JSON.stringify([{ spotify_album_id: SPOTIFY_ALBUM, cached_at: Date.now() }]));
         noUrlOnFile();
 
-        await recheckMusicBrainzRelease('sp-1');
+        await recheckMusicBrainzRelease(SPOTIFY_ALBUM);
 
         expect(getMock).toHaveBeenCalledWith(expect.stringContaining('/ws/2/release/rel-remix?'));
-        expect(await getMusicBrainzIds('sp-1', 'CamelPhat', 'Cola (Robin Schulz Remix)')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: 'rel-remix', releaseRequired: true });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM, 'CamelPhat', 'Cola (Robin Schulz Remix)')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: 'rel-remix', releaseRequired: true });
         expect(textSearchMock).not.toHaveBeenCalled();
         expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true })]);
     });
@@ -166,7 +169,7 @@ describe('getMusicBrainzIds', () => {
     it('serves a cached "no release" without asking MusicBrainz', async () => {
         cacheHolds({ musicbrainz_release_id: null });
 
-        expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: undefined, releaseRequired: false });
+        expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: undefined, releaseRequired: false });
         expect(getMock).not.toHaveBeenCalled();
     });
 
@@ -175,7 +178,7 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({});
             musicBrainzLinks('rel-1');
 
-            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseGroupId: 'rg-url', releaseId: 'rel-1' });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toMatchObject({ releaseGroupId: 'rg-url', releaseId: 'rel-1' });
             expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_group_id: 'rg-url', musicbrainz_release_id: 'rel-1' })]);
         });
 
@@ -183,7 +186,7 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({});
             musicBrainzLinks(null);
 
-            expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: undefined, releaseRequired: false });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-cached', releaseId: undefined, releaseRequired: false });
             expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-cached', musicbrainz_release_id: null });
             expect(textSearchMock).not.toHaveBeenCalled();
         });
@@ -192,7 +195,7 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({});
             getMock.mockRejectedValue(timedOut());
 
-            expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'unavailable' });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'unavailable' });
             expect(links()[0]).toMatchObject({ musicbrainz_release_group_id: 'rg-cached' });
             expect(links()[0]).not.toHaveProperty('musicbrainz_release_id');
         });
@@ -203,11 +206,11 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({ musicbrainz_release_id: 'rel-remix' });
             musicBrainzLinks('rel-remix', 'rg-cached', 'Cola (Robin Schulz remix)');
 
-            expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: true });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'found', releaseGroupId: 'rg-cached', artistId: 'ar-1', releaseId: 'rel-remix', releaseRequired: true });
             expect(links()).toEqual([expect.objectContaining({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true })]);
 
             getMock.mockClear();
-            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseId: 'rel-remix', releaseRequired: true });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toMatchObject({ releaseId: 'rel-remix', releaseRequired: true });
             expect(getMock).not.toHaveBeenCalled();
         });
 
@@ -215,7 +218,7 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({ musicbrainz_release_id: 'rel-remix' });
             noUrlOnFile({ title: 'Cola (Robin Schulz remix)', groupTitle: 'Cola' });
 
-            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseGroupId: 'rg-now', releaseId: 'rel-remix', releaseRequired: true });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toMatchObject({ releaseGroupId: 'rg-now', releaseId: 'rel-remix', releaseRequired: true });
             expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-remix', musicbrainz_release_required: true });
         });
 
@@ -223,7 +226,7 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({ musicbrainz_release_id: 'rel-cached' });
             noUrlOnFile();
 
-            expect(await getMusicBrainzIds('sp-1')).toMatchObject({ releaseGroupId: 'rg-cached', releaseId: 'rel-cached', releaseRequired: false });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toMatchObject({ releaseGroupId: 'rg-cached', releaseId: 'rel-cached', releaseRequired: false });
             expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-cached', musicbrainz_release_required: false });
         });
 
@@ -232,14 +235,13 @@ describe('getMusicBrainzIds', () => {
             cacheHolds({ musicbrainz_release_id: 'rel-cached' });
             getMock.mockRejectedValue(timedOut());
 
-            expect(await getMusicBrainzIds('sp-1')).toEqual({ status: 'unavailable' });
+            expect(await getMusicBrainzIds(SPOTIFY_ALBUM)).toEqual({ status: 'unavailable' });
             expect(links()[0]).toMatchObject({ musicbrainz_release_id: 'rel-cached' });
             expect(links()[0]).not.toHaveProperty('musicbrainz_release_required');
         });
     });
 
     describe('an album id that is a MusicBrainz release id', () => {
-        const RELEASE = '386221ed-e25e-41cc-9e22-b9f7cac1626c';
         const asked = () => getMock.mock.calls.map(([url]) => url as string);
         const answersWith = (title: string, groupTitle: string) => getMock.mockResolvedValue({ data: { id: RELEASE, title, 'release-group': { id: 'rg-own', title: groupTitle }, 'artist-credit': [{ artist: { id: 'ar-1' } }] } });
 
@@ -310,12 +312,42 @@ describe('getMusicBrainzIds', () => {
             expect(asked().filter(url => url.includes(RELEASE))).toEqual([]);
         });
 
-        it('still asks for the Spotify URL of any other id first', async () => {
+        it('still asks for the Spotify URL of a Spotify id first', async () => {
             musicBrainzLinks('rel-1');
 
             await getMusicBrainzIds('7BXKgh6qHpnNCx3Vkxj8jN', 'Artist', 'Album');
 
             expect(asked()[0]).toContain('/ws/2/url?resource=https://open.spotify.com/album/7BXKgh6qHpnNCx3Vkxj8jN');
+        });
+    });
+
+    describe('an album id that is an Apple Music album id', () => {
+        const APPLE_ALBUM = '1440935467';
+
+        it('asks MusicBrainz nothing by the id, and caches what the name search finds under it', async () => {
+            textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2' });
+
+            expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album')).toMatchObject({ status: 'found', releaseGroupId: 'rg-text' });
+            expect(getMock).not.toHaveBeenCalled();
+            expect(textSearchMock).toHaveBeenCalledWith('Artist', 'Album');
+            expect(links()).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM, musicbrainz_release_group_id: 'rg-text' })]);
+        });
+
+        it('caches a miss under the id when the name search finds nothing', async () => {
+            textSearchMock.mockResolvedValue({ status: 'not-found' });
+
+            expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album')).toEqual({ status: 'not-found' });
+            expect(getMock).not.toHaveBeenCalled();
+            expect(JSON.parse(readFileSync(join(dir, 'album_musicbrainz_misses.json'), 'utf8'))).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM })]);
+        });
+
+        it('asks for the release another source listed the album by, with no name search, and caches its album under the id', async () => {
+            noUrlOnFile({ title: 'Sempiternal (Deluxe Edition)', groupTitle: 'Sempiternal' });
+
+            expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album', { otherReleaseId: RELEASE })).toEqual({ status: 'found', releaseGroupId: 'rg-now', artistId: 'ar-1' });
+            expect(getMock.mock.calls.map(([url]) => url)).toEqual([`https://musicbrainz.org/ws/2/release/${RELEASE}?inc=release-groups+artist-credits&fmt=json`]);
+            expect(textSearchMock).not.toHaveBeenCalled();
+            expect(links()).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM, musicbrainz_release_group_id: 'rg-now', musicbrainz_release_id: null })]);
         });
     });
 });

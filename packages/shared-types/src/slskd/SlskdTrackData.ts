@@ -1,6 +1,6 @@
 // Type for missing_tracks_slskd.json (playlists job) and missing_albums_slskd.json (albums job)
 export type SlskdTrackData = {
-    // The track's id at its playlist's source: Spotify's, or a MusicBrainz recording id from ListenBrainz
+    // The track's id at its playlist's source: Spotify's, a MusicBrainz recording id from ListenBrainz, or Apple Music's
     spotify_id: string;
     artist_name: string;
     track_name: string;

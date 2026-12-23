@@ -48,6 +48,15 @@ describe('the hand-over of a track to the analyzer page', () => {
         expect(fromSpotify).not.toHaveBeenCalled();
     });
 
+    it('says how to analyze an Apple Music song that was not handed over, and gives the handed one', async () => {
+        const appleMusicTrack: Track = { ...listenBrainzTrack, id: '6822497774', album_id: '6822497770' };
+
+        await expect(trackToAnalyze(appleMusicTrack.id, fromSpotify)).rejects.toThrow(NOT_HANDED);
+        handToAnalyzer(appleMusicTrack);
+        expect(await trackToAnalyze(appleMusicTrack.id, fromSpotify)).toEqual(appleMusicTrack);
+        expect(fromSpotify).not.toHaveBeenCalled();
+    });
+
     it('keeps an earlier handed track for the tab opened with it, up to the last 50', async () => {
         const later = Array.from({ length: 50 }, (_, n) => ({ ...listenBrainzTrack, id: `00000000-0000-4000-8000-0000000000${10 + n}` }));
         handToAnalyzer(listenBrainzTrack);

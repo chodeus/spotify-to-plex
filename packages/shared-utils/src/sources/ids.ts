@@ -20,7 +20,7 @@ export function isAppleMusicId(id: unknown): id is string {
     return typeof id === 'string' && APPLE_MUSIC_ID.test(id);
 }
 
-/** An album id as a playlist's source gives it: Spotify's, or a MusicBrainz release id from ListenBrainz. */
+/** An album id as a playlist's source gives it: Spotify's, a MusicBrainz release id from ListenBrainz, or Apple Music's. */
 export function isSourceAlbumId(id: unknown): id is string {
-    return isSpotifyId(id) || isMusicBrainzId(id);
+    return isSpotifyId(id) || isMusicBrainzId(id) || isAppleMusicId(id);
 }

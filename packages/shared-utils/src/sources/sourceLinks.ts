@@ -17,6 +17,16 @@ export function listenBrainzPlaylistId(uri: string): string | undefined {
     return uri.startsWith(LISTENBRAINZ_PLAYLIST) ? uri.slice(LISTENBRAINZ_PLAYLIST.length) : undefined;
 }
 
+/** The storefront and playlist id in an Apple Music playlist's uri, for the loader to check; undefined for any other uri. */
+export function appleMusicPlaylistRef(uri: string): { storefront: string; id: string } | undefined {
+    if (!uri.startsWith(APPLE_MUSIC_PLAYLIST))
+        return undefined;
+
+    const [storefront = '', ...id] = uri.slice(APPLE_MUSIC_PLAYLIST.length).split(':');
+
+    return { storefront, id: id.join(':') };
+}
+
 /** The uri of what a pasted text names: its first ListenBrainz playlist link's when that holds a playlist id, else its first Spotify link's or uri's; undefined with neither. */
 export function toSourceUri(text: string): string | undefined {
     const listenBrainzId = LISTENBRAINZ_PLAYLIST_LINK.exec(text)?.[1];

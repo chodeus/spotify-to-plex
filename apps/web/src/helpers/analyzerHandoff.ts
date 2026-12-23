@@ -1,5 +1,5 @@
 import type { Track } from "@spotify-to-plex/shared-types/spotify/Track";
-import { isMusicBrainzId } from "@spotify-to-plex/shared-utils/sources/ids";
+import { isAppleMusicId, isMusicBrainzId } from "@spotify-to-plex/shared-utils/sources/ids";
 
 /** Where the analyzer page keeps the track id in its field. */
 export const ANALYZER_TRACK_ID_KEY = 'spotify-test-track-id';
@@ -14,13 +14,13 @@ export function handToAnalyzer(track: Track) {
     localStorage.setItem(ANALYZER_TRACKS_KEY, JSON.stringify(handed));
 }
 
-/** The track to analyze: the handed one with this id, else the one Spotify has under it; a MusicBrainz id with no handed track is refused. */
+/** The track to analyze: the handed one with this id, else the one Spotify has under it; a MusicBrainz or Apple Music id with no handed track is refused. */
 export async function trackToAnalyze(id: string, fromSpotify: (id: string) => Promise<Track>): Promise<Track> {
     const handed = handedTracks().find(track => track.id === id);
     if (handed)
         return handed;
 
-    if (isMusicBrainzId(id))
+    if (isMusicBrainzId(id) || isAppleMusicId(id))
         throw new Error('Only a Spotify track can be looked up by its id. A track from another source is analyzed from its playlist page, with the "Song not found" icon on its row.');
 
     return fromSpotify(id);

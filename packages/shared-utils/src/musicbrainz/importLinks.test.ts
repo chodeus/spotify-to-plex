@@ -8,10 +8,18 @@ describe('harmonyImportUrl', () => {
         expect(harmonyImportUrl('72PfrevnGAsfQXknMYKGVu', 'GB,US')).toContain('&region=GB%2CUS&');
     });
 
+    // The address Harmony was asked with live: no storefront in it, the region beside it
+    it('links Harmony to the Apple Music album of an Apple Music album id, with the same region and providers', () => {
+        expect(harmonyImportUrl('1440935467')).toBe('https://harmony.pulsewidth.org.uk/release?url=https%3A%2F%2Fmusic.apple.com%2Falbum%2F1440935467&gtin=&region=US&musicbrainz=&discogs=&deezer=&spotify=&tidal=&qobuz=&beatport=');
+    });
+
     // The Lidarr sync logs "unknown" for albums it cannot key; a uri or url is not a bare id either
-    it('gives no link without a bare album id', () => {
+    it('gives no link without a bare album id of Spotify or Apple Music', () => {
         expect(harmonyImportUrl(undefined)).toBeUndefined();
         expect(harmonyImportUrl('unknown')).toBeUndefined();
+        // A ListenBrainz album's id: MusicBrainz has that release already
+        expect(harmonyImportUrl('052bc99d-9c66-4942-a40a-d1ce4e66ddd7')).toBeUndefined();
+        expect(harmonyImportUrl('https://music.apple.com/us/album/1440935467')).toBeUndefined();
         expect(harmonyImportUrl('spotify:album:72PfrevnGAsfQXknMYKGVu')).toBeUndefined();
         expect(harmonyImportUrl('https://open.spotify.com/album/72PfrevnGAsfQXknMYKGVu')).toBeUndefined();
     });
