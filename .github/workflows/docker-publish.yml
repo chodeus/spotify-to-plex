@@ -86,8 +86,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          newest=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" \
-            --jq '.[] | select(.ref | test("^refs/tags/v[0-9.]+$")) | "\(.ref | ltrimstr("refs/tags/v")) \(.object.sha)"' | sort -V | tail -n 1)
+          # Retried: no image is built without this answer
+          newest=$(curl -fsS --max-time 20 --retry 5 --retry-all-errors -H "Authorization: Bearer ${GH_TOKEN}" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/git/matching-refs/tags/v" \
+            | jq -r '.[] | select(.ref | test("^refs/tags/v[0-9.]+$")) | "\(.ref | ltrimstr("refs/tags/v")) \(.object.sha)"' | sort -V | tail -n 1)
           if [ "${newest#* }" = "$GITHUB_SHA" ]; then
             echo "version=${newest% *}" >> "$GITHUB_OUTPUT"
           fi
