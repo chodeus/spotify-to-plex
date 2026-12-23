@@ -25,7 +25,7 @@ jobs:
         run: echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
 
   # Runs only on a push to main: opens or updates release-please's release PR, and cuts the release once that PR is merged.
-  # A release whose build then fails: re-run the failed jobs only. A full re-run finds no release and tags no version.
+  # If that release's build fails, re-run only the failed jobs: a full re-run, or a later push, tags no version.
   release:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     # What release-please.yml's job declares; GitHub checks it at startup, even on the runs that skip this job.
@@ -36,6 +36,31 @@ jobs:
     uses: chodeus/chodeus-ops/.github/workflows/release-please.yml@cbd544d21103cfe854c8e0ec717ee2be4f097ad7 # main
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+  # On release-please's release PR: fails while nightly holds commits that main lacks, as no release would list them.
+  # Runs on every pull request, and passes on the others, so that it can be a required check.
+  release-guard:
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: A release waits until nightly is promoted
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          case "$HEAD_REF" in
+            release-please--*) ;;
+            *) echo "Not release-please's pull request: nothing to check."; exit 0 ;;
+          esac
+          ahead=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...nightly" --jq .ahead_by)
+          if [ "$ahead" != "0" ]; then
+            echo "::error::nightly has ${ahead} commit(s) that main lacks. Promote nightly, then re-run this job. release-please lists a commit in no release when it is older than a release and reaches main after it."
+            exit 1
+          fi
+          echo "nightly is fully promoted."
 
   build:
     needs: [stamp, release]
