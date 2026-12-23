@@ -4,11 +4,15 @@ import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
 import { needsThisRelease } from '../music/isOtherRecording';
+import { getAppleMusicAlbumArtist } from '../applemusic/getAppleMusicAlbumArtist';
 import { isAppleMusicId, isMusicBrainzId, isSpotifyId } from '../sources/ids';
 import { savedAppleMusicStorefronts } from '../sources/savedAppleMusicStorefronts';
 
 // MusicBrainz files an Apple Music album under addresses of each storefront's own: the Harmony link asks for this one
 const DEFAULT_STOREFRONT = 'us';
+const appleMusicStorefronts = () => [...new Set([DEFAULT_STOREFRONT, ...savedAppleMusicStorefronts()])];
+// MusicBrainz's Various Artists: the artist it credits a compilation of several artists' tracks to
+const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
 
 /** A URL MusicBrainz has on file, with the releases linked to it */
 type MusicBrainzUrl = {
@@ -72,7 +76,7 @@ function storeAddresses(albumId: unknown): string[] {
     if (!isAppleMusicId(albumId))
         return [];
 
-    const storefronts = [...new Set([DEFAULT_STOREFRONT, ...savedAppleMusicStorefronts()])];
+    const storefronts = appleMusicStorefronts();
 
     return [...storefronts.map(storefront => `https://music.apple.com/${storefront}/album/${albumId}`), ...storefronts.map(storefront => `https://itunes.apple.com/${storefront}/album/id${albumId}`)];
 }
@@ -115,6 +119,25 @@ async function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
     const found = isMusicBrainzId(albumId) ? await answered(() => lookupRelease(albumId)) : await lookupByStoreUrl(storeAddresses(albumId));
 
     return found.status === 'found' ? keptFor(albumId, found) : found;
+}
+
+type ByNames = { found: MusicBrainzLookup; complete: boolean };
+
+/** By the listing's names; an Apple Music album these miss is asked for once more under the artist Apple names for the album itself, when that is another. Not `complete` when Apple did not answer: that search was never made. */
+async function lookupByNames(albumId: string, artistName: string, albumName: string): Promise<ByNames> {
+    const found = await getMusicBrainzIdsByTextSearch(artistName, albumName);
+    if (found.status !== 'not-found' || !isAppleMusicId(albumId))
+        return { found, complete: true };
+
+    const apple = await getAppleMusicAlbumArtist(albumId, appleMusicStorefronts());
+    if (!apple.artist || apple.artist.toLowerCase() === artistName.toLowerCase())
+        return { found, complete: apple.answered };
+
+    const byAlbumArtist = await getMusicBrainzIdsByTextSearch(apple.artist, albumName);
+    // Under Various Artists the title alone decides, and another compilation of that title would fit as well
+    const byTitleAlone = byAlbumArtist.status === 'found' && byAlbumArtist.artistId === VARIOUS_ARTISTS;
+
+    return { found: byTitleAlone ? found : byAlbumArtist, complete: true };
 }
 
 async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
@@ -173,14 +196,7 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
     if (!artistName || !albumName)
         return { status: 'not-found' };
 
-    const found = await getMusicBrainzIdsByTextSearch(artistName, albumName);
-    if (found.status === 'found') {
-        cache.add(cacheEntry(spotifyAlbumId, found));
-    } else if (found.status === 'not-found') {
-        cache.addMiss(spotifyAlbumId);
-    }
-
-    return found;
+    return cacheByNames(cache, spotifyAlbumId, await lookupByNames(spotifyAlbumId, artistName, albumName));
 }
 
 type Found = Extract<MusicBrainzLookup, { status: 'found' }>;
@@ -216,6 +232,17 @@ function cacheEntry(spotifyAlbumId: string, found: Found) {
         musicbrainz_release_id: found.releaseId ?? null,
         musicbrainz_release_required: !!found.releaseRequired
     };
+}
+
+/** Caches what the search by names found under the album's id; a miss only when that search was complete. */
+function cacheByNames(cache: ReturnType<typeof getMusicBrainzCache>, albumId: string, { found, complete }: ByNames): MusicBrainzLookup {
+    if (found.status === 'found') {
+        cache.add(cacheEntry(albumId, found));
+    } else if (found.status === 'not-found' && complete) {
+        cache.addMiss(albumId);
+    }
+
+    return found;
 }
 
 /** An entry cached before releases or their flag were kept: MusicBrainz fills them in. */

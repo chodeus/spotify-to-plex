@@ -143,7 +143,7 @@ export default function ManagePlaylists() {
                                 sx={{
                                     mb: 0.5
                                 }}>
-                                Add a Spotify playlist or album, or a public ListenBrainz playlist. Once added you can sync it with Plex or change settings for the automated synchronisation.
+                                Add a Spotify playlist or album, or a public ListenBrainz or Apple Music playlist. Once added you can sync it with Plex or change settings for the automated synchronisation.
                             </Typography>
                             <Divider sx={{ mt: 2, mb: 2 }} />
                             <Typography
@@ -171,13 +171,16 @@ export default function ManagePlaylists() {
                                     URL of a public ListenBrainz playlist (e.g. https://listenbrainz.org/playlist/8a2f6c1e-3b7d-4e9a-9c5f-0d1b2a3c4e5f )
                                 </Box>
                                 <Box component="li" sx={{ mb: 0.5 }}>
+                                    URL of a public Apple Music playlist (e.g. https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb ). A playlist with more than 300 tracks cannot be added, because its public page lists only the first 300 at present.
+                                </Box>
+                                <Box component="li" sx={{ mb: 0.5 }}>
                                     Liked songs using format <strong>{'{username}'}:liked</strong> (e.g. john_doe:liked), where username should be replaced with your connected Spotify username
                                 </Box>
                                 {/* <Box component="li">Plex Content id, for <Link href="https://github.com/jjdenhertog/spotify-to-plex/blob/main/README.md#dashboarding" target="_blank">dashboarding</Link> &#40;e.g. /library/metadata/12345 &#41;</Box> */}
                             </Box>
                             <TextField
                                 fullWidth
-                                placeholder="Spotify URL/URI, ListenBrainz URL or Plex ID"
+                                placeholder="Spotify URL/URI, ListenBrainz or Apple Music URL, or Plex ID"
                                 disabled={generating}
                                 value={searchInput}
                                 onChange={onChangeSpotifyInput}

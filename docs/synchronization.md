@@ -56,11 +56,15 @@ Add a playlist or album on the home page by pasting its link:
 
 - **Spotify**: a playlist's or album's URL (`https://open.spotify.com/playlist/...`) or URI (`spotify:playlist:...`). This needs the [Spotify API credentials](spotify/).
 - **ListenBrainz**: a playlist's URL (`https://listenbrainz.org/playlist/...`). The playlist must be public. It needs no Spotify credentials.
+- **Apple Music**: a playlist's URL with its storefront and its id (`https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb`). The playlist must be public. It needs no Apple account and no Spotify credentials. An album, a song or a playlist in your own library (`music.apple.com/library/...`) cannot be added.
 
 {: .note }
 A `spotify.link` short link is not read. Open it and paste the address it leads to.
 
-Once added, a ListenBrainz playlist is matched and synced like any other playlist. Its missing tracks are not listed in `missing_tracks_spotify.txt`, which holds Spotify links only.
+{: .note }
+An Apple Music playlist is read from its public page, which lists only a playlist's first tracks: 300 at present. A longer playlist cannot be added, and one that grows past that after it was added is no longer synced: each sync then logs that it is too long to read, and its Plex playlist stays as it is.
+
+Once added, a ListenBrainz or Apple Music playlist is matched and synced like any other playlist. Its missing tracks are not listed in `missing_tracks_spotify.txt`, which holds Spotify links only.
 
 ---
 

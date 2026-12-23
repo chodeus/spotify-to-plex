@@ -1,7 +1,7 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { getSpotifyData } from '@spotify-to-plex/shared-utils/spotify/getSpotifyData';
 import { loadExternalPlaylist } from '@spotify-to-plex/shared-utils/sources/loadExternalPlaylist';
-import { toSourceUri } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
+import { isAppleMusicLink, toSourceUri } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 import { getStorageDir } from '@spotify-to-plex/shared-utils/utils/getStorageDir';
 import { BLANK_TITLE } from '@/helpers/plex/playlistWriteError';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
@@ -17,7 +17,8 @@ import { writeJsonFileAtomic } from '@spotify-to-plex/shared-utils/utils/writeJs
 import { join } from 'node:path';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 
-const NO_LINK_READ = "No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, or a ListenBrainz playlist link like https://listenbrainz.org/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.";
+const NO_LINK_READ = "No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, a ListenBrainz playlist link like https://listenbrainz.org/playlist/..., or an Apple Music playlist link like https://music.apple.com/us/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.";
+const NO_APPLE_MUSIC_PLAYLIST_READ = "No playlist could be read from this Apple Music link. Expected a public playlist's link with its storefront and its id, like https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb From Apple Music, an album, a song, an artist or a playlist in your own library cannot be added.";
 
 type Refusal = { refused: string };
 
@@ -32,11 +33,11 @@ async function spotifyData(uri: string) {
     return data ?? { refused: "No data found, it might be a private playlist" };
 }
 
-/** The item to save for a pasted Spotify or ListenBrainz link, read from its source; a refusal says why there is none. */
+/** The item to save for a pasted Spotify, ListenBrainz or Apple Music link, read from its source; a refusal says why there is none. */
 async function linkedItem(text: string): Promise<SavedItem | Refusal> {
     const uri = toSourceUri(text);
     if (!uri)
-        return { refused: NO_LINK_READ };
+        return { refused: isAppleMusicLink(text) ? NO_APPLE_MUSIC_PLAYLIST_READ : NO_LINK_READ };
 
     const data = await loadExternalPlaylist(uri) ?? await spotifyData(uri);
     if ('refused' in data)
