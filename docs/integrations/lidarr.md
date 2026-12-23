@@ -60,9 +60,9 @@ Lidarr can only add an album MusicBrainz has an entry for. **Advanced → Not in
 
 When automatic sync is enabled, missing albums are sent to Lidarr during the daily synchronization process.
 
-Trigger manually via:
+Trigger manually with a POST request:
 ```
-http://[IP-ADDRESS]:9030/api/sync/lidarr
+curl -X POST http://[IP-ADDRESS]:9030/api/sync/lidarr
 ```
 
 ---

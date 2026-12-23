@@ -50,6 +50,20 @@ The sync does **not** remember any alternative selections you made during manual
 
 ---
 
+## Sources
+
+Add a playlist or album on the home page by pasting its link:
+
+- **Spotify**: a playlist's or album's URL (`https://open.spotify.com/playlist/...`) or URI (`spotify:playlist:...`). This needs the [Spotify API credentials](spotify/).
+- **ListenBrainz**: a playlist's URL (`https://listenbrainz.org/playlist/...`). The playlist must be public. It needs no Spotify credentials.
+
+{: .note }
+A `spotify.link` short link is not read. Open it and paste the address it leads to.
+
+Once added, a ListenBrainz playlist is matched and synced like any other playlist. Its missing tracks are not listed in `missing_tracks_spotify.txt`, which holds Spotify links only.
+
+---
+
 ## Configuration
 
 The synchronization scheduler is automatically enabled when you start the container. No additional setup is required.
@@ -58,7 +72,7 @@ The synchronization scheduler is automatically enabled when you start the contai
 
 ## Manual Synchronization
 
-To manually trigger a sync, use these API endpoints:
+To manually trigger a sync, send a POST request to one of these API endpoints:
 
 | Endpoint | Description |
 |----------|-------------|
@@ -71,7 +85,7 @@ To manually trigger a sync, use these API endpoints:
 
 Example:
 ```
-http://[IP-ADDRESS]:9030/api/sync/playlists
+curl -X POST http://[IP-ADDRESS]:9030/api/sync/playlists
 ```
 
 ---

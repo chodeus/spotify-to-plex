@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listenBrainzPlaylistId, sourceOf, sourceOfLoaded, trackLink } from './sourceLinks';
+import { listenBrainzPlaylistId, sourceOf, sourceOfLoaded, toSourceUri, trackLink } from './sourceLinks';
 
 const SPOTIFY_ID = '4uLU6hMCjMI75M1A2tKUQC';
 const MBID = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
@@ -8,6 +8,47 @@ describe('listenBrainzPlaylistId', () => {
     it("gives the id in a ListenBrainz playlist's uri, and none for another uri", () => {
         expect(listenBrainzPlaylistId(`listenbrainz:playlist:${MBID}`)).toBe(MBID);
         expect(listenBrainzPlaylistId(`spotify:playlist:${SPOTIFY_ID}`)).toBeUndefined();
+    });
+});
+
+describe('toSourceUri', () => {
+    const uri = `listenbrainz:playlist:${MBID}`;
+
+    it.each([
+        `https://listenbrainz.org/playlist/${MBID}`,
+        `https://listenbrainz.org/playlist/${MBID}/`,
+        `http://listenbrainz.org/playlist/${MBID}?ref=share`,
+        `listenbrainz.org/playlist/${MBID}`,
+        `https://beta.listenbrainz.org/playlist/${MBID.toUpperCase()}/`,
+        `My weekly mix: https://listenbrainz.org/playlist/${MBID}.`,
+        `my weekly mix listenbrainz.org/playlist/${MBID}`,
+        `_https://listenbrainz.org/playlist/${MBID}_`
+    ])("reads a ListenBrainz playlist's page into its lower-case uri: %s", link => {
+        expect(toSourceUri(link)).toBe(uri);
+    });
+
+    it.each([
+        'https://listenbrainz.org/user/listener/playlists/',
+        `https://notlistenbrainz.org/playlist/${MBID}`,
+        `https://listenbrainz.org.example.com/playlist/${MBID}`,
+        `https://example.com/listenbrainz.org/playlist/${MBID}`,
+        `https://listenbrainz.org/playlist/${MBID}0`,
+        `https://musicbrainz.org/recording/${MBID}`,
+        'https://spotify.link/AbCdEf',
+        'road mix',
+        ''
+    ])('reads nothing from %j', text => {
+        expect(toSourceUri(text)).toBeUndefined();
+    });
+
+    it('reads a Spotify link or uri as before, whatever its kind', () => {
+        expect(toSourceUri(`https://open.spotify.com/playlist/${SPOTIFY_ID}?si=abc`)).toBe(`spotify:playlist:${SPOTIFY_ID}`);
+        expect(toSourceUri(` spotify:album:${SPOTIFY_ID} `)).toBe(`spotify:album:${SPOTIFY_ID}`);
+        expect(toSourceUri(`https://open.spotify.com/intl-de/track/${SPOTIFY_ID}`)).toBe(`spotify:track:${SPOTIFY_ID}`);
+    });
+
+    it("reads the ListenBrainz playlist's page from a text that also holds a Spotify link", () => {
+        expect(toSourceUri(`https://open.spotify.com/playlist/${SPOTIFY_ID} https://listenbrainz.org/playlist/${MBID}`)).toBe(uri);
     });
 });
 

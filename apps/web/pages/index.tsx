@@ -93,7 +93,7 @@ const Page: NextPage = () => {
                                 Manage Playlists & Albums
                             </Typography>
                             <Typography variant="body1" sx={{ mb: 1, maxWidth: 500 }}>
-                                Manage your Spotify playlists and albums synchronization with Plex.
+                                Manage the synchronization of your playlists and albums with Plex.
                             </Typography>
                         </Paper>
 

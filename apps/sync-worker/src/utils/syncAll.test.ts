@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +17,7 @@ vi.mock('../jobs/slskd', () => ({ syncSlskd: step('slskd') }));
 
 const { syncAll } = await import('../jobs/all');
 const { syncAlbums } = await import('../jobs/albums');
+const { syncUsers } = await import('../jobs/users');
 const { isSyncRunning } = await import('@spotify-to-plex/shared-utils/utils/syncLock');
 
 let storage: string;
@@ -45,6 +46,41 @@ describe('syncAll', () => {
         await expect(syncAll()).resolves.toBe(true);
 
         expect(ran).toEqual(['users', 'albums', 'playlists', 'lidarr', 'mqtt', 'slskd']);
+    });
+
+    // The real users sync, on an install with no Spotify credentials; `usersFile` is what spotify.json holds
+    const withRealUsersSync = async (usersFile?: string) => {
+        vi.stubEnv('SPOTIFY_API_CLIENT_ID', '');
+        vi.stubEnv('SPOTIFY_API_CLIENT_SECRET', '');
+        if (usersFile !== undefined)
+            writeFileSync(join(storage, 'spotify.json'), usersFile);
+
+        const users = await vi.importActual<typeof import('../jobs/users')>('../jobs/users');
+        vi.mocked(syncUsers).mockImplementationOnce(users.syncUsers);
+    };
+
+    it.each([
+        ['no Spotify user was ever connected', undefined],
+        ['the last Spotify user was removed', '[]']
+    ])('goes on to the other syncs when %s', async (_state, usersFile) => {
+        await withRealUsersSync(usersFile);
+
+        await expect(syncAll()).resolves.toBe(true);
+
+        expect(ran).toEqual(['albums', 'playlists', 'lidarr', 'mqtt', 'slskd']);
+        expect(console.log).toHaveBeenCalledWith('No Spotify user is connected; nothing to sync for users');
+        expect(isSyncRunning('users')).toBe(false);
+    });
+
+    it.each([
+        ['a Spotify user is connected', '[{"user":{"id":"listener","name":"Listener","sync":true}}]'],
+        ['the list of Spotify users cannot be read', '{not json']
+    ])('still stops at the users step for the missing credentials when %s', async (_state, usersFile) => {
+        await withRealUsersSync(usersFile);
+
+        await expect(syncAll()).rejects.toThrow('Missing environment variables: SPOTIFY_API_CLIENT_ID');
+
+        expect(ran).toEqual([]);
     });
 
     // Between steps "all" holds no single sync's lock, so only its own keeps a second run out

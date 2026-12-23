@@ -2,16 +2,30 @@
 import type { GetSpotifyAlbum } from '@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum';
 import type { GetSpotifyPlaylist } from '@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist';
 import { extractTrackId } from '../spotify/extractTrackId';
-import { spotifyLinks } from '../spotify/spotifyLink';
+import { spotifyLinkParts, spotifyLinks } from '../spotify/spotifyLink';
 import { isMusicBrainzId } from './ids';
 
 export type Source = 'spotify' | NonNullable<GetSpotifyPlaylist['source']>;
 
 const LISTENBRAINZ_PLAYLIST = 'listenbrainz:playlist:';
+// A playlist's page on ListenBrainz, anywhere in the text. Its host opens the text or follows a space or a scheme; its id ends at a letter or digit
+const LISTENBRAINZ_PLAYLIST_LINK = /(?:^|\s|:\/\/)(?:[\w-]+\.)*listenbrainz\.org\/playlist\/([\w-]*[\da-z])/i;
 
 /** The playlist id in a ListenBrainz playlist's uri; undefined for any other uri. */
 export function listenBrainzPlaylistId(uri: string): string | undefined {
     return uri.startsWith(LISTENBRAINZ_PLAYLIST) ? uri.slice(LISTENBRAINZ_PLAYLIST.length) : undefined;
+}
+
+/** The uri of what a pasted text names: its first ListenBrainz playlist link's when that holds a playlist id, else its first Spotify link's or uri's; undefined with neither. */
+export function toSourceUri(text: string): string | undefined {
+    const listenBrainzId = LISTENBRAINZ_PLAYLIST_LINK.exec(text)?.[1];
+    // Lower case: one playlist is saved under one id, however its link was typed
+    if (isMusicBrainzId(listenBrainzId))
+        return `${LISTENBRAINZ_PLAYLIST}${listenBrainzId.toLowerCase()}`;
+
+    const spotify = spotifyLinkParts(text);
+
+    return spotify && `spotify:${spotify.kind}:${spotify.id}`;
 }
 
 /** The source a saved item's uri names; undefined for an item of no source, such as Plex media. */

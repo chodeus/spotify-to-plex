@@ -21,6 +21,7 @@
 ## Features
 
 - Sync any Spotify playlist with Plex (including Spotify-owned playlists)
+- Sync public [ListenBrainz](https://listenbrainz.org/) playlists too, with no Spotify credentials
 - Advanced track matching with multiple search strategies
 - Download missing tracks via Lidarr or SLSKD, or export them as Tidal links for the [companion Tidal downloader](https://chodeus.github.io/spotify-to-plex/integrations/tidal)
 - Multiple Spotify user support
@@ -88,11 +89,17 @@ This fork is [jjdenhertog/spotify-to-plex](https://github.com/jjdenhertog/spotif
 - Playlists are read from Spotify's tracks endpoint before the scraper, and every page is mapped the same way. A playlist that comes back short is not synced, so a bad read cannot empty a Plex playlist.
 - Albums with more than 50 tracks load every track, and a Spotify token is refreshed five minutes before it expires.
 
+**ListenBrainz**
+
+- A public ListenBrainz playlist is added by its link and needs no Spotify credentials. It is matched and synced like a Spotify playlist, and a missing album goes to Lidarr by its MusicBrainz release when ListenBrainz gives one.
+- Cards and track rows show which source an item comes from.
+
 **Sync, web and container**
 
 - Saved items are appended instead of rewritten from a stale copy, the recently-played switch is honoured, and having nothing enrolled is a quiet no-op that clears the missing-track files.
 - MQTT is skipped when no broker is configured, `TZ` reaches the scheduler, and the web app no longer sends `Access-Control-Allow-Origin: *` on every path.
 - One of each sync runs at a time, a job that ends early or fails still settles its status, and MQTT keeps Home Assistant's entities when Plex fails to answer.
+- "Sync All" goes on to the other syncs on an install with no connected Spotify user, instead of stopping at the users step.
 - Node 22, Next.js 15, React 19 and MUI 9, and current pins for the scraper's Python packages.
 
 ### What landed upstream

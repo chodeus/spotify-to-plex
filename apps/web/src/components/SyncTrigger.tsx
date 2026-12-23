@@ -27,7 +27,7 @@ const syncOptions: SyncOption[] = [
     {
         type: 'playlists',
         label: 'Playlists',
-        description: 'Sync playlists from Spotify to Plex'
+        description: 'Sync saved playlists to Plex'
     },
     {
         type: 'lidarr',
