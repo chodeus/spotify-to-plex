@@ -2,6 +2,7 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>chodeus/chodeus-ops"],
   "forkProcessing": "enabled",
+  "baseBranchPatterns": ["main", "nightly"],
   "packageRules": [
     {
       "description": "pnpm 12 refuses packages published less than a day ago (built-in minimumReleaseAge 1440), so a younger npm release fails the frozen-lockfile install. Hold npm updates until pnpm will accept them.",
@@ -17,6 +18,25 @@
       "description": "typescript-eslint 8 supports TypeScript below 6.1.0. Hold TypeScript there until a typescript-eslint release widens its peer range.",
       "matchPackageNames": ["typescript"],
       "allowedVersions": "<6.1.0"
+    },
+    {
+      "description": "Container updates: minor and patch updates of the Dockerfile's base image leave the all-non-major group, so main and nightly each take them in PRs of their own.",
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": null
+    },
+    {
+      "description": "On main, turns off the updates that are not the Dockerfile's: they land on nightly and reach main when nightly is promoted. Security fixes still open on both branches, because the preset's vulnerabilityAlerts forces them on.",
+      "matchBaseBranches": ["main"],
+      "matchManagers": ["!dockerfile"],
+      "enabled": false
+    },
+    {
+      "description": "A new major of the base image is not a refresh: it lands on nightly and reaches main when nightly is promoted.",
+      "matchBaseBranches": ["main"],
+      "matchManagers": ["dockerfile"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }

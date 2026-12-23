@@ -4,7 +4,7 @@ import { isTransientError } from './isTransientError';
 
 // MusicBrainz asks anonymous clients to identify themselves, and answers 403 to
 // a request with no agent string at all
-export const USER_AGENT = 'spotify-to-plex/1.0 ( https://github.com/jjdenhertog/spotify-to-plex )';
+export const USER_AGENT = 'spotify-to-plex/1.0 ( https://github.com/chodeus/spotify-to-plex )';
 
 // MusicBrainz allows roughly one request a second per address and answers 503
 // once you outrun it. Pacing lived at some call sites and not others, so an
