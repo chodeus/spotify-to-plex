@@ -60,6 +60,7 @@ describe('getMusicBrainzIds, for an album id that is an Apple Music album id', (
     let dir: string;
     const appleGet = vi.spyOn(axios, 'get');
     const links = () => JSON.parse(readFileSync(join(dir, 'album_musicbrainz_links.json'), 'utf8'));
+    const misses = () => JSON.parse(readFileSync(join(dir, 'album_musicbrainz_misses.json'), 'utf8'));
     const save = (...uris: string[]) => writeFileSync(join(dir, 'spotify_saved_items.json'), JSON.stringify(uris.map(uri => ({ type: 'spotify-playlist', uri, id: uri.split(':').pop() ?? uri, title: 'Mix', image: '' }))));
 
     beforeEach(() => {
@@ -161,7 +162,35 @@ describe('getMusicBrainzIds, for an album id that is an Apple Music album id', (
 
         expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album')).toEqual({ status: 'not-found' });
         expect(textSearchMock).toHaveBeenCalledTimes(searches);
-        expect(JSON.parse(readFileSync(join(dir, 'album_musicbrainz_misses.json'), 'utf8'))).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM })]);
+        expect(misses()).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM })]);
+    });
+
+    it("caches no miss when the listing's names find nothing and Apple does not answer: the next run asks again, and finds the album under Apple's artist", async () => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+        musicBrainzHolds([]);
+        appleGet.mockRejectedValueOnce(answeredWith(403)).mockResolvedValue(appleNames('Album Artist'));
+        textSearchMock.mockImplementation(async (artist: string) => (artist === 'Album Artist' ? { status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2' } : { status: 'not-found' }));
+
+        expect(await getMusicBrainzIds(APPLE_ALBUM, 'Guest', 'Album')).toEqual({ status: 'not-found' });
+        expect(existsSync(join(dir, 'album_musicbrainz_misses.json'))).toBe(false);
+        expect(await getMusicBrainzIds(APPLE_ALBUM, 'Guest', 'Album')).toMatchObject({ status: 'found', releaseGroupId: 'rg-text' });
+        expect(textSearchMock.mock.calls).toEqual([['Guest', 'Album'], ['Guest', 'Album'], ['Album Artist', 'Album']]);
+        log.mockRestore();
+    });
+
+    // Through the real search and its match: under Various Artists they take any compilation of the title
+    it("takes no album the search by Apple's artist finds under MusicBrainz's Various Artists, and caches a miss under the id", async () => {
+        const { getMusicBrainzIdsByTextSearch: search } = await vi.importActual<typeof import('./getMusicBrainzIdsByTextSearch')>('./getMusicBrainzIdsByTextSearch');
+        textSearchMock.mockImplementation(search);
+        appleGet.mockResolvedValue(appleNames('Various Artists'));
+        const compilation = { id: 'rg-other', title: 'Road Hits 85', 'artist-credit': [{ name: 'Various Artists', artist: { id: '89ad4ac3-39f7-470e-963a-56509c546377', name: 'Various Artists' } }], 'secondary-types': ['Compilation'] };
+        getMock.mockImplementation(async (url: string) => ({ data: url.includes('/ws/2/url?') ? { 'url-count': 0, 'url-offset': 0, urls: [] } : { 'release-groups': [compilation], releases: [] } }));
+
+        expect(await getMusicBrainzIds(APPLE_ALBUM, 'Guest', 'Road Hits 85')).toEqual({ status: 'not-found' });
+        // The one request that found it: the first of the search under Apple's artist
+        expect(asked().filter(url => url.includes('Various%20Artists'))).toHaveLength(1);
+        expect(existsSync(join(dir, 'album_musicbrainz_links.json'))).toBe(false);
+        expect(misses()).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM })]);
     });
 
     it.each([
@@ -180,13 +209,14 @@ describe('getMusicBrainzIds, for an album id that is an Apple Music album id', (
     });
 
     // In MusicBrainz's real answers for these: a 404 for the one address, and for the release
-    it.each([['a Spotify album', SPOTIFY_ALBUM], ['a ListenBrainz release', RELEASE]])('asks Apple nothing about %s that its names do not find', async (_kind, albumId) => {
+    it.each([['a Spotify album', SPOTIFY_ALBUM], ['a ListenBrainz release', RELEASE]])('asks Apple nothing about %s that its names do not find, and caches the miss', async (_kind, albumId) => {
         getMock.mockRejectedValue(answeredWith(404));
         textSearchMock.mockResolvedValue({ status: 'not-found' });
 
         expect(await getMusicBrainzIds(albumId, 'Artist', 'Album')).toEqual({ status: 'not-found' });
         expect(textSearchMock).toHaveBeenCalledTimes(1);
         expect(appleGet).not.toHaveBeenCalled();
+        expect(misses()).toEqual([expect.objectContaining({ spotify_album_id: albumId })]);
     });
 
     it("answers unavailable, with no other lookup and nothing cached, when MusicBrainz does not answer for the album's addresses", async () => {

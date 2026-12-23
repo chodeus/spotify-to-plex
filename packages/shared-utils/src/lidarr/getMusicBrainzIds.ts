@@ -11,6 +11,8 @@ import { savedAppleMusicStorefronts } from '../sources/savedAppleMusicStorefront
 // MusicBrainz files an Apple Music album under addresses of each storefront's own: the Harmony link asks for this one
 const DEFAULT_STOREFRONT = 'us';
 const appleMusicStorefronts = () => [...new Set([DEFAULT_STOREFRONT, ...savedAppleMusicStorefronts()])];
+// The artist MusicBrainz credits a compilation to
+const VARIOUS_ARTISTS = '89ad4ac3-39f7-470e-963a-56509c546377';
 
 /** A URL MusicBrainz has on file, with the releases linked to it */
 type MusicBrainzUrl = {
@@ -119,15 +121,21 @@ async function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
     return found.status === 'found' ? keptFor(albumId, found) : found;
 }
 
-/** By the listing's names. An Apple Music album these miss is asked for once more, by the artist Apple names for the album itself when that is another: its listing has a track's. */
-async function lookupByNames(albumId: string, artistName: string, albumName: string): Promise<MusicBrainzLookup> {
+/** By the listing's names; an Apple Music album these miss is asked for once more under the artist Apple names for the album itself, when that is another. Not `complete` when Apple did not answer: that search was never made. */
+async function lookupByNames(albumId: string, artistName: string, albumName: string): Promise<{ found: MusicBrainzLookup; complete: boolean }> {
     const found = await getMusicBrainzIdsByTextSearch(artistName, albumName);
     if (found.status !== 'not-found' || !isAppleMusicId(albumId))
-        return found;
+        return { found, complete: true };
 
-    const albumArtist = await getAppleMusicAlbumArtist(albumId, appleMusicStorefronts());
+    const apple = await getAppleMusicAlbumArtist(albumId, appleMusicStorefronts());
+    if (!apple.artist || apple.artist.toLowerCase() === artistName.toLowerCase())
+        return { found, complete: apple.answered };
 
-    return albumArtist && albumArtist.toLowerCase() !== artistName.toLowerCase() ? getMusicBrainzIdsByTextSearch(albumArtist, albumName) : found;
+    const byAlbumArtist = await getMusicBrainzIdsByTextSearch(apple.artist, albumName);
+    // Under Various Artists the title alone decides, and another compilation of that title would fit as well
+    const byTitleAlone = byAlbumArtist.status === 'found' && byAlbumArtist.artistId === VARIOUS_ARTISTS;
+
+    return { found: byTitleAlone ? found : byAlbumArtist, complete: true };
 }
 
 async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
@@ -186,10 +194,10 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
     if (!artistName || !albumName)
         return { status: 'not-found' };
 
-    const found = await lookupByNames(spotifyAlbumId, artistName, albumName);
+    const { found, complete } = await lookupByNames(spotifyAlbumId, artistName, albumName);
     if (found.status === 'found') {
         cache.add(cacheEntry(spotifyAlbumId, found));
-    } else if (found.status === 'not-found') {
+    } else if (found.status === 'not-found' && complete) {
         cache.addMiss(spotifyAlbumId);
     }
 

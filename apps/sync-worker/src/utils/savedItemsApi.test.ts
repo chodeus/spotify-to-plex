@@ -189,7 +189,7 @@ describe('POST /api/saved-items link', () => {
         'https://music.apple.com/us/album/sempiternal/1440935467',
         `https://music.apple.com/playlist/${APPLE}`,
         'https://music.apple.com/library/playlist/p.AbCd3fGh1JkLmN'
-    ])('names the Apple Music link it reads when it reads no playlist from one, and asks Apple Music nothing: %s', async search => {
+    ])('answers an Apple Music link that is not a public playlist\'s, with its storefront and id, with the Apple Music refusal: it saves nothing and asks Apple Music nothing: %s', async search => {
         spotifyCredentials('set');
 
         expect(await call('POST', { search })).toEqual({ status: 400, json: { error: NO_APPLE_MUSIC_PLAYLIST_READ } });
