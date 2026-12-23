@@ -6,6 +6,8 @@ import type { GetSpotifyPlaylist } from '@spotify-to-plex/shared-types/spotify/G
 import type { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 import { USER_AGENT } from '../lidarr/utils/musicBrainzGet';
 import { isMusicBrainzId } from '../sources/ids';
+import { readTracks } from '../sources/readTracks';
+import { text } from '../sources/text';
 
 const API = 'https://api.listenbrainz.org/1';
 const TRACK_EXTENSION = 'https://musicbrainz.org/doc/jspf#track';
@@ -38,7 +40,6 @@ type OwnRelease = { mbid?: unknown; album_artist_name?: unknown };
 // By recording id; ListenBrainz leaves out a recording it holds no data for
 type Metadata = Record<string, { release?: OwnRelease | null } | undefined>;
 
-const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const sleep = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) });
 
 /** A public ListenBrainz playlist in the shape of a Spotify one. A failed read throws; the track list is empty only for a playlist with no tracks. */
@@ -53,15 +54,7 @@ export async function getListenBrainzPlaylist(id: string): Promise<GetSpotifyPla
         throw new Error(`ListenBrainz answered without a track list for playlist ${id}`);
 
     const listed: (JspfTrack | null)[] = playlist.track;
-    const read = listed.flatMap(track => readTrack(track) ?? []);
-    const leftOut = listed.length - read.length;
-    // Every track unreadable is a failed read at ListenBrainz: an empty list would be recorded as a sync with nothing missing
-    if (leftOut > 0 && read.length === 0)
-        throw new Error(`ListenBrainz gave no title or recording id for any of the ${listed.length} tracks of playlist ${id}`);
-
-    if (leftOut > 0)
-        console.log(`ListenBrainz gave no title or recording id for ${leftOut} of the ${listed.length} tracks of playlist ${id}; left out`);
-
+    const read = readTracks(listed, readTrack, { source: 'ListenBrainz', trackId: 'recording id', playlist: id });
     const releases = await ownReleases(id, read.map(({ track }) => track.id));
 
     return {

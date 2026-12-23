@@ -11,6 +11,6 @@ export type GetSpotifyPlaylist = {
     image: string;
     owner: string;
     /** Set for a playlist that comes from another source than Spotify. */
-    source?: 'listenbrainz';
+    source?: 'listenbrainz' | 'applemusic';
     tracks: Track[];
 };

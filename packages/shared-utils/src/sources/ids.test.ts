@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMusicBrainzId, isSourceAlbumId, isSpotifyId } from './ids';
+import { isAppleMusicId, isMusicBrainzId, isSourceAlbumId, isSpotifyId } from './ids';
 
 describe('isSpotifyId', () => {
     it('accepts 22 base-62 characters only', () => {
@@ -18,6 +18,20 @@ describe('isMusicBrainzId', () => {
         expect(isMusicBrainzId('052bc99d9c664942a40ad1ce4e66ddd7')).toBe(false);
         expect(isMusicBrainzId('7BXKgh6qHpnNCx3Vkxj8jN')).toBe(false);
         expect(isMusicBrainzId(undefined)).toBe(false);
+    });
+});
+
+describe('isAppleMusicId', () => {
+    it('accepts digits only, and never as many as a Spotify id has characters', () => {
+        expect(isAppleMusicId('6822497774')).toBe(true);
+        expect(isAppleMusicId('1')).toBe(true);
+        expect(isAppleMusicId('12345678901234567890')).toBe(true);
+        expect(isAppleMusicId('1234567890123456789012')).toBe(false);
+        expect(isSpotifyId('1234567890123456789012')).toBe(true);
+        expect(isAppleMusicId('pl.6822497774')).toBe(false);
+        expect(isAppleMusicId('6822497774\n')).toBe(false);
+        expect(isAppleMusicId('')).toBe(false);
+        expect(isAppleMusicId(6_822_497_774)).toBe(false);
     });
 });
 
