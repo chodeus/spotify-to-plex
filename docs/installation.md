@@ -56,11 +56,17 @@ docker run -d \
     --name=spotify-to-plex \
     --network=host \
     --restart on-failure:4 \
-    ghcr.io/chodeus/spotify-to-plex:testing
+    ghcr.io/chodeus/spotify-to-plex:latest
 ```
 
 {: .note }
 All data is stored in `/app/config` - make sure to mount this as a volume for persistent storage.
+
+### Image tags
+
+- `:latest` is the stable line.
+- `:nightly` has every merged change as soon as it lands, and can break.
+- `:testing`, which this page named before, follows `:nightly` until the first numbered release and gets no updates after that. Move to one of the two above.
 
 ### Optional Environment Variables
 
@@ -92,7 +98,7 @@ services:
             - ENCRYPTION_KEY=YOUR_ENCRYPTION_KEY
             - PLEX_APP_ID=eXf+f9ktw3CZ8i45OY468WxriOCtoFxuNPzVeDcAwfw=
         network_mode: "host"
-        image: 'ghcr.io/chodeus/spotify-to-plex:testing'
+        image: 'ghcr.io/chodeus/spotify-to-plex:latest'
 ```
 
 Add optional integrations as needed:

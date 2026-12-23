@@ -16,9 +16,12 @@ reviews:
   auto_review:
     enabled: true
     drafts: false
-    # main is the default branch, but the fork's work and image build from testing
+    # The default branch is always reviewed; this adds nightly, where the work lands
     base_branches:
-      - "^testing$"
+      - "^nightly$"
+    # Skips the promotion of nightly to main, which brings no new work
+    ignore_title_keywords:
+      - "promote nightly"
 
   path_filters:
     - "!pnpm-lock.yaml"

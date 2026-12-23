@@ -2,7 +2,8 @@
 
   on:
     push:
-      branches: ["testing"]
+      # Not nightly: the site describes what :latest runs
+      branches: ["main"]
       paths: ["docs/**"]
     # Builds (never deploys) a change to the docs or this workflow, so Ruby and action bumps are checked before merge.
     pull_request:

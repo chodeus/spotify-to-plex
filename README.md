@@ -47,10 +47,10 @@ docker run -d \
     -e ENCRYPTION_KEY=YOUR_ENCRYPTION_KEY \
     -v /your/config/path:/app/config:rw \
     --network=host \
-    ghcr.io/chodeus/spotify-to-plex:testing
+    ghcr.io/chodeus/spotify-to-plex:latest
 ```
 
-Access the web interface at `http://[your-ip]:9030`. This runs this fork's image; see [Running it](#running-it) for the tag and `PLEX_APP_ID`.
+Access the web interface at `http://[your-ip]:9030`. This runs this fork's image; see [Running it](#running-it) for its tags and `PLEX_APP_ID`.
 
 The redirect URI is this fork's sign-in page. It shows what Spotify sends back as plain text, and it asks before passing the code to an address outside your network. If you set up with `https://jjdenhertog.github.io/spotify-to-plex/callback.html`, change the redirect URI in your Spotify app and in `SPOTIFY_API_REDIRECT_URI` to the one above: Spotify only accepts an exact match.
 
@@ -58,7 +58,7 @@ The redirect URI is this fork's sign-in page. It shows what Spotify sends back a
 
 ## About this fork
 
-This fork is [jjdenhertog/spotify-to-plex](https://github.com/jjdenhertog/spotify-to-plex) `main` (v1.0.111) plus fixes that are not upstream. Its image is built from the `testing` branch. Switching to the upstream image drops the fixes below, but your configuration carries over.
+This fork is [jjdenhertog/spotify-to-plex](https://github.com/jjdenhertog/spotify-to-plex) `main` (v1.0.111) plus fixes that are not upstream. It publishes a stable image, `:latest`, and a `:nightly` one: see [Running it](#running-it). Switching to the upstream image drops the fixes below, but your configuration carries over.
 
 ### What it adds
 
@@ -125,7 +125,16 @@ Earlier fork work that is upstream now, merged or reimplemented by the maintaine
 
 ### Running it
 
-The [Quick Start](#quick-start) command runs `ghcr.io/chodeus/spotify-to-plex:testing`. `:latest` is the same image: it follows `testing`, and builds of other branches never move it. `testing` is upstream `main` with the fixes above. Every push to it publishes a new image, and a daily check rebuilds it when its OS packages fall behind.
+The [Quick Start](#quick-start) command runs `ghcr.io/chodeus/spotify-to-plex:latest`. Choose between two tags, both upstream `main` with the fixes above:
+
+| Tag | Branch | What it is |
+|---|---|---|
+| `:latest` | `main` | The stable line: it takes `nightly`'s changes in batches. |
+| `:nightly` | `nightly` | Every merged change as soon as it lands, dependency updates included. It can break. |
+
+Both tags get updates of the base image (a new major version reaches `nightly` first), and a daily check rebuilds a tag when its OS packages fall behind.
+
+`:testing`, the tag this page named before, follows `:nightly` until the first numbered release and gets no updates after that. Move to `:latest` or `:nightly`.
 
 The container starts as root and runs the app as `PUID`:`PGID` (default `99:100`, Unraid's nobody:users). On start it hands any config files owned by someone else to that user, and it refuses to start, with a message, if the config directory is not writable by it. Set `PUID`/`PGID` to change the owner. `PORT` moves the web UI (default `9030`).
 

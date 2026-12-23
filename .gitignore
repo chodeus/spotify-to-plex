@@ -66,6 +66,8 @@ post.txt
 .next/
 /.next/
 /out/
+# Written by next dev
+apps/web/AGENTS.md
 
 # Production
 /build
