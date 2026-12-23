@@ -129,7 +129,7 @@ async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBra
     try {
         return await ask();
     } catch (error: unknown) {
-        // A 404 is the ordinary case for the URL lookup: the address is not on file
+        // A 404 is the ordinary case for a lookup by one address: it is not on file
         return isTransientError(error) ? { status: 'unavailable' } : { status: 'not-found' };
     }
 }
