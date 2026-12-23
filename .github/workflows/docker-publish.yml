@@ -1,6 +1,5 @@
-# From chodeus-ops templates/caller-docker.yml. Builds, scans and smoke-tests on every PR;
-# pushes to GHCR from main, nightly and dispatch. docker-build names the tags: the branch,
-# plus :latest on the default branch. The fork cuts no releases, so there is no v* trigger.
+# From chodeus-ops templates/caller-docker.yml. Builds, scans and smoke-tests every PR; pushes to GHCR from
+# main, nightly and dispatch under the tags docker-build picks. No v* trigger: the fork cuts no releases.
 
 name: Docker build & publish
 
