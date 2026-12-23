@@ -154,6 +154,29 @@ describe('mergeMissingLists', () => {
         expect(mergeMissingLists(ids.map(id => lists({ lidarr: [album('One', id)] }))).lidarr).toStrictEqual([expected]);
     });
 
+    describe('an Apple Music album that its playlist lists under two artists', () => {
+        const [first, second] = ['First', 'Second'].map(artist => ({ artist_name: artist, album_name: 'Road Songs', spotify_album_id: APPLE_ALBUM }));
+
+        it('takes the release a ListenBrainz playlist lists the album by under the second of them', () => {
+            const merged = mergeMissingLists([lists({ lidarr: [first, second] }), lists({ lidarr: [{ ...second, spotify_album_id: RELEASE_MBID }] })]);
+
+            expect(merged.lidarr).toStrictEqual([{ artist_name: 'First', album_name: 'Road Songs', spotify_album_id: APPLE_ALBUM, musicbrainz_release_id: RELEASE_MBID }]);
+        });
+
+        it('leaves the list when a Spotify playlist lists the album under the second of them', () => {
+            const merged = mergeMissingLists([lists({ lidarr: [first, second] }), lists({ lidarr: [{ ...second, spotify_album_id: SPOTIFY_ID }] })]);
+
+            expect(merged.lidarr).toStrictEqual([{ artist_name: 'Second', album_name: 'Road Songs', spotify_album_id: SPOTIFY_ID }]);
+        });
+    });
+
+    it('keeps a ListenBrainz release on the list under the first of its two artists when a Spotify playlist lists the album under the second', () => {
+        const [first, second] = ['First', 'Second'].map(artist => ({ artist_name: artist, album_name: 'Road Songs', spotify_album_id: RELEASE_MBID }));
+        const merged = mergeMissingLists([lists({ lidarr: [first, second] }), lists({ lidarr: [{ ...second, spotify_album_id: SPOTIFY_ID }] })]);
+
+        expect(merged.lidarr).toStrictEqual([first, { ...second, spotify_album_id: SPOTIFY_ID, musicbrainz_release_id: RELEASE_MBID }]);
+    });
+
     it('drops a repeat within one playlist', () => {
         expect(mergeMissingLists([lists({ spotify: ['a', 'a'] })]).spotify).toEqual(['a']);
     });
