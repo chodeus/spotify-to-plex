@@ -4,11 +4,13 @@ import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
 import { needsThisRelease } from '../music/isOtherRecording';
+import { getAppleMusicAlbumArtist } from '../applemusic/getAppleMusicAlbumArtist';
 import { isAppleMusicId, isMusicBrainzId, isSpotifyId } from '../sources/ids';
 import { savedAppleMusicStorefronts } from '../sources/savedAppleMusicStorefronts';
 
 // MusicBrainz files an Apple Music album under addresses of each storefront's own: the Harmony link asks for this one
 const DEFAULT_STOREFRONT = 'us';
+const appleMusicStorefronts = () => [...new Set([DEFAULT_STOREFRONT, ...savedAppleMusicStorefronts()])];
 
 /** A URL MusicBrainz has on file, with the releases linked to it */
 type MusicBrainzUrl = {
@@ -72,7 +74,7 @@ function storeAddresses(albumId: unknown): string[] {
     if (!isAppleMusicId(albumId))
         return [];
 
-    const storefronts = [...new Set([DEFAULT_STOREFRONT, ...savedAppleMusicStorefronts()])];
+    const storefronts = appleMusicStorefronts();
 
     return [...storefronts.map(storefront => `https://music.apple.com/${storefront}/album/${albumId}`), ...storefronts.map(storefront => `https://itunes.apple.com/${storefront}/album/id${albumId}`)];
 }
@@ -115,6 +117,17 @@ async function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
     const found = isMusicBrainzId(albumId) ? await answered(() => lookupRelease(albumId)) : await lookupByStoreUrl(storeAddresses(albumId));
 
     return found.status === 'found' ? keptFor(albumId, found) : found;
+}
+
+/** By the listing's names. An Apple Music album these miss is asked for once more, by the artist Apple names for the album itself when that is another: its listing has a track's. */
+async function lookupByNames(albumId: string, artistName: string, albumName: string): Promise<MusicBrainzLookup> {
+    const found = await getMusicBrainzIdsByTextSearch(artistName, albumName);
+    if (found.status !== 'not-found' || !isAppleMusicId(albumId))
+        return found;
+
+    const albumArtist = await getAppleMusicAlbumArtist(albumId, appleMusicStorefronts());
+
+    return albumArtist && albumArtist.toLowerCase() !== artistName.toLowerCase() ? getMusicBrainzIdsByTextSearch(albumArtist, albumName) : found;
 }
 
 async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBrainzLookup> {
@@ -173,7 +186,7 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
     if (!artistName || !albumName)
         return { status: 'not-found' };
 
-    const found = await getMusicBrainzIdsByTextSearch(artistName, albumName);
+    const found = await lookupByNames(spotifyAlbumId, artistName, albumName);
     if (found.status === 'found') {
         cache.add(cacheEntry(spotifyAlbumId, found));
     } else if (found.status === 'not-found') {

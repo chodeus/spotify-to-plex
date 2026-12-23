@@ -96,8 +96,8 @@ This fork is [jjdenhertog/spotify-to-plex](https://github.com/jjdenhertog/spotif
 
 **Apple Music**
 
-- A public Apple Music playlist is added by its link and needs no Apple account and no Spotify credentials: its tracks are read from the playlist's public page. That page lists only a playlist's first 300 tracks, so a playlist with more is refused instead of synced short.
-- A missing album is looked up in MusicBrainz by its names before it goes to Lidarr, and one MusicBrainz lacks gets a Harmony link to its Apple Music album.
+- A public Apple Music playlist is added by its link and needs no Apple account and no Spotify credentials: its tracks are read from the playlist's public page. That page lists only the first tracks of a long playlist (300 at present), and a playlist it does not list in full is refused instead of synced short.
+- A missing album is looked up in MusicBrainz by its Apple Music and iTunes Store addresses, then by its names, then under the artist Apple names for the album itself, before it goes to Lidarr. One MusicBrainz lacks gets a Harmony link to its Apple Music album.
 
 **Sync, web and container**
 
