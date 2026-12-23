@@ -5,10 +5,9 @@ import type { GetSpotifyPlaylist } from '@spotify-to-plex/shared-types/spotify/G
 import type { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 import { isAppleMusicId } from '../sources/ids';
 import { readTracks } from '../sources/readTracks';
+import { isAppleMusicPlaylistRef } from '../sources/sourceLinks';
 import { text } from '../sources/text';
 
-const STOREFRONT = /^[a-z]{2}$/;
-const PLAYLIST_ID = /^pl\.[\dA-Za-z-]+$/;
 // The data Apple's page carries for its own script; as in a browser, it ends at the first "</script>"
 const SERVER_DATA = /\sid="serialized-server-data"[^>]*>(.*?)<\/script>/s;
 // Apple names a single or an EP as an album with this ending
@@ -27,7 +26,7 @@ const list = <T>(value: unknown): T[] => Array.isArray(value) ? value : [];
 
 /** A public Apple Music playlist in the shape of a Spotify one, read from its web page. A failed read throws; the track list is empty only when the page lists no tracks. */
 export async function getAppleMusicPlaylist(storefront: string, id: string): Promise<GetSpotifyPlaylist> {
-    if (!STOREFRONT.test(storefront) || !PLAYLIST_ID.test(id))
+    if (!isAppleMusicPlaylistRef(storefront, id))
         throw new Error(`Not an Apple Music playlist: ${storefront}/${id}`);
 
     const { header, rows, more } = pageParts(await request(storefront, id), id);

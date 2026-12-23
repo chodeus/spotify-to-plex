@@ -321,33 +321,10 @@ describe('getMusicBrainzIds', () => {
         });
     });
 
-    describe('an album id that is an Apple Music album id', () => {
-        const APPLE_ALBUM = '1440935467';
+    it("asks MusicBrainz nothing by an album id that is no source's, and searches by name", async () => {
+        textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2' });
 
-        it('asks MusicBrainz nothing by the id, and caches what the name search finds under it', async () => {
-            textSearchMock.mockResolvedValue({ status: 'found', releaseGroupId: 'rg-text', artistId: 'ar-2' });
-
-            expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album')).toMatchObject({ status: 'found', releaseGroupId: 'rg-text' });
-            expect(getMock).not.toHaveBeenCalled();
-            expect(textSearchMock).toHaveBeenCalledWith('Artist', 'Album');
-            expect(links()).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM, musicbrainz_release_group_id: 'rg-text' })]);
-        });
-
-        it('caches a miss under the id when the name search finds nothing', async () => {
-            textSearchMock.mockResolvedValue({ status: 'not-found' });
-
-            expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album')).toEqual({ status: 'not-found' });
-            expect(getMock).not.toHaveBeenCalled();
-            expect(JSON.parse(readFileSync(join(dir, 'album_musicbrainz_misses.json'), 'utf8'))).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM })]);
-        });
-
-        it('asks for the release another source listed the album by, with no name search, and caches its album under the id', async () => {
-            noUrlOnFile({ title: 'Sempiternal (Deluxe Edition)', groupTitle: 'Sempiternal' });
-
-            expect(await getMusicBrainzIds(APPLE_ALBUM, 'Artist', 'Album', { otherReleaseId: RELEASE })).toEqual({ status: 'found', releaseGroupId: 'rg-now', artistId: 'ar-1' });
-            expect(getMock.mock.calls.map(([url]) => url)).toEqual([`https://musicbrainz.org/ws/2/release/${RELEASE}?inc=release-groups+artist-credits&fmt=json`]);
-            expect(textSearchMock).not.toHaveBeenCalled();
-            expect(links()).toEqual([expect.objectContaining({ spotify_album_id: APPLE_ALBUM, musicbrainz_release_group_id: 'rg-now', musicbrainz_release_id: null })]);
-        });
+        expect(await getMusicBrainzIds('al1', 'Artist', 'Album')).toMatchObject({ status: 'found', releaseGroupId: 'rg-text' });
+        expect(getMock).not.toHaveBeenCalled();
     });
 });

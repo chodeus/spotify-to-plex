@@ -11,6 +11,9 @@ const LISTENBRAINZ_PLAYLIST = 'listenbrainz:playlist:';
 const APPLE_MUSIC_PLAYLIST = 'applemusic:playlist:';
 // A playlist's page on ListenBrainz, anywhere in the text. Its host opens the text or follows a space or a scheme; its id ends at a letter or digit
 const LISTENBRAINZ_PLAYLIST_LINK = /(?:^|\s|:\/\/)(?:[\w-]+\.)*listenbrainz\.org\/playlist\/([\w-]*[\da-z])/i;
+const STOREFRONT = /^[a-z]{2}$/;
+// Its case matters: Apple Music has another playlist, or none, under the same letters in another case
+const APPLE_MUSIC_PLAYLIST_ID = /^pl\.[\dA-Za-z-]+$/;
 
 /** The playlist id in a ListenBrainz playlist's uri; undefined for any other uri. */
 export function listenBrainzPlaylistId(uri: string): string | undefined {
@@ -25,6 +28,11 @@ export function appleMusicPlaylistRef(uri: string): { storefront: string; id: st
     const [storefront = '', ...id] = uri.slice(APPLE_MUSIC_PLAYLIST.length).split(':');
 
     return { storefront, id: id.join(':') };
+}
+
+/** Whether a storefront and an id have the shapes an Apple Music playlist's address holds. */
+export function isAppleMusicPlaylistRef(storefront: string, id: string) {
+    return STOREFRONT.test(storefront) && APPLE_MUSIC_PLAYLIST_ID.test(id);
 }
 
 /** The uri of what a pasted text names: its first ListenBrainz playlist link's when that holds a playlist id, else its first Spotify link's or uri's; undefined with neither. */

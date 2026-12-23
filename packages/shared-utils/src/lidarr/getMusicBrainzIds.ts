@@ -4,12 +4,16 @@ import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
 import { needsThisRelease } from '../music/isOtherRecording';
-import { isMusicBrainzId, isSpotifyId } from '../sources/ids';
+import { isAppleMusicId, isMusicBrainzId, isSpotifyId } from '../sources/ids';
+import { savedAppleMusicStorefronts } from '../sources/savedAppleMusicStorefronts';
+
+// MusicBrainz files an Apple Music album under addresses of each storefront's own: the Harmony link asks for this one
+const DEFAULT_STOREFRONT = 'us';
 
 /**
- * Response from MusicBrainz URL API
+ * A URL MusicBrainz has on file, with the releases linked to it
  */
-type MusicBrainzUrlResponse = {
+type MusicBrainzUrl = {
     id: string;
     resource: string;
     relations: {
@@ -17,6 +21,7 @@ type MusicBrainzUrlResponse = {
         'type-id': string;
         direction: string;
         'target-type': string;
+        ended?: boolean;
         release?: {
             id: string;
             title: string;
@@ -31,6 +36,11 @@ type MusicBrainzUrlResponse = {
         };
     }[];
 };
+
+/**
+ * Response from MusicBrainz URL API: for one address the URL itself, for several the ones on file
+ */
+type MusicBrainzUrlResponse = MusicBrainzUrl | { urls: MusicBrainzUrl[] };
 
 /**
  * Response from MusicBrainz Release API
@@ -58,24 +68,39 @@ type MusicBrainzReleaseResponse = {
     }[];
 };
 
+/** The addresses MusicBrainz can hold the album under: Spotify's, or Apple Music's and then the iTunes Store's older ones, in the US storefront and in each saved Apple Music playlist's; none for any other id. */
+function storeAddresses(albumId: unknown): string[] {
+    if (isSpotifyId(albumId))
+        return [`https://open.spotify.com/album/${albumId}`];
+
+    if (!isAppleMusicId(albumId))
+        return [];
+
+    const storefronts = [...new Set([DEFAULT_STOREFRONT, ...savedAppleMusicStorefronts()])];
+
+    return [...storefronts.map(storefront => `https://music.apple.com/${storefront}/album/${albumId}`), ...storefronts.map(storefront => `https://itunes.apple.com/${storefront}/album/id${albumId}`)];
+}
+
 /**
- * Resolve the album through the Spotify URL MusicBrainz holds for it, when it
+ * Resolve the album through the store addresses MusicBrainz holds for it, when it
  * holds one. Most albums have no such relation, which is not a verdict on
  * whether MusicBrainz has the release group under its name.
  */
-function lookupBySpotifyUrl(spotifyAlbumId: string): Promise<MusicBrainzLookup> {
+function lookupByStoreUrl(addresses: string[]): Promise<MusicBrainzLookup> {
     return answered(async () => {
-        const urlApiUrl = `https://musicbrainz.org/ws/2/url?resource=https://open.spotify.com/album/${spotifyAlbumId}&fmt=json&inc=release-rels`;
-        const urlResponse = await musicBrainzGet<MusicBrainzUrlResponse>(urlApiUrl);
-
-        const releaseRelation = urlResponse.data.relations?.find(
-            rel => rel.direction === 'backward' && rel['target-type'] === 'release' && rel.release
-        );
-
-        if (!releaseRelation?.release)
+        if (addresses.length === 0)
             return { status: 'not-found' };
 
-        return lookupRelease(releaseRelation.release.id);
+        const urlApiUrl = `https://musicbrainz.org/ws/2/url?${addresses.map(address => `resource=${address}`).join('&')}&fmt=json&inc=release-rels`;
+        const { data } = await musicBrainzGet<MusicBrainzUrlResponse>(urlApiUrl);
+        // The ones on file come in an order of MusicBrainz's own
+        const urls = 'urls' in data ? addresses.flatMap(address => data.urls.filter(url => url.resource === address)) : [data];
+
+        const linked = urls.flatMap(url => url.relations ?? []).filter(rel => rel.direction === 'backward' && rel['target-type'] === 'release' && rel.release);
+        // A link that has ended no longer leads to its release: one that has not goes first
+        const releaseId = (linked.find(rel => !rel.ended) ?? linked[0])?.release?.id;
+
+        return releaseId ? lookupRelease(releaseId) : { status: 'not-found' };
     });
 }
 
@@ -93,16 +118,9 @@ async function lookupRelease(askedId: string): Promise<MusicBrainzLookup> {
     return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: needsThisRelease(releaseResponse.data, releaseGroup.title) };
 }
 
-/** Asks by the id itself: a Spotify id through its album URL, a MusicBrainz release id as that release. */
+/** Asks by the id itself: a Spotify or Apple Music id through the album's addresses there, a MusicBrainz release id as that release. */
 async function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
-    if (isSpotifyId(albumId))
-        return lookupBySpotifyUrl(albumId);
-
-    // Any other id, such as Apple Music's, has no lookup of its own here
-    if (!isMusicBrainzId(albumId))
-        return { status: 'not-found' };
-
-    const found = await answered(() => lookupRelease(albumId));
+    const found = isMusicBrainzId(albumId) ? await answered(() => lookupRelease(albumId)) : await lookupByStoreUrl(storeAddresses(albumId));
 
     return found.status === 'found' ? keptFor(albumId, found) : found;
 }
@@ -111,7 +129,7 @@ async function answered(ask: () => Promise<MusicBrainzLookup>): Promise<MusicBra
     try {
         return await ask();
     } catch (error: unknown) {
-        // A 404 is the ordinary case for the URL lookup: no Spotify URL is on file
+        // A 404 is the ordinary case for the URL lookup: the address is not on file
         return isTransientError(error) ? { status: 'unavailable' } : { status: 'not-found' };
     }
 }
@@ -175,9 +193,9 @@ export async function getMusicBrainzIds(spotifyAlbumId: string, artistName?: str
 
 type Found = Extract<MusicBrainzLookup, { status: 'found' }>;
 
-/** Under an album id that is a MusicBrainz release id, the release is kept only when no other will do: ListenBrainz's pick is no edition to pin. */
+/** Under any album id but Spotify's, the release is kept only when no other will do: only Spotify's edition is one to pin. */
 function keptFor(albumId: string, found: Found): Found {
-    if (!isMusicBrainzId(albumId) || found.releaseRequired)
+    if (isSpotifyId(albumId) || found.releaseRequired)
         return found;
 
     return { status: 'found', releaseGroupId: found.releaseGroupId, artistId: found.artistId };
@@ -211,7 +229,7 @@ function cacheEntry(spotifyAlbumId: string, found: Found) {
 /** An entry cached before releases or their flag were kept: MusicBrainz fills them in. */
 async function fillRelease(cache: ReturnType<typeof getMusicBrainzCache>, cached: MusicBrainzAlbumCache): Promise<MusicBrainzLookup> {
     const releaseId = cached.musicbrainz_release_id;
-    let direct = await lookupBySpotifyUrl(cached.spotify_album_id);
+    let direct = await lookupByStoreUrl(storeAddresses(cached.spotify_album_id));
     // With no URL on file, the release itself still says whether it is another recording: a name search would not
     if (direct.status === 'not-found' && releaseId)
         direct = await answered(() => lookupRelease(releaseId));
