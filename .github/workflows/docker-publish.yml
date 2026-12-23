@@ -1,12 +1,12 @@
 # From chodeus-ops templates/caller-docker.yml. Builds, scans and smoke-tests on every PR;
-# pushes to GHCR from testing (the branch the server runs) and dispatch. The fork cuts
-# no releases, so there is no v* trigger.
+# pushes to GHCR from main, nightly and dispatch. docker-build names the tags: the branch,
+# plus :latest on the default branch. The fork cuts no releases, so there is no v* trigger.
 
 name: Docker build & publish
 
 on:
   push:
-    branches: [testing]
+    branches: [main, nightly]
     # Not on pull_request: required checks must report there, docs-only PRs included
     paths-ignore: ['docs/**', '**/*.md']
   pull_request:
@@ -44,14 +44,36 @@ jobs:
       build_args: |
         BUILD_DATE=${{ needs.stamp.outputs.date }}
 
+  # Temporary: :testing follows :nightly for installs that predate the two tags.
+  # Remove once the first release's notes have told them to move.
+  retag:
+    needs: build
+    if: github.ref == 'refs/heads/nightly'
+    permissions:
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Point :testing at :nightly
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The name docker-build pushes to
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
+          docker buildx imagetools create --tag "${image}:testing" "${image}:nightly"
+
   notify:
     if: always() && github.event_name != 'pull_request'
-    needs: build
+    needs: [build, retag]
     permissions: {}
     uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@cbd544d21103cfe854c8e0ec717ee2be4f097ad7 # main
     with:
       event_type: build
-      status: ${{ needs.build.result == 'success' && 'success' || 'failure' }}
+      # Off nightly, retag is skipped by design
+      status: ${{ needs.build.result == 'success' && (needs.retag.result == 'success' || needs.retag.result == 'skipped') && 'success' || 'failure' }}
+      # Names the job that failed, which can be retag after a good build
+      needs: ${{ toJSON(needs) }}
       commit_sha: ${{ github.sha }}
     secrets:
       DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

@@ -4,7 +4,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [testing]
+    branches: [main, nightly]
     # Not on pull_request: required checks must report there, docs-only PRs included
     paths-ignore: ['docs/**', '**/*.md']
   workflow_dispatch:
