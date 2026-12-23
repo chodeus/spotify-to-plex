@@ -16,6 +16,7 @@ import PlexTrack from "./PlexTrack";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
 import { withManualPick } from "@/helpers/plex/withManualPick";
 import { loadBatches } from "@/helpers/plex/loadBatches";
+import { sourceOfLoaded } from "@spotify-to-plex/shared-utils/sources/sourceLinks";
 
 export type PlexPlaylistProps = {
     readonly playlist: GetSpotifyAlbum | GetSpotifyPlaylist
@@ -33,6 +34,7 @@ type TrackSelection = {
 
 export default function PlexPlaylist(props: PlexPlaylistProps) {
     const { playlist, fast } = props
+    const source = sourceOfLoaded(playlist)
 
     ///////////////////////////////////////////////
     // Searching & pagination
@@ -419,12 +421,13 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
             key={`${playlist.id}-plex-${track.title}-${track.id}}`}
             loading={loading}
             track={track}
+            source={source}
             setSongIdx={onSetSongIndex}
             songIdx={songIdx}
             data={data}
             onManualSelect={onManualTrackSelect}
         />
-    }, [findMatchFor, trackSelections, loadingTracks, tracksLoaded, onSetSongIndex, onManualTrackSelect, playlist.id])
+    }, [findMatchFor, trackSelections, loadingTracks, tracksLoaded, onSetSongIndex, onManualTrackSelect, playlist.id, source])
     const totalPages = Math.ceil(filteredTracks.length / pageSize)
     const visibleTracks = filteredTracks.slice(page * pageSize, (page * pageSize) + pageSize)
     let curEnd = (page * pageSize) + pageSize;

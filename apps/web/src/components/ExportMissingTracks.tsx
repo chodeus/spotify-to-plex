@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlexPlaylistProps } from "./PlexPlaylist";
 import LidarrAlbumDialog from './LidarrAlbumDialog';
 import MissingTrack, { MissingTrackHandle, MissingTrackProps } from './MissingTrack';
+import SpotifyLinksDownload from './SpotifyLinksDownload';
+import { sourceOfLoaded } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 
 type Props = {
     readonly onClose: () => void,
@@ -20,6 +22,7 @@ export default function ExportMissingTracks(props: Props) {
 
     const { onClose, tracks, playlist, onManualSelect } = props;
     const { type } = playlist;
+    const source = sourceOfLoaded(playlist);
 
     ///////////////////////////////////////////////
     // Tidal Tracks
@@ -327,13 +330,7 @@ export default function ExportMissingTracks(props: Props) {
                             <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
                                 {!!(tracks.length > 0) &&
                                     <>
-                                        <form method="POST" action="/api/download" target="_blank" >
-                                            <input type="hidden" name="type" value="spotify" />
-                                            <input type="hidden" name="tracks" value={tracks.map(item => item.id)} />
-                                            <Button variant="outlined" type="submit">
-                                                Download Spotify links
-                                            </Button>
-                                        </form>
+                                        <SpotifyLinksDownload source={source} ids={tracks.map(item => item.id)} />
                                         {!!((missingTidalTracks.length > 0) && !hasLoadedTidalTracks) &&
                                             <Button disabled={loadingTracks || !canUseTidal} onClick={onLoadTidalLinksClick} variant="outlined">Load Tidal links</Button>
                                         }
@@ -417,6 +414,7 @@ export default function ExportMissingTracks(props: Props) {
                                             key={rowKeys[(page * pageSize) + index]}
                                             ref={setRowHandle(rowKeys[(page * pageSize) + index] ?? '')}
                                             track={item}
+                                            source={source}
                                             tidalTrack={tidalTrack}
                                             slskdEnabled={slskdEnabled}
                                             slskdBusy={sendingToSlskd}

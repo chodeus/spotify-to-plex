@@ -4,15 +4,15 @@ import type { PlexTrack as PlexTrackType } from "@spotify-to-plex/plex-music-sea
 import { Check, Edit, LibraryMusicSharp, Warning } from "@mui/icons-material";
 import { Box, CircularProgress, Divider, FormControlLabel, IconButton, ListItem, Paper, Radio, RadioGroup, Tooltip, Typography } from "@mui/material";
 import { ChangeEvent, useCallback, useMemo, useState } from "react";
+import type { Track } from "@spotify-to-plex/shared-types/spotify/Track";
+import type { Source } from "@spotify-to-plex/shared-utils/sources/sourceLinks";
+import { handToAnalyzer } from "@/helpers/analyzerHandoff";
 import ManualSearchPopup from "./popups/ManualSearchPopup";
+import SourceLogo from "./SourceLogo";
 type Props = {
     readonly loading: boolean
-    readonly track: {
-        id: string
-        artists: string[];
-        title: string;
-        reason?: string;
-    }
+    readonly track: Track & { reason?: string }
+    readonly source: Source
     readonly data?: SearchResponse
     readonly songIdx: number
     readonly setSongIdx?: (artist: string, name: string, trackId: string, idx: number) => void
@@ -20,7 +20,7 @@ type Props = {
 }
 export default function PlexTrack(props: Props) {
 
-    const { loading, track, data, songIdx, setSongIdx, onManualSelect } = props;
+    const { loading, track, source, data, songIdx, setSongIdx, onManualSelect } = props;
 
     const songs = useMemo(() => {
 
@@ -95,12 +95,11 @@ export default function PlexTrack(props: Props) {
     // Handle not perfect songs
     ////////////////////////////////////
     const onNotPerfectMatchClick = useCallback(() => {
-        // Save track ID to localStorage for the test page to pick up
-        localStorage.setItem('spotify-test-track-id', id);
+        handToAnalyzer(track);
         // Navigate to test page in new tab
         const url = `/advanced/music-search-config/test`;
         window.open(url, '_blank');
-    }, [id])
+    }, [track])
 
     return (
         <Box>
@@ -108,7 +107,7 @@ export default function PlexTrack(props: Props) {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                     <Box sx={{ minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                            <img src="/img/spotify.png" alt="Spotify" width={14} height={14} />
+                            <SourceLogo source={source} />
                             <Typography variant="body1">{trackTitle}</Typography>
                         </Box>
                         <Typography variant="caption">{artistNames.join(', ')}</Typography>
