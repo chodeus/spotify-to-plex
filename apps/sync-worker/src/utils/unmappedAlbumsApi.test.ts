@@ -9,6 +9,7 @@ vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/h
 const SPOTIFY_ALBUM = '72PfrevnGAsfQXknMYKGVu';
 // A ListenBrainz track's album id is a MusicBrainz release id
 const RELEASE = '1637ac31-0dde-4552-8701-269d5d6730e1';
+const APPLE_ALBUM = '1440935467';
 const row = (id: string) => ({ spotify_album_id: id, artist_name: 'Artist', album_name: 'Album', first_seen: 1, last_checked: 1, attempts: 1, stage: 'lidarr' });
 
 let dir: string;
@@ -26,11 +27,11 @@ describe('PATCH /api/lidarr/unmapped', () => {
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'unmapped-api-'));
         process.env.STORAGE_DIR = dir;
-        writeFileSync(join(dir, 'lidarr_unmapped_albums.json'), JSON.stringify({ [SPOTIFY_ALBUM]: row(SPOTIFY_ALBUM), [RELEASE]: row(RELEASE) }));
+        writeFileSync(join(dir, 'lidarr_unmapped_albums.json'), JSON.stringify({ [SPOTIFY_ALBUM]: row(SPOTIFY_ALBUM), [RELEASE]: row(RELEASE), [APPLE_ALBUM]: row(APPLE_ALBUM) }));
     });
     afterEach(() => { rmSync(dir, { recursive: true, force: true }) });
 
-    it.each([['a Spotify album id', SPOTIFY_ALBUM], ['a MusicBrainz release id', RELEASE]])('dismisses, then restores, the album listed under %s', async (_kind, id) => {
+    it.each([['a Spotify album id', SPOTIFY_ALBUM], ['a MusicBrainz release id', RELEASE], ['an Apple Music album id', APPLE_ALBUM]])('dismisses, then restores, the album listed under %s', async (_kind, id) => {
         expect(await patch({ spotify_album_id: id, dismissed: true })).toEqual({ status: 200, body: { ...row(id), dismissed: true } });
         expect(stored()[id]).toEqual({ ...row(id), dismissed: true });
 
@@ -38,7 +39,7 @@ describe('PATCH /api/lidarr/unmapped', () => {
         expect(stored()[id]).toEqual(row(id));
     });
 
-    it('refuses an id of neither shape, and an album that is not listed, and leaves the list as it was', async () => {
+    it("refuses an id of no source's shape, and an album that is not listed, and leaves the list as it was", async () => {
         const before = stored();
 
         expect(await patch({ spotify_album_id: 'constructor', dismissed: true })).toEqual({ status: 400, body: { message: 'spotify_album_id (the id of an album on the list) and dismissed are required' } });

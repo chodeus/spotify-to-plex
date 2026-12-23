@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listenBrainzPlaylistId, sourceOf, sourceOfLoaded, toSourceUri, trackLink } from './sourceLinks';
+import { appleMusicPlaylistRef, listenBrainzPlaylistId, sourceOf, sourceOfLoaded, toSourceUri, trackLink } from './sourceLinks';
 
 const SPOTIFY_ID = '4uLU6hMCjMI75M1A2tKUQC';
 const MBID = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
@@ -9,6 +9,19 @@ describe('listenBrainzPlaylistId', () => {
     it("gives the id in a ListenBrainz playlist's uri, and none for another uri", () => {
         expect(listenBrainzPlaylistId(`listenbrainz:playlist:${MBID}`)).toBe(MBID);
         expect(listenBrainzPlaylistId(`spotify:playlist:${SPOTIFY_ID}`)).toBeUndefined();
+    });
+});
+
+describe('appleMusicPlaylistRef', () => {
+    it("gives the storefront and the id in an Apple Music playlist's uri, and none for another uri", () => {
+        expect(appleMusicPlaylistRef('applemusic:playlist:de:pl.u-AbCd3fGh1Jk')).toEqual({ storefront: 'de', id: 'pl.u-AbCd3fGh1Jk' });
+        expect(appleMusicPlaylistRef(`listenbrainz:playlist:${MBID}`)).toBeUndefined();
+    });
+
+    it('gives the parts a cut or longer uri holds, which no playlist has', () => {
+        expect(appleMusicPlaylistRef('applemusic:playlist:us')).toEqual({ storefront: 'us', id: '' });
+        expect(appleMusicPlaylistRef('applemusic:playlist:')).toEqual({ storefront: '', id: '' });
+        expect(appleMusicPlaylistRef('applemusic:playlist:us:pl.1:2')).toEqual({ storefront: 'us', id: 'pl.1:2' });
     });
 });
 

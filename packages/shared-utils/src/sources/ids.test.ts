@@ -37,9 +37,10 @@ describe('isAppleMusicId', () => {
 
 describe('isSourceAlbumId', () => {
     // The missing lists hold "unknown" for an album no id came with
-    it("accepts Spotify's album id and a MusicBrainz release id, and no other text", () => {
+    it("accepts Spotify's album id, a MusicBrainz release id and Apple Music's album id, and no other text", () => {
         expect(isSourceAlbumId('7BXKgh6qHpnNCx3Vkxj8jN')).toBe(true);
         expect(isSourceAlbumId('052bc99d-9c66-4942-a40a-d1ce4e66ddd7')).toBe(true);
+        expect(isSourceAlbumId('1440935467')).toBe(true);
         expect(isSourceAlbumId('unknown')).toBe(false);
         expect(isSourceAlbumId('constructor')).toBe(false);
         expect(isSourceAlbumId(undefined)).toBe(false);

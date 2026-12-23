@@ -4,7 +4,7 @@ import { musicBrainzGet } from './utils/musicBrainzGet';
 import { isTransientError } from './utils/isTransientError';
 import { getMusicBrainzIdsByTextSearch } from './getMusicBrainzIdsByTextSearch';
 import { needsThisRelease } from '../music/isOtherRecording';
-import { isMusicBrainzId } from '../sources/ids';
+import { isMusicBrainzId, isSpotifyId } from '../sources/ids';
 
 /**
  * Response from MusicBrainz URL API
@@ -93,10 +93,14 @@ async function lookupRelease(askedId: string): Promise<MusicBrainzLookup> {
     return { status: 'found', releaseGroupId: releaseGroup.id, artistId, releaseId, releaseRequired: needsThisRelease(releaseResponse.data, releaseGroup.title) };
 }
 
-/** Asks by the id itself: any id but a MusicBrainz release id goes through the Spotify URL. */
+/** Asks by the id itself: a Spotify id through its album URL, a MusicBrainz release id as that release. */
 async function lookupByAlbumId(albumId: string): Promise<MusicBrainzLookup> {
-    if (!isMusicBrainzId(albumId))
+    if (isSpotifyId(albumId))
         return lookupBySpotifyUrl(albumId);
+
+    // Any other id, such as Apple Music's, has no lookup of its own here
+    if (!isMusicBrainzId(albumId))
+        return { status: 'not-found' };
 
     const found = await answered(() => lookupRelease(albumId));
 

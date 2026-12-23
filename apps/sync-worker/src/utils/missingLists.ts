@@ -65,13 +65,13 @@ export function withoutTrack(lists: MissingLists, kind: 'track' | 'album', spoti
 
 const albumNames = (album: LidarrAlbumData) => `${album.artist_name}|${album.album_name}`;
 
-/** Of the albums listed under the same names, only those with a Spotify id when one has it: a pin to Spotify's edition goes by that id. Each of those keeps the MusicBrainz release a dropped one was listed by. */
+/** Of the albums listed under the same names, only those with a Spotify id when one has it: a pin to Spotify's edition goes by that id. An album under a Spotify or Apple Music id keeps the MusicBrainz release another listing of its names goes by. */
 export function preferSpotifyIds(albums: LidarrAlbumData[]) {
     const underSpotifyId = new Set(albums.filter(album => isSpotifyId(album.spotify_album_id)).map(albumNames));
     const releases = new Map(albums.filter(album => isMusicBrainzId(album.spotify_album_id)).map((album): [string, string] => [albumNames(album), album.spotify_album_id]));
 
     return albums.filter(album => isSpotifyId(album.spotify_album_id) || !underSpotifyId.has(albumNames(album))).map(album => {
-        const release = isSpotifyId(album.spotify_album_id) && releases.get(albumNames(album));
+        const release = !isMusicBrainzId(album.spotify_album_id) && releases.get(albumNames(album));
 
         return release ? { ...album, musicbrainz_release_id: release } : album;
     });
