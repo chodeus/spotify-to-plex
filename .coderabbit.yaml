@@ -19,9 +19,10 @@ reviews:
     # The default branch is always reviewed; this adds nightly, where the work lands
     base_branches:
       - "^nightly$"
-    # Skips the promotion of nightly to main, which brings no new work
+    # Skips the promotion of nightly to main and release-please's release PR: neither brings new work
     ignore_title_keywords:
       - "promote nightly"
+      - "chore(main): release"
 
   path_filters:
     - "!pnpm-lock.yaml"
