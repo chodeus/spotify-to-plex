@@ -10,9 +10,7 @@ import { savedAppleMusicStorefronts } from '../sources/savedAppleMusicStorefront
 // MusicBrainz files an Apple Music album under addresses of each storefront's own: the Harmony link asks for this one
 const DEFAULT_STOREFRONT = 'us';
 
-/**
- * A URL MusicBrainz has on file, with the releases linked to it
- */
+/** A URL MusicBrainz has on file, with the releases linked to it */
 type MusicBrainzUrl = {
     id: string;
     resource: string;
@@ -37,9 +35,7 @@ type MusicBrainzUrl = {
     }[];
 };
 
-/**
- * Response from MusicBrainz URL API: for one address the URL itself, for several the ones on file
- */
+/** Response from MusicBrainz URL API: for one address the URL itself, for several the ones on file */
 type MusicBrainzUrlResponse = MusicBrainzUrl | { urls: MusicBrainzUrl[] };
 
 /**
@@ -81,11 +77,7 @@ function storeAddresses(albumId: unknown): string[] {
     return [...storefronts.map(storefront => `https://music.apple.com/${storefront}/album/${albumId}`), ...storefronts.map(storefront => `https://itunes.apple.com/${storefront}/album/id${albumId}`)];
 }
 
-/**
- * Resolve the album through the store addresses MusicBrainz holds for it, when it
- * holds one. Most albums have no such relation, which is not a verdict on
- * whether MusicBrainz has the release group under its name.
- */
+/** Resolves the album through the store addresses MusicBrainz holds for it: none on file is no verdict on whether it has the release group under its name. */
 function lookupByStoreUrl(addresses: string[]): Promise<MusicBrainzLookup> {
     return answered(async () => {
         if (addresses.length === 0)
