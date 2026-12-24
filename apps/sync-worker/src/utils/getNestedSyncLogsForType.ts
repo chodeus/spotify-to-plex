@@ -3,10 +3,12 @@ import { getNestedSyncLogs } from "./getNestedSyncLogs";
 import { saveNestedSyncLogs } from "./saveNestedSyncLogs";
 
 export function getNestedSyncLogsForType(syncType: SyncType) {
-    const logs = getNestedSyncLogs();
+    const logs = getNestedSyncLogs()[syncType];
+    // Read again for each save: another job may have written its own entries since
+    const save = () => saveNestedSyncLogs({ ...getNestedSyncLogs(), [syncType]: logs });
 
     const putLog = (id: string, title: string): SyncLog => {
-        let itemLog = logs[syncType].find(log => log.id === id);
+        let itemLog = logs.find(log => log.id === id);
 
         if (itemLog) {
             // Restart log
@@ -16,10 +18,10 @@ export function getNestedSyncLogsForType(syncType: SyncType) {
             itemLog.error = undefined;
         } else {
             itemLog = { id, title, start: Date.now() };
-            logs[syncType].push(itemLog);
+            logs.push(itemLog);
         }
 
-        saveNestedSyncLogs(logs);
+        save();
 
         return itemLog;
     };
@@ -27,13 +29,13 @@ export function getNestedSyncLogsForType(syncType: SyncType) {
     const logError = (item: SyncLog, error: string) => {
         item.error = error;
         item.end = Date.now();
-        saveNestedSyncLogs(logs);
+        save();
     };
 
     const logComplete = (item: SyncLog) => {
         item.error = undefined;
         item.end = Date.now();
-        saveNestedSyncLogs(logs);
+        save();
     };
 
     return { putLog, logError, logComplete };
