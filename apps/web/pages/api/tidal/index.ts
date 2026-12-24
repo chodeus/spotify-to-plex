@@ -16,6 +16,8 @@ export type GetTidalTracksResponse = {
     artist: string
     album: string
     tidal_ids?: string[]
+    /** Tidal did not answer, so no ids does not mean that it lacks the song */
+    failed?: boolean
 }
 
 const router = createRouter<NextApiRequest, NextApiResponse>()

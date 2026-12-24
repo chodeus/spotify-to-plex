@@ -82,7 +82,10 @@ Go to **Settings → SLSKD** and fill in:
 
 ### Manual Search
 
-Once configured, you can manually search for SLSKD songs via the Missing Tracks dialog.
+On a playlist's page, click **View missing songs**. Then:
+
+- **Send to SLSKD** next to a song searches for it and downloads the best file
+- **Send this page to SLSKD** (**Send all to SLSKD** when they fit on one page) does the same for each song on the page, one after the other. Keep the window open: closing it stops the songs that are still to come
 
 ### How a file is picked
 

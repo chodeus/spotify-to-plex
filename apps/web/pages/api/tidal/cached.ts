@@ -12,6 +12,15 @@ export type GetTidalTracksResponse = {
     tidal_ids: string[]
 }
 
+// Large playlists send thousands of songs at once, as in api/plex/tracks
+export const config = {
+    api: {
+        bodyParser: {
+            sizeLimit: '8mb',
+        },
+    },
+}
+
 const router = createRouter<NextApiRequest, NextApiResponse>()
     .post(
         async (req, res) => {

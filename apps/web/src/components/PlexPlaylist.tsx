@@ -13,9 +13,9 @@ import { Box } from "@mui/material";
 import axios from "axios";
 import { enqueueSnackbar } from "notistack";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import ExportMissingTracks from "./ExportMissingTracks";
 import ItemSettingsDialog from "./ItemSettingsDialog";
 import LinksDialog from "./LinksDialog";
+import MissingSongsDialog from "./MissingSongsDialog";
 import PlaylistHeader from "./PlaylistHeader";
 import PlaylistMessages from "./PlaylistMessages";
 import RenameDialog from "./RenameDialog";
@@ -53,12 +53,13 @@ export default function PlexPlaylist(props: Props) {
         onItemChanged();
     }, [onItemChanged]);
 
-    const onReload = useCallback(() => { load(false); }, [load]);
-    const onSearchAgain = useCallback(() => {
+    const loadAnew = useCallback((searchAgain: boolean) => {
         // The missing songs' window hides itself without songs, and must not come back with new ones
         setDialog(undefined);
-        load(true);
+        load(searchAgain);
     }, [load]);
+    const onReload = useCallback(() => loadAnew(false), [loadAnew]);
+    const onSearchAgain = useCallback(() => loadAnew(true), [loadAnew]);
 
     const [inPlex, setInPlex] = useState<GetPlexPlaylistIdResponse>();
     const [saving, setSaving] = useState(false);
@@ -123,7 +124,7 @@ export default function PlexPlaylist(props: Props) {
             <SongList tracks={tracks} source={source} matches={matches} loading={loading} asked={asked} onPick={pick} />
 
             {dialog === 'links' && <LinksDialog onClose={onClose} />}
-            {dialog === 'missing' && missing.length > 0 && <ExportMissingTracks onClose={onClose} tracks={missing} playlist={playlist} onManualSelect={pick} />}
+            {dialog === 'missing' && missing.length > 0 && <MissingSongsDialog tracks={missing} playlist={playlist} onPick={pick} onClose={onClose} />}
             {dialog === 'rename' && <RenameDialog item={item} sourceName={SOURCE_NAMES[cardSource(item)]} onClose={onClose} onSaved={onItemSaved} />}
             {dialog === 'review' && <ReviewDialog tracks={toReview} source={source} matches={matches} onPick={pick} onClose={onClose} />}
             {dialog === 'settings' && <ItemSettingsDialog items={[item]} labels={labels} onClose={onClose} onSaved={onItemSaved} />}
