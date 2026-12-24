@@ -14,7 +14,7 @@ const router = createRouter<NextApiRequest, NextApiResponse<{ problem?: string }
             readJSON<SavedItem[]>('spotify_saved_items.json')
         ]);
 
-        res.status(200).json({ problem: syncProblem(runs, logs?.playlists ?? [], savedItems ?? []) });
+        res.status(200).json({ problem: syncProblem(runs, logs, savedItems ?? []) });
     });
 
 export default router.handler({

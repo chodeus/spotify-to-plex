@@ -168,7 +168,7 @@ export default function SyncTrigger() {
                                         sx={{
                                             color: "text.secondary"
                                         }}>
-                                        Run all available sync processes sequentially
+                                        Run the daily sync now. Lidarr and SLSKD take part when their automatic synchronization is on.
                                     </Typography>
                                 </Box>
                                 <Button

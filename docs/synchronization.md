@@ -76,7 +76,7 @@ The synchronization scheduler is automatically enabled when you start the contai
 
 ## Manual Synchronization
 
-Click **Sync now** at the top of any page to run every sync that is set up. The **Sync** page can also run just one of them.
+Click **Sync now** at the top of any page to run the syncs above now, one after another, whatever each playlist's interval. Lidarr and SLSKD take part only when their automatic synchronization is on. The **Sync** page can also run just one of them.
 
 From a script, send a POST request to one of these API endpoints:
 

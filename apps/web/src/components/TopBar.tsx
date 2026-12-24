@@ -9,9 +9,10 @@ import { useRouter } from "next/router";
 import { enqueueSnackbar } from "notistack";
 import { useCallback, useEffect, useState } from "react";
 
-const ICONS: Record<string, typeof Sync> = { Playlists: PlayArrowOutlined, Sources: QueueMusic, Sync, Settings: Tune };
+const ICONS: Record<(typeof SECTIONS)[number]['label'], typeof Sync> = { Playlists: PlayArrowOutlined, Sources: QueueMusic, Sync, Settings: Tune };
 
 const HEIGHT = 60;
+const STATUS_EVERY_MS = 30_000;
 const BAR = '#1b1b1b';
 const FROM_MD = { xs: 'none', md: 'inline' };
 
@@ -60,16 +61,27 @@ export default function TopBar() {
 
     useEffect(() => {
         const controller = new AbortController();
-        errorBoundary(async () => {
-            const { data } = await axios.get<{ problem?: string }>('/api/sync/status', { signal: controller.signal });
-            lastProblem = data.problem;
-            setProblem(lastProblem);
-        }, (error: unknown) => {
-            if (!axios.isCancel(error))
-                setProblem('Sync status unknown');
-        }, true);
+        const show = (next?: string) => {
+            lastProblem = next;
+            setProblem(next);
+        };
+        const load = () => {
+            errorBoundary(async () => {
+                const { data } = await axios.get<{ problem?: string }>('/api/sync/status', { signal: controller.signal });
+                show(data.problem);
+            }, (error: unknown) => {
+                if (!axios.isCancel(error))
+                    show('Sync status unknown');
+            }, true);
+        };
 
-        return () => controller.abort();
+        load();
+        const timer = setInterval(load, STATUS_EVERY_MS);
+
+        return () => {
+            clearInterval(timer);
+            controller.abort();
+        };
     }, []);
 
     const onSyncClick = useCallback(() => {
@@ -94,7 +106,7 @@ export default function TopBar() {
                 </Box>
                 <Box component="nav" aria-label="Main" sx={navStyle}>
                     {SECTIONS.map(({ label, path }) => {
-                        const Icon = ICONS[label] ?? Sync;
+                        const Icon = ICONS[label];
 
                         return (
                             <Box key={path} component={Link} href={path} aria-current={label === section.label ? 'page' : undefined} sx={linkStyle}>
