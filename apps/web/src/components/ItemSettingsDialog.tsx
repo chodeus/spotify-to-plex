@@ -2,11 +2,12 @@ import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { changedSettings, intervalProblem, type ItemSettings, sharedSettings, typed } from "@/helpers/itemSettings";
 import { PLEX_TARGETS } from "@spotify-to-plex/shared-types/spotify/PlexTargets";
 import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
-import { Close } from "@mui/icons-material";
-import { Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, FormControlLabel, IconButton, Radio, RadioGroup, TextField, Typography } from "@mui/material";
+import { Box, Button, Checkbox, Chip, Dialog, DialogActions, DialogContent, Divider, FormControlLabel, Radio, RadioGroup, TextField, Typography } from "@mui/material";
 import axios from "axios";
 import { enqueueSnackbar } from "notistack";
 import { type ChangeEvent, type FormEvent, type MouseEvent, useCallback, useMemo, useState } from "react";
+import DialogHeading from "./DialogHeading";
+import Labelled from "./Labelled";
 
 type Props = {
     readonly items: SavedItem[]
@@ -22,15 +23,6 @@ const TARGETS: Record<NonNullable<ItemSettings['plex_target']>, { name: string; 
     collection: { name: 'Collection', about: 'Belongs to the music library, not to one Plex user. Lists its songs by title.' },
     both: { name: 'Playlist and collection' }
 };
-
-function Labelled({ name, about }: { readonly name: string; readonly about?: string }) {
-    return (
-        <>
-            {name}
-            {!!about && <Typography variant="body2" color="textSecondary">{about}</Typography>}
-        </>
-    );
-}
 
 type SyncFieldsProps = {
     readonly settings: ItemSettings
@@ -103,10 +95,7 @@ export default function ItemSettingsDialog(props: Props) {
 
     return (
         <Dialog open fullWidth onClose={onClose}>
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                {single ? `${KINDS[single.type]} settings` : `Settings for ${items.length} items`}
-                <IconButton aria-label="Close" onClick={onClose}><Close /></IconButton>
-            </DialogTitle>
+            <DialogHeading onClose={onClose}>{single ? `${KINDS[single.type]} settings` : `Settings for ${items.length} items`}</DialogHeading>
             <Box component="form" noValidate onSubmit={onSubmit} sx={{ display: 'contents' }}>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, overflowWrap: 'anywhere' }}>
                     <Typography color="textSecondary">{single ? `For ${single.title}.` : `A change applies to all ${items.length}. What you leave alone stays as it is on each.`}</Typography>

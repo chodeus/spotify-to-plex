@@ -16,7 +16,7 @@ When you have a connected user you can:
 
 - Easily add albums or playlists saved by that user
 - Import user-specific or private playlists
-- Automatically sync most recently listened songs
+- Add the playlists and albums that the user played lately, each night
 - Sync liked songs automatically
 
 ![Spotify Users](../assets/images/spotify_users.jpg)

@@ -19,7 +19,7 @@ This app was called Spotify to Plex. The repository, the Docker image and the do
 
 ## Features
 
-- **Spotify**: any playlist, including Spotify's own, plus albums, liked songs and recently played tracks, for several users
+- **Spotify**: any playlist, including Spotify's own, plus albums, liked songs and what you played lately, for several users
 - **ListenBrainz and Apple Music**: public playlists by their link, with no account and no credentials
 - **Matching you can tune**: several search strategies, ISRC matching, length and version checks, and matching by hand
 - **Missing songs**: sent to [Lidarr](https://chodeus.github.io/spotify-to-plex/integrations/lidarr) or [slskd](https://chodeus.github.io/spotify-to-plex/integrations/slskd), or listed as [Tidal](https://chodeus.github.io/spotify-to-plex/integrations/tidal) links

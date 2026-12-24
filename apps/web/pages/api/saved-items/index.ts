@@ -1,4 +1,5 @@
 import { generateError } from '@/helpers/errors/generateError';
+import { getAccessToken } from '@spotify-to-plex/shared-utils/spotify/getAccessToken';
 import { getSpotifyData } from '@spotify-to-plex/shared-utils/spotify/getSpotifyData';
 import { loadExternalPlaylist } from '@spotify-to-plex/shared-utils/sources/loadExternalPlaylist';
 import { isAppleMusicLink, toSourceUri } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
@@ -27,25 +28,28 @@ type Found = { item: SavedItem; first_tracks?: number };
 /** The answer to an added item: every saved item, the new one first. first_tracks: how many tracks its source lists, when that is not all of them. */
 export type AddedItemResponse = { items: SavedItem[]; first_tracks?: number };
 
-/** A Spotify playlist's or album's data, read with the app's own credentials; a refusal without them or without data. */
-async function spotifyData(uri: string) {
+/** A Spotify playlist's or album's data, read as the account it is added from, else with the app's own credentials; a refusal without them or without data. */
+async function spotifyData(uri: string, userId?: string) {
     const { SPOTIFY_API_CLIENT_ID: clientId, SPOTIFY_API_CLIENT_SECRET: clientSecret } = process.env;
     if (!clientId || !clientSecret)
         return { refused: "Spotify Credentials missing. Please add the environment variables to use this feature." };
 
-    const data = await getSpotifyData(SpotifyApi.withClientCredentials(clientId, clientSecret), uri, true);
+    // Without an account named, getAccessToken gives the first one's
+    const token = userId ? await getAccessToken(userId) : undefined;
+    const api = token ? SpotifyApi.withAccessToken(clientId, token) : SpotifyApi.withClientCredentials(clientId, clientSecret);
+    const data = await getSpotifyData(api, uri, true);
 
     return data ?? { refused: "No data found, it might be a private playlist" };
 }
 
 /** The item to save for a pasted Spotify, ListenBrainz or Apple Music link, read from its source; a refusal says why there is none. */
-async function linkedItem(text: string): Promise<Found | Refusal> {
+async function linkedItem(text: string, userId?: string): Promise<Found | Refusal> {
     const uri = toSourceUri(text);
     if (!uri)
         return { refused: isAppleMusicLink(text) ? NO_APPLE_MUSIC_PLAYLIST_READ : NO_LINK_READ };
 
     const external = await loadExternalPlaylist(uri);
-    const data = external ?? await spotifyData(uri);
+    const data = external ?? await spotifyData(uri, userId);
     if ('refused' in data)
         return data;
 
@@ -95,11 +99,11 @@ function likedItem(text: string, label: unknown): Found | Refusal {
     return { item: { type: 'spotify-playlist', uri: `spotify:liked:${id}`, id: `liked-${id}`, title, image: '' } };
 }
 
-async function itemFor(query: string, label: unknown) {
+async function itemFor(query: string, label: unknown, userId?: string) {
     if (query.startsWith('/library'))
         return plexItem(query);
 
-    return query.includes(':liked') ? likedItem(query, label) : linkedItem(query);
+    return query.includes(':liked') ? likedItem(query, label) : linkedItem(query, userId);
 }
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
@@ -132,7 +136,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 if (!query)
                     return res.status(400).json({ error: "Search query missing" })
 
-                const found = await itemFor(query, label);
+                const found = await itemFor(query, label, typeof user_id === 'string' ? user_id : undefined);
                 if ('refused' in found)
                     return res.status(400).json({ error: found.refused });
 
