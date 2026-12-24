@@ -76,7 +76,7 @@ The synchronization scheduler is automatically enabled when you start the contai
 
 ## Manual Synchronization
 
-Click **Sync now** at the top of any page to run the syncs above now, one after another, whatever each playlist's interval. Lidarr and SLSKD take part only when their automatic synchronization is on. The **Sync** page can also run just one of them.
+Click **Sync now** at the top of any page to run the syncs above now, one after another, whatever each playlist's interval. Lidarr and SLSKD take part only when their automatic synchronization is on. The **Sync** page shows how each of them last went, and can run just one.
 
 From a script, send a POST request to one of these API endpoints:
 
@@ -98,7 +98,7 @@ curl -X POST http://[IP-ADDRESS]:9030/api/sync/playlists
 
 ## Logs
 
-Under **Sync → Logs** you can find log entries for each synchronization, including:
+Under **Sync → All logs** you can find log entries for each synchronization, including:
 
 - Duration of each playlist sync
 - Any error messages

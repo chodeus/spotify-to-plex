@@ -2,9 +2,9 @@ import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem'
 import { sourceOf, type Source } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 
 /** What is known of an item's last sync: when it last worked, and why the try after that failed. */
-export type LastSync = { synced_at?: number; first_tracks?: number; error?: string };
+export type LastSync = { synced_at?: number; first_tracks?: number; error?: string; failed_at?: number };
 
-export type CardStatus = { kind: 'ok' | 'warning' | 'error' | 'off'; text: string; detail?: string };
+export type CardStatus = { kind: 'ok' | 'warning' | 'error' | 'off' | 'running'; text: string; detail?: string };
 
 export const SOURCE_NAMES: Record<Source | 'plex', string> = { spotify: 'Spotify', listenbrainz: 'ListenBrainz', applemusic: 'Apple Music', plex: 'Plex' };
 
@@ -50,7 +50,8 @@ export function cardOrigin(item: SavedItem) {
     return `${name} · ${days > 1 ? `every ${days} days` : 'every day'}`;
 }
 
-function when(time: number, now: Date) {
+/** "today, 03:02", "yesterday, 23:59" or "21 Dec, 03:02", with the year when it is another one. */
+export function when(time: number, now: Date) {
     const date = new Date(time);
     const clock = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);

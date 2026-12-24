@@ -58,5 +58,5 @@ test('while an item syncs again, and when that fails, its last good sync stands'
     expect(await lastSyncs()).toEqual({ a: good });
 
     logError(log, 'Plex did not answer');
-    expect(await lastSyncs()).toEqual({ a: { ...good, error: 'Plex did not answer' } });
+    expect(await lastSyncs()).toEqual({ a: { ...good, error: 'Plex did not answer', failed_at: NOW.getTime() + HOUR } });
 });
