@@ -98,11 +98,12 @@ curl -X POST http://[IP-ADDRESS]:9030/api/sync/playlists
 
 ## Logs
 
-Under **Sync → All logs** you can find log entries for each synchronization, including:
+**Sync → All logs** has a tab for each part of the sync:
 
-- Duration of each playlist sync
-- Any error messages
-- Missing tracks summary
+- When it last ran, how long it took, and why it failed
+- The result of each playlist, album and Spotify account
+- The result of up to 100 albums for Lidarr and 100 songs for SLSKD, errors first
+- The lists of missing music, ready to copy
 
 ---
 

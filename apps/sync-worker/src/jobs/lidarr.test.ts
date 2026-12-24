@@ -358,7 +358,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
 
         await finish(syncLidarrFresh());
 
-        expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'No MusicBrainz mapping found'));
+        expect(logged().map(log => log.error)).toEqual(albumNames.map(() => 'No MusicBrainz entry found'));
     });
 
     it('stops waiting when MusicBrainz stays down', async () => {
@@ -407,7 +407,7 @@ describe('syncLidarr when MusicBrainz gives up on a lookup', () => {
 
         await finish(syncLidarrFresh());
 
-        expect(logged().map(log => log.error)).toEqual([...ids.slice(0, 5).map(() => 'MusicBrainz unavailable, retrying next sync'), 'No MusicBrainz mapping found']);
+        expect(logged().map(log => log.error)).toEqual([...ids.slice(0, 5).map(() => 'MusicBrainz unavailable, retrying next sync'), 'No MusicBrainz entry found']);
         expect(log.mock.calls.filter(([line]) => String(line).startsWith('MusicBrainz unavailable, asking again')).map(([line]) => line))
             .toEqual(['MusicBrainz unavailable, asking again in 120s: Artist - Album 5']);
     });
