@@ -1,289 +1,57 @@
-import { errorBoundary } from "@/helpers/errors/errorBoundary";
-import { Alert, Box, Button, CircularProgress, FormControl, FormControlLabel, FormHelperText, InputLabel, MenuItem, Select, SelectChangeEvent, Switch, TextField, Typography } from "@mui/material";
-import axios from "axios";
-import { enqueueSnackbar } from "notistack";
-import { ChangeEvent, useCallback, useEffect, useState } from "react";
+import { useIntegration } from "@/hooks/useIntegration";
+import { type LidarrProfile, useLidarrProfiles } from "@/hooks/useLidarrProfiles";
+import type { LidarrSettings as Settings } from "@spotify-to-plex/plex-config/types/LidarrSettings";
+import { Box, MenuItem, TextField, type TextFieldProps, Typography } from "@mui/material";
+import { useCallback } from "react";
+import Choice from "./Choice";
+import IntegrationForm from "./IntegrationForm";
 
-type LidarrSettings = {
-    enabled: boolean;
-    url: string;
-    root_folder_path: string;
-    quality_profile_id: number;
-    metadata_profile_id: number;
-    auto_sync: boolean;
-    pin_spotify_release?: boolean;
-};
+const shrink = { shrink: true };
 
-type LidarrProfile = {
-    id: number;
-    name: string;
-};
+const EDITION = [
+    'Selects the release that Spotify has, and stops Lidarr importing any other edition. SLSKD, Deezer and Tidal often carry another edition, which Lidarr then refuses with “Album release not requested”.',
+    'While this is off, an album that was pinned to Spotify’s edition earlier is freed when it is next sent, once Lidarr reports that it has no files. Another release that you picked by hand in Lidarr stays pinned.',
+    'A different recording, such as a remix that MusicBrainz files under the original single, is always pinned. It is not searched while Lidarr cannot pin it.',
+    'Lidarr holds one release per album. Once it is pinned, other Spotify albums of that album are not searched. What Lidarr cannot pin is listed under Not in MusicBrainz, with what to do.'
+];
 
+function ProfileField({ profiles, value, ...field }: TextFieldProps & { readonly profiles?: LidarrProfile[]; readonly value: number }) {
+    return (
+        <TextField select value={value} disabled={!profiles} helperText={profiles ? undefined : 'The list fills when Lidarr answers.'} slotProps={{ inputLabel: shrink }} {...field}>
+            {!profiles?.some(({ id }) => id === value) && <MenuItem value={value}>{profiles ? `Profile ${value}, not in Lidarr` : `Profile ${value}`}</MenuItem>}
+            {profiles?.map(({ id, name }) => <MenuItem key={id} value={id}>{name}</MenuItem>)}
+        </TextField>
+    );
+}
+
+/** Where missing albums go, and how Lidarr takes them. */
 export default function LidarrSettings() {
-    const [loading, setLoading] = useState(true);
-    const [saving, setSaving] = useState(false);
-    const [testing, setTesting] = useState(false);
-    const [testResult, setTestResult] = useState<{ success: boolean; message: string } | null>(null);
-    const [canUseLidarr, setCanUseLidarr] = useState(false);
-    const [qualityProfiles, setQualityProfiles] = useState<LidarrProfile[]>([]);
-    const [metadataProfiles, setMetadataProfiles] = useState<LidarrProfile[]>([]);
-    const [profilesLoading, setProfilesLoading] = useState(false);
-    const [profilesError, setProfilesError] = useState<string | null>(null);
-    const [settings, setSettings] = useState<LidarrSettings>({
-        enabled: false,
-        url: '',
-        root_folder_path: '',
-        quality_profile_id: 1,
-        metadata_profile_id: 1,
-        auto_sync: false,
-    });
-
-    const fetchProfiles = useCallback(async (url: string) => {
-        setProfilesLoading(true);
-        setProfilesError(null);
-        await errorBoundary(async () => {
-            const result = await axios.post<{ qualityProfiles?: LidarrProfile[]; metadataProfiles?: LidarrProfile[]; error?: string }>(
-                '/api/lidarr/profiles',
-                { url }
-            );
-
-            if (result.data.error) {
-                setProfilesError(result.data.error);
-            } else {
-                setQualityProfiles(result.data.qualityProfiles ?? []);
-                setMetadataProfiles(result.data.metadataProfiles ?? []);
-            }
-
-            setProfilesLoading(false);
-        }, () => {
-            setProfilesError('Failed to fetch profiles from Lidarr');
-            setProfilesLoading(false);
-        });
-    }, []);
-
-    useEffect(() => {
-        errorBoundary(async () => {
-            const validResult = await axios.get<{ ok: boolean }>('/api/lidarr/valid');
-            setCanUseLidarr(validResult.data.ok);
-
-            const result = await axios.get<LidarrSettings>('/api/lidarr/settings');
-            setSettings(result.data);
-            setLoading(false);
-        }, () => {
-            setLoading(false);
-        });
-    }, []);
-
-    useEffect(() => {
-        if (!settings.url) {
-            setQualityProfiles([]);
-            setMetadataProfiles([]);
-            setProfilesError(null);
-
-            return;
-        }
-
-        const timeout = setTimeout(() => {
-            fetchProfiles(settings.url);
-        }, 600);
-
-        return () => clearTimeout(timeout);
-    }, [settings.url, fetchProfiles]);
-
-    const handleChange = useCallback((field: keyof LidarrSettings, value: any) => {
-        setSettings(prev => ({ ...prev, [field]: value }));
-        setTestResult(null);
-    }, []);
-
-    const handleSave = useCallback(async () => {
-        setSaving(true);
-        await errorBoundary(async () => {
-            await axios.put('/api/lidarr/settings', settings);
-            setSaving(false);
-            enqueueSnackbar('Settings saved successfully', { variant: 'success' });
-        }, () => {
-            setSaving(false);
-        });
-    }, [settings]);
-
-    const handleTestConnection = useCallback(async () => {
-        setTesting(true);
-        setTestResult(null);
-        await errorBoundary(async () => {
-            const result = await axios.post<{ success: boolean; message: string }>(
-                '/api/lidarr/test-connection',
-                { url: settings.url }
-            );
-            setTestResult(result.data);
-            setTesting(false);
-        }, (error: unknown) => {
-            setTestResult({
-                success: false,
-                message: error instanceof Error ? error.message : 'Connection failed'
-            });
-            setTesting(false);
-        });
-    }, [settings.url]);
-
-    const handleEnabledChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        handleChange('enabled', e.target.checked);
-    }, [handleChange]);
-
-    const handleUrlChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        handleChange('url', e.target.value);
-    }, [handleChange]);
-
-    const handleRootFolderPathChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        handleChange('root_folder_path', e.target.value);
-    }, [handleChange]);
-
-    const handleQualityProfileChange = useCallback((e: SelectChangeEvent<number>) => {
-        handleChange('quality_profile_id', Number(e.target.value));
-    }, [handleChange]);
-
-    const handleMetadataProfileChange = useCallback((e: SelectChangeEvent<number>) => {
-        handleChange('metadata_profile_id', Number(e.target.value));
-    }, [handleChange]);
-
-    const handleAutoSyncChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        handleChange('auto_sync', e.target.checked);
-    }, [handleChange]);
-
-    const handlePinReleaseChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-        handleChange('pin_spotify_release', e.target.checked);
-    }, [handleChange]);
-
-    const handleSaveClick = useCallback(() => {
-        handleSave();
-    }, [handleSave]);
-
-    const handleTestConnectionClick = useCallback(() => {
-        handleTestConnection();
-    }, [handleTestConnection]);
-
-    if (loading) {
-        return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-                <CircularProgress />
-            </Box>
-        );
-    }
-
-    const profilesDisabled = profilesLoading || !settings.url;
-    const profileHelperText = profilesLoading
-        ? 'Loading profiles...'
-        : profilesError
-            ? `Could not load profiles: ${profilesError}`
-            : settings.url
-                ? null
-                : 'Enter a Lidarr URL to load profiles';
+    const lidarr = useIntegration<Settings>('lidarr');
+    const { settings, hasKey, onField, onTest } = lidarr;
+    const { profiles, problem, reload } = useLidarrProfiles(settings?.enabled && hasKey ? settings.url : '');
+    const onTestAll = useCallback(() => {
+        onTest();
+        reload();
+    }, [onTest, reload]);
 
     return (
-        <Box>
-            <Typography variant="h6" sx={{ mb: 2 }}>
-                Lidarr Integration
-            </Typography>
-            <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
-                Configure Lidarr to automatically download missing albums from your playlists.
-            </Typography>
-
-            {!canUseLidarr &&
-                <Alert severity="warning" sx={{ fontWeight: 'normal', mb: 2 }}>
-                    You have not added the Lidarr API key. Please set the LIDARR_API_KEY environment variable. Visit Github for more info.
-                </Alert>
-            }
-
-            <FormControlLabel control={<Switch checked={settings.enabled} onChange={handleEnabledChange} disabled={!canUseLidarr} />} label="Enable Lidarr Integration" sx={{ mb: 2 }} />
-
-            {!!settings.enabled && !!canUseLidarr && <>
-                <TextField
-                    fullWidth
-                    label="Lidarr URL"
-                    placeholder="http://192.168.1.100:8686"
-                    value={settings.url}
-                    onChange={handleUrlChange}
-                    sx={{ mb: 2 }}
-                    helperText="The base URL of your Lidarr instance (e.g., http://192.168.1.100:8686)"
-                />
-
-                <TextField
-                    fullWidth
-                    label="Root Folder Path"
-                    placeholder="/library/lidarr/music"
-                    value={settings.root_folder_path}
-                    onChange={handleRootFolderPathChange}
-                    sx={{ mb: 2 }}
-                    helperText="The root folder path in Lidarr where music will be downloaded"
-                />
-
-                <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
-                    <FormControl sx={{ flex: 1 }} disabled={profilesDisabled}>
-                        <InputLabel id="quality-profile-label">Quality Profile</InputLabel>
-                        <Select labelId="quality-profile-label" value={settings.quality_profile_id} label="Quality Profile" onChange={handleQualityProfileChange}>
-                            {qualityProfiles.map(profile => (
-                                <MenuItem key={profile.id} value={profile.id}>{profile.name}</MenuItem>
-                            ))}
-                        </Select>
-                        {!!profileHelperText &&
-                            <FormHelperText error={!!profilesError}>{profileHelperText}</FormHelperText>
-                        }
-                    </FormControl>
-
-                    <FormControl sx={{ flex: 1 }} disabled={profilesDisabled}>
-                        <InputLabel id="metadata-profile-label">Metadata Profile</InputLabel>
-                        <Select labelId="metadata-profile-label" value={settings.metadata_profile_id} label="Metadata Profile" onChange={handleMetadataProfileChange}>
-                            {metadataProfiles.map(profile => (
-                                <MenuItem key={profile.id} value={profile.id}>{profile.name}</MenuItem>
-                            ))}
-                        </Select>
-                        {!!profileHelperText &&
-                            <FormHelperText error={!!profilesError}>{profileHelperText}</FormHelperText>
-                        }
-                    </FormControl>
+        <IntegrationForm page="Lidarr" sends="albums" about="Albums from your playlists that Plex does not have." integration={{ ...lidarr, onTest: onTestAll }} onEnabledChange={onField('enabled')} problem={problem}>
+            {!!settings && <>
+                <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 2.5 }}>
+                    <TextField label="Lidarr address" type="url" placeholder="http://192.168.1.100:8686" value={settings.url} onChange={onField('url')} slotProps={{ inputLabel: shrink, htmlInput: { required: true } }} />
+                    <TextField label="Root folder" placeholder="/library/lidarr/music" helperText="The folder in Lidarr where music goes." value={settings.root_folder_path} onChange={onField('root_folder_path')} slotProps={{ inputLabel: shrink, htmlInput: { required: true } }} />
+                    <ProfileField label="Quality profile" profiles={profiles?.qualityProfiles} value={settings.quality_profile_id} onChange={onField('quality_profile_id')} />
+                    <ProfileField label="Metadata profile" profiles={profiles?.metadataProfiles} value={settings.metadata_profile_id} onChange={onField('metadata_profile_id')} />
                 </Box>
-
-                <FormControlLabel control={<Switch checked={settings.auto_sync} onChange={handleAutoSyncChange} />} label="Enable Automatic Synchronization" sx={{ mb: 2 }} />
-                <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
-                    When enabled, Lidarr will automatically download missing albums during daily synchronization.
-                </Typography>
-
-                <FormControlLabel control={<Switch checked={!!settings.pin_spotify_release} onChange={handlePinReleaseChange} />} label="Only accept Spotify's edition" sx={{ mb: 2 }} />
-                <Typography variant="body2" sx={{ mb: 2, color: 'text.secondary' }}>
-                    Selects the release Spotify has and stops Lidarr importing any other edition. Leave off unless your downloads
-                    come from the same source as Spotify&apos;s edition: slskd, Deezer and Tidal often carry another edition of
-                    the same album, which Lidarr then refuses with &quot;Album release not requested&quot;. While it is off, an album
-                    an earlier send pinned to Spotify&apos;s edition is freed when it is next sent, once Lidarr reports it has no
-                    files. A release other than Spotify&apos;s, picked by hand in Lidarr, stays pinned. A release that is another
-                    recording, such as a remix MusicBrainz files under the original single, is pinned whatever this says, and is
-                    not searched while Lidarr cannot pin it, such as when its metadata lacks the release or the album holds another.
-                    Lidarr holds one release per album, so once it is pinned, other Spotify albums of that album are not searched.
-                    When its metadata lacks the release, or the album holds another, a sync lists it on the Not in MusicBrainz page with what to do.
-                </Typography>
-
-                <Box sx={{ display: 'flex', gap: 2, mb: 2 }}>
-                    <Button variant="outlined" onClick={handleTestConnectionClick} disabled={testing || !settings.url}>
-                        {testing ? 'Testing...' : 'Test Connection'}
-                    </Button>
-
-                    <Button variant="contained" onClick={handleSaveClick} disabled={saving}>
-                        {saving ? 'Saving...' : 'Save Settings'}
-                    </Button>
-                </Box>
-
-                {!!testResult &&
-                    <Alert severity={testResult.success ? 'success' : 'error'} sx={{ mb: 2 }}>
-                        {testResult.message}
-                    </Alert>
-                }
-            </>
-            }
-            {!settings.enabled && !!canUseLidarr &&
+                <Choice name="Run with the nightly sync" about="Sync now runs it too. When this is off, start it with Run under Sync." checked={settings.auto_sync} onChange={onField('auto_sync')} />
                 <Box>
-                    <Button variant="contained" onClick={handleSaveClick} disabled={saving}>
-                        {saving ? 'Saving...' : 'Save Settings'}
-                    </Button>
+                    <Choice name="Only accept Spotify's edition" about="Leave this off unless your downloads come from the same source as Spotify's edition." checked={!!settings.pin_spotify_release} onChange={onField('pin_spotify_release')} />
+                    <Box component="details" sx={{ pl: 4, '& summary': { width: 'fit-content', color: 'primary.main', cursor: 'pointer', fontSize: 15 } }}>
+                        <summary>How this works</summary>
+                        {EDITION.map(text => <Typography key={text} variant="body2" color="textSecondary" sx={{ mt: 1 }}>{text}</Typography>)}
+                    </Box>
                 </Box>
-            }
-        </Box>
+            </>}
+        </IntegrationForm>
     );
 }
