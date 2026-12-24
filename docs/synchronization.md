@@ -28,8 +28,8 @@ The application includes a built-in automatic synchronization scheduler with mul
 {: .note }
 All times are based on your configured timezone (`TZ` environment variable) or UTC if not set.
 
-1. Enable automatic syncing for your playlists
-2. Set the sync interval in days
+1. On the **Playlists** page, tick one or more playlists and click **Edit selected items**
+2. Tick **Keep it in sync** and set the number of days
 3. The scheduler checks daily and syncs when the interval has passed
 
 For example, if you set a playlist to sync every 7 days, the scheduler checks daily but only syncs that specific playlist once a week.

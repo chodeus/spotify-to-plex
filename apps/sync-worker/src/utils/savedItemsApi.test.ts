@@ -8,6 +8,7 @@ vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/h
 // The real one starts writing its default files and does not wait for them, so they land after the test's folder is gone
 vi.mock('@spotify-to-plex/music-search/functions/getMusicSearchConfig', () => ({ getMusicSearchConfig: async () => ({}) }));
 vi.mock('@/helpers/plex/playlistWriteError', async () => import('../../../web/src/helpers/plex/playlistWriteError'));
+vi.mock('@/helpers/itemSettings', async () => import('../../../web/src/helpers/itemSettings'));
 const { getSpotifyData } = vi.hoisted(() => ({ getSpotifyData: vi.fn() }));
 vi.mock('@spotify-to-plex/shared-utils/spotify/getSpotifyData', () => ({ getSpotifyData }));
 
@@ -67,6 +68,33 @@ async function call(method: 'PUT' | 'POST', body: unknown) {
 }
 const put = (body: unknown) => call('PUT', body);
 
+describe('PUT /api/saved-items automatic sync', () => {
+    const saved = () => read('spotify_saved_items.json').map(({ sync, sync_interval: days }: { sync?: boolean; sync_interval?: string }) => [sync, days]);
+
+    it('gives an item without an interval the default one as its sync is turned on, and leaves the others theirs', async () => {
+        write('spotify_saved_items.json', [SAVED, { ...SAVED, id: 'p2', sync_interval: '7' }, { ...SAVED, id: 'p3' }, { ...SAVED, id: 'p4', sync: true }]);
+
+        await put({ ids: ['p1', 'p2', 'p4'], sync: true });
+
+        // p4 was in sync already, in every run
+        expect(saved()).toEqual([[true, '2'], [true, '7'], [undefined, undefined], [true, undefined]]);
+    });
+
+    it('saves the interval sent with it, and none when the sync is turned off', async () => {
+        write('spotify_saved_items.json', [SAVED, { ...SAVED, id: 'p2' }]);
+
+        await put({ ids: ['p1'], sync: true, sync_interval: '14' });
+        await put({ ids: ['p2'], sync: false });
+
+        expect(saved()).toEqual([[true, '14'], [false, undefined]]);
+    });
+
+    it('refuses an interval that is no number of days, and saves nothing', async () => {
+        expect(await put({ ids: ['p1'], sync: true, sync_interval: '-1' })).toEqual({ status: 400, json: { error: 'Enter a whole number of days, 0 or more' } });
+        expect(saved()).toEqual([[undefined, undefined]]);
+    });
+});
+
 describe('PUT /api/saved-items plex_target', () => {
     it('saves a valid choice on a playlist', async () => {
         const { status } = await put({ ids: ['p1'], plex_target: 'both' });
@@ -111,6 +139,34 @@ describe('/api/saved-items title', () => {
 
         expect(status).toBe(200);
         expect(read('spotify_saved_items.json').find((item: { id: string }) => item.id === 'liked-u1')?.title).toBe('Liked Songs');
+    });
+});
+
+describe('POST /api/saved-items liked songs', () => {
+    it.each([
+        ['faye:liked:songs', 'Invalid format. Expected: {username}:liked'],
+        ['faye:likedsongs', 'Invalid format. Expected: {username}:liked'],
+        [':liked', 'Username cannot be empty. Expected: {username}:liked'],
+        ['finn:liked', 'Username "finn" not found. Available usernames: Faye, Gus']
+    ])('refuses %s and saves nothing', async (search, error) => {
+        write('spotify_saved_items.json', [SAVED]);
+        write('spotify.json', [{ user: { id: 'u1', name: 'Faye' } }, { user: { id: 'u2', name: 'Gus' } }]);
+
+        expect(await call('POST', { search })).toEqual({ status: 400, json: { error } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
+    });
+
+    it('asks for a connected account when there is none', async () => {
+        expect(await call('POST', { search: 'faye:liked' })).toEqual({ status: 400, json: { error: 'No Spotify users are currently connected. Please connect a Spotify account first.' } });
+    });
+
+    it('saves them with the user, the group and the sync they were added with', async () => {
+        write('spotify_saved_items.json', []);
+        write('spotify.json', [{ user: { id: 'u1', name: 'Faye' } }]);
+
+        await call('POST', { search: 'FAYE:liked', user_id: 'u1', label: 'Mine', sync: true });
+
+        expect(read('spotify_saved_items.json')).toEqual([{ type: 'spotify-playlist', uri: 'spotify:liked:u1', id: 'liked-u1', title: 'Mine', image: '', user: 'u1', label: 'Mine', sync: true, sync_interval: '2' }]);
     });
 });
 
@@ -195,9 +251,8 @@ describe('POST /api/saved-items link', () => {
     });
 
     it.each([
-        ['on, every 2 days', { sync: true, sync_interval: '2' }, { sync: true, sync_interval: '2' }],
-        ['on, with an interval that is no text', { sync: true, sync_interval: 2 }, { sync: true }],
-        ['off', { sync: false, sync_interval: '2' }, {}]
+        ['on, every 2 days', { sync: true }, { sync: true, sync_interval: '2' }],
+        ['off', { sync: false }, {}]
     ])('saves the automatic sync as chosen with the link: %s', async (_name, choice, saved) => {
         listenBrainz.mockResolvedValue(dinnerMix);
 
@@ -248,11 +303,11 @@ describe('POST /api/saved-items link', () => {
         expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'spotify-album', uri: 'spotify:album:a2', id: 'a2', title: 'Album', image: 'cover.jpg', user: 'u1', label: 'Rock' });
     });
 
-    it('saves an item in Plex with no automatic sync, also when the box asks for it', async () => {
+    it('saves an item in Plex with no account, group or automatic sync, also when they are sent with it', async () => {
         write('plex.json', { uri: 'http://plex.test:32400', token: 'token', id: 'machine' });
         listenBrainz.mockResolvedValue({ data: { MediaContainer: { size: 1, Metadata: [{ key: '/library/metadata/12345', guid: 'plex://album/1', title: 'Sempiternal', thumb: '/library/metadata/12345/thumb/1' }] } } });
 
-        const { status } = await call('POST', { search: '/library/metadata/12345', sync: true, sync_interval: '2' });
+        const { status } = await call('POST', { search: '/library/metadata/12345', user_id: 'u1', label: 'Gym', sync: true });
 
         expect(status).toBe(200);
         expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'plex-media', uri: '/library/metadata/12345', id: 'plex://album/1', title: 'Sempiternal', image: expect.stringContaining('/api/plex/image') });

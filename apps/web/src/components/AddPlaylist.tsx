@@ -1,5 +1,6 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
+import { DEFAULT_SYNC_DAYS } from "@/helpers/itemSettings";
 import type { AddedItemResponse } from "@/pages/api/saved-items";
 import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 import { Add } from "@mui/icons-material";
@@ -9,8 +10,6 @@ import { enqueueSnackbar } from "notistack";
 import { type ChangeEvent, type FormEvent, useCallback, useState } from "react";
 import LinksDialog from "./LinksDialog";
 import SourceLogo from "./SourceLogo";
-
-const SYNC_DAYS = '2';
 
 type Props = {
     readonly onAdded: (items: SavedItem[]) => void
@@ -37,7 +36,7 @@ export default function AddPlaylist(props: Props) {
         setAdding(true);
         setNote(undefined);
         errorBoundary(async () => {
-            const { data: { items, first_tracks: firstTracks } } = await axios.post<AddedItemResponse>('/api/saved-items', { search: link, sync, sync_interval: SYNC_DAYS });
+            const { data: { items, first_tracks: firstTracks } } = await axios.post<AddedItemResponse>('/api/saved-items', { search: link, sync });
             const title = items[0]?.title ?? 'It';
             onAdded(items);
             setLink('');
@@ -78,7 +77,7 @@ export default function AddPlaylist(props: Props) {
                 <SourceLogo source="applemusic" size={16} named />
                 <Link component="button" type="button" onClick={onOpenLinks}>Which links work?</Link>
             </Box>
-            <FormControlLabel control={<Checkbox size="small" checked={sync} onChange={onSyncChange} />} label={`Keep it in sync, every ${SYNC_DAYS} days`} />
+            <FormControlLabel control={<Checkbox size="small" checked={sync} onChange={onSyncChange} />} label={`Keep it in sync, every ${DEFAULT_SYNC_DAYS} days`} />
             {!!note &&
                 <Alert severity={note.severity} sx={{ mt: 1, '& .MuiAlert-message': { flex: 1 } }}>
                     <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 16px' }}>

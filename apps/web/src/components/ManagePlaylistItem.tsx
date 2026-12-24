@@ -9,7 +9,7 @@ import { enqueueSnackbar } from "notistack"
 import { useCallback, useMemo, useState } from "react"
 import { selectListItem, useIsListItemSelected } from "@/hooks/useListSelection"
 import { confirm } from "./ConfirmProvider/ConfirmProvider"
-import PlaylistItemSettings from "./PlaylistSyncSettings"
+import ItemSettingsDialog from "./ItemSettingsDialog"
 import SourceLogo from "./SourceLogo"
 
 type Props = {
@@ -43,10 +43,10 @@ export default function ManagePlaylistItem(props: Props) {
 
         setEditItem(true)
     }, [])
-    const onCloseEditItem = useCallback((reload?: boolean) => {
+    const onCloseEditItem = useCallback(() => setEditItem(false), [])
+    const onItemSaved = useCallback(() => {
         setEditItem(false)
-        if (reload)
-            reloadSavedItems()
+        reloadSavedItems()
     }, [reloadSavedItems])
 
     ///////////////////////////////
@@ -155,7 +155,7 @@ export default function ManagePlaylistItem(props: Props) {
                 </Box>
             </Paper>
 
-            {!!editItem && <PlaylistItemSettings items={[item]} labels={labels} onClose={onCloseEditItem} />}
+            {!!editItem && <ItemSettingsDialog items={[item]} labels={labels} onClose={onCloseEditItem} onSaved={onItemSaved} />}
         </>
     );
 }

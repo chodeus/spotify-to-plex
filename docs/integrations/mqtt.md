@@ -9,7 +9,7 @@ nav_order: 4
 This integration publishes your categorized playlists and albums to Home Assistant via MQTT. It's designed for smart home scenarios where you want to control music playback based on categories.
 
 {: .note }
-This is a specialized feature originally built for home automation use cases. It works together with the **categories/labels** system to expose your music library to Home Assistant.
+This is a specialized feature originally built for home automation use cases. It works together with the **groups** on the Playlists page to expose your music library to Home Assistant.
 
 ---
 
@@ -19,7 +19,7 @@ Imagine you want to ask your smart home: *"Play a jazz playlist"*
 
 With this integration you can:
 
-1. Label several playlists with the category "Jazz" in Playlists to Plex
+1. Give several playlists the group "Jazz" in Playlists to Plex
 2. These playlists are published to Home Assistant as sensors
 3. A "Music Categories" sensor lists all your categories (Jazz, Rock, Classical, etc.)
 4. Your Home Assistant automation can pick a random playlist from the Jazz category and start playback
@@ -30,7 +30,7 @@ With this integration you can:
 
 1. A running MQTT broker (e.g., Mosquitto)
 2. Home Assistant with MQTT integration configured
-3. Playlists/albums with assigned labels (categories) in Playlists to Plex
+3. Playlists/albums with a group in Playlists to Plex
 
 ---
 
@@ -69,12 +69,12 @@ environment:
 
 In the Playlists to Plex web interface:
 
-1. Go to **Saved Items**
-2. Select one or more playlists/albums
-3. Assign a **label** (this becomes the category)
+1. On the **Playlists** page, tick one or more playlists/albums
+2. Click **Edit selected items**
+3. Enter a **Group** (this becomes the category) and save
 
 {: .important }
-Only items with a label are published to MQTT. Items without a label are ignored.
+Only items with a group are published to MQTT. Items without a group are ignored.
 
 ---
 
@@ -84,7 +84,7 @@ Only items with a label are published to MQTT. Items without a label are ignored
 
 The MQTT sync runs **every hour** automatically. It:
 
-1. Reads all saved items that have a label assigned
+1. Reads all saved items that have a group
 2. Looks up the corresponding Plex metadata (ID, artwork)
 3. Publishes each item as a Home Assistant sensor
 4. Publishes a "Music Categories" sensor with all unique categories
@@ -93,12 +93,12 @@ Playlists made in a [Plex Home user's account](../spotify/users#plex-home-user) 
 
 ### What Gets Published
 
-For each labeled item, a sensor is created with these attributes:
+For each item with a group, a sensor is created with these attributes:
 
 | Attribute | Description |
 |-----------|-------------|
 | `name` | The playlist/album name |
-| `category` | The assigned label |
+| `category` | The item's group |
 | `category_id` | Lowercase version of the category |
 | `media_content_id` | Plex library path (e.g., `/library/metadata/12345`) |
 | `thumb` | Artwork URL |
@@ -194,7 +194,7 @@ The exact implementation depends on your Home Assistant setup, Plex integration,
 
 The sync automatically removes entities that are no longer present:
 
-- If you remove a label from an item, its MQTT entity is deleted
+- If you clear the group of an item, its MQTT entity is deleted
 - If you delete a saved item, its MQTT entity is deleted
 
 This keeps your Home Assistant clean and in sync with your Playlists to Plex configuration.
