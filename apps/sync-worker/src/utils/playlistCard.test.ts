@@ -1,6 +1,6 @@
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { expect, test } from 'vitest';
-import { cardOrigin, cardStatus, groupByLabel, type LastSync, sourceCounts } from '../../../web/src/helpers/playlistCard';
+import { cardOrigin, cardStatus, groupByLabel, type LastSync, sourceCounts, sourceStatus } from '../../../web/src/helpers/playlistCard';
 
 const item = (id: string, rest: Partial<SavedItem> = {}): SavedItem => ({ type: 'spotify-playlist', uri: `spotify:playlist:${id}`, id, title: id, image: '', ...rest });
 const NOW = new Date(2026, 11, 24, 10, 30);
@@ -61,4 +61,29 @@ test('items without a group come first, then the groups by name, each in the ord
 test('a group that the user named Uncategorized is one group with the items that have none', () => {
     const items = [item('a', { label: 'Uncategorized' }), item('b', { label: '2026' }), item('c')];
     expect(groupByLabel(items).map(([label, grouped]) => [label, grouped.map(({ id }) => id)])).toEqual([['Uncategorized', ['a', 'c']], ['2026', ['b']]]);
+});
+
+test('a source says what was added from it, and when that last synced', () => {
+    const album = item('c', { type: 'spotify-album', uri: 'spotify:album:c', sync: true });
+    const synced = { a: { synced_at: at(2026, 11, 23, 3, 1) }, c: { synced_at: at(2026, 11, 24, 3, 2) } };
+    expect(sourceStatus([item('a', { sync: true }), item('b'), album], synced, NOW)).toEqual({ kind: 'ok', text: '2 playlists and 1 album, last synced today, 03:02' });
+    expect(sourceStatus([album], synced, NOW).text).toBe('1 album, last synced today, 03:02');
+    expect(sourceStatus([], synced, NOW)).toEqual({ kind: 'off', text: 'Nothing added yet' });
+});
+
+test('a source with a problem says how many of its items have it, the failures first', () => {
+    const items = [item('a', { sync: true }), item('b', { sync: true }), item('c', { sync: true })];
+    const good = { synced_at: at(2026, 11, 24, 3, 2) };
+    const cut = { ...good, first_tracks: 299 };
+    const failed = { ...good, error: 'Plex did not answer' };
+    expect(sourceStatus(items, { a: good, b: cut, c: good }, NOW)).toEqual({ kind: 'warning', text: '3 playlists, 1 with its first 299 tracks' });
+    expect(sourceStatus(items, { a: good, b: cut, c: { ...good, first_tracks: 300 } }, NOW).text).toBe('3 playlists, 2 with only their first tracks');
+    expect(sourceStatus(items, { a: failed, b: cut, c: good }, NOW)).toEqual({ kind: 'error', text: '3 playlists, 1 did not sync, 1 with its first 299 tracks' });
+});
+
+test('a source that did not sync says why, and only what was added while the last syncs are unknown', () => {
+    expect(sourceStatus([item('a', { sync: true }), item('b')], {}, NOW)).toEqual({ kind: 'off', text: '2 playlists, not synced yet' });
+    // Synced before its sync was turned off, or failed then: neither is news
+    expect(sourceStatus([item('a'), item('b', { sync: false })], { a: { synced_at: 1 }, b: { error: 'gone' } }, NOW)).toEqual({ kind: 'off', text: '2 playlists, automatic sync is off' });
+    expect(sourceStatus([item('a', { sync: true })], undefined, NOW)).toEqual({ kind: 'off', text: '1 playlist' });
 });

@@ -12,7 +12,7 @@ import Labelled from "./Labelled";
 type Props = {
     readonly user: GetSpotifyUserResponse
     readonly onClose: () => void
-    readonly onSaved: (users: GetSpotifyUserResponse[]) => void
+    readonly onSaved: () => void
 }
 
 export default function AccountSettingsDialog({ user, onClose, onSaved }: Props) {
@@ -46,7 +46,7 @@ export default function AccountSettingsDialog({ user, onClose, onSaved }: Props)
         e.preventDefault();
         setSaving(true);
         errorBoundary(async () => {
-            const { data } = await axios.put<GetSpotifyUserResponse[]>('/api/spotify/users', {
+            await axios.put('/api/spotify/users', {
                 id,
                 sync: recent,
                 recent_context: recent,
@@ -55,7 +55,7 @@ export default function AccountSettingsDialog({ user, onClose, onSaved }: Props)
                 ...((savedUser?.uuid ?? '') === plexUser ? {} : { plex_home_user: plexUser || null })
             });
             enqueueSnackbar('Changes saved');
-            onSaved(data);
+            onSaved();
         }, () => setSaving(false));
     }, [group, id, onSaved, plexUser, recent, savedUser]);
 

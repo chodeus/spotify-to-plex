@@ -16,6 +16,8 @@ type Props = {
     readonly user: GetSpotifyUserResponse
     readonly type: 'albums' | 'playlists'
     readonly onClose: () => void
+    /** After each item that was added */
+    readonly onAdded: () => void
 }
 
 type Item = GetSpotifyAlbum | GetSpotifyPlaylist;
@@ -23,7 +25,7 @@ type Item = GetSpotifyAlbum | GetSpotifyPlaylist;
 const PAGE_SIZE = 8;
 
 /** The playlists or albums saved in a Spotify account, each with a button that adds it. */
-export default function ChooseItemsDialog({ user, type, onClose }: Props) {
+export default function ChooseItemsDialog({ user, type, onClose, onAdded }: Props) {
     const { id: userId, label = '' } = user;
     const [items, setItems] = useState<Item[]>();
     const [problem, setProblem] = useState<string>();
@@ -59,9 +61,10 @@ export default function ChooseItemsDialog({ user, type, onClose }: Props) {
             const search = `spotify:${type === 'albums' ? 'album' : 'playlist'}:${item.id}`;
             await axios.post('/api/saved-items', { search, user_id: userId, label: group.trim(), sync });
             enqueueSnackbar(`Added ${item.title}`);
+            onAdded();
             setItems(current => current?.map(other => other.id === item.id ? { ...other, added: true } : other));
         }).finally(() => setAdding(current => current.filter(other => other !== item.id)));
-    }, [group, items, sync, type, userId]);
+    }, [group, items, onAdded, sync, type, userId]);
 
     return (
         <Dialog open fullWidth onClose={onClose}>
