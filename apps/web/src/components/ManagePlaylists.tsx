@@ -1,7 +1,5 @@
  
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
-import { filterUnique } from "@spotify-to-plex/shared-utils/array/filterUnique";
-// MIGRATED: Updated to use shared utils package
 import { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 // MIGRATED: Updated to use shared types package
 import { Add, Tune } from "@mui/icons-material";
@@ -10,7 +8,7 @@ import axios from "axios";
 import Link from "next/link";
 import Router, { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { cardSource, groupByLabel, sourceCounts } from "@/helpers/playlistCard";
+import { cardSource, groupByLabel, groupNames, sourceCounts } from "@/helpers/playlistCard";
 import { emptySelection, nextSelection, type SelectionState } from "@/hooks/listSelection";
 import { usePolled } from "@/hooks/usePolled";
 import type { LastSyncs } from "@/pages/api/saved-items/last-sync";
@@ -38,13 +36,7 @@ export default function ManagePlaylists() {
         loadSavedItems(() => setFailed(true))
     }, [loadSavedItems])
 
-    const labels = useMemo(() => {
-        return items
-            .map(item => item.label || "")
-            .filter(item => !!item)
-            .filter(filterUnique)
-            .sort((a, b) => a.localeCompare(b))
-    }, [items])
+    const labels = useMemo(() => groupNames(items), [items]);
 
     // The items of one source, or all
     const { data: lastSyncs } = usePolled<LastSyncs>('/api/saved-items/last-sync');
