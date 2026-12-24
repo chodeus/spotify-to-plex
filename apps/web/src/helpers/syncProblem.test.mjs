@@ -29,13 +29,22 @@ test('a playlist sync that failed as a whole is said even when no playlist has a
     assert.equal(syncProblem(run('playlists', 5, 'error'), null, [saved('a')]), 'Sync failed: Playlists');
 });
 
-test('another step that failed is said until the playlists sync again', () => {
+test('another step that failed is said', () => {
     for (const [type, name] of [['users', 'Spotify accounts'], ['albums', 'Albums'], ['lidarr', 'Lidarr'], ['slskd', 'SLSKD'], ['mqtt', 'Home Assistant']]) {
         const failed = run(type, 8, 'error');
         assert.equal(syncProblem(failed, null, []), `Sync failed: ${name}`);
         assert.equal(syncProblem({ ...synced, ...failed }, null, []), `Sync failed: ${name}`);
-        assert.equal(syncProblem({ ...run('playlists', 9), ...failed }, null, []), undefined);
     }
+});
+
+test('an error of the accounts or albums stays until they sync again: "Sync now" runs them before the playlists', () => {
+    for (const [type, name] of [['users', 'Spotify accounts'], ['albums', 'Albums']])
+        assert.equal(syncProblem({ ...synced, ...run(type, 4, 'error') }, null, []), `Sync failed: ${name}`);
+});
+
+test('an error of a step that can be switched off is old once the playlists sync again', () => {
+    for (const type of ['lidarr', 'slskd', 'mqtt'])
+        assert.equal(syncProblem({ ...synced, ...run(type, 4, 'error') }, null, []), undefined);
 });
 
 test('of several failed steps the first is named and the others are counted', () => {

@@ -3,11 +3,13 @@ import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem'
 
 const STEPS: Record<SyncType, string> = { users: 'Spotify accounts', albums: 'Albums', playlists: 'Playlists', lidarr: 'Lidarr', slskd: 'SLSKD', mqtt: 'Home Assistant' };
 
+// A run of these always replaces or drops their old error; the others keep one once they are switched off
+const ALWAYS_RUN = new Set<SyncType>(['users', 'albums', 'playlists']);
+
 /** The top bar's words for what the last sync left undone; undefined when there is nothing to say. */
 export function syncProblem(runs: SyncTypeLogCollection | null, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
-    // An error from before the last playlist sync is old news: that step may be switched off by now
     const lastStart = runs?.playlists?.start ?? 0;
-    const [step, ...others] = Object.values(runs ?? {}).flatMap(run => run?.status === 'error' && run.start >= lastStart ? [STEPS[run.type]] : []);
+    const [step, ...others] = Object.values(runs ?? {}).flatMap(run => run?.status === 'error' && (ALWAYS_RUN.has(run.type) || run.start >= lastStart) ? [STEPS[run.type]] : []);
     if (step)
         return others.length === 0 ? `Sync failed: ${step}` : `Sync failed: ${step} and ${others.length} more`;
 
