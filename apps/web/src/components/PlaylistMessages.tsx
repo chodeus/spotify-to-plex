@@ -1,38 +1,7 @@
 import { songCount } from "@/helpers/playlistSongs";
-import { Alert, AlertTitle, Box, Button, LinearProgress, Paper } from "@mui/material";
 import { Close } from "@mui/icons-material";
-import type { ReactNode } from "react";
-
-type MessageProps = {
-    readonly severity: 'error' | 'warning' | 'info' | 'success'
-    readonly title: string
-    readonly children: ReactNode
-    /** short: what the button says on a phone, where the title then stands alone */
-    readonly action?: { readonly label: string; readonly short?: string; readonly onClick: () => void }
-}
-
-function Message({ severity, title, children, action }: MessageProps) {
-    const wide = action?.short ? { display: { xs: 'none', md: 'block' } } : undefined;
-    // On a phone, a button beside the whole text would leave the text too little room
-    const below = !!action && !action.short;
-
-    return (
-        <Alert
-            severity={severity}
-            action={action ? <Button color="inherit" aria-label={action.label} onClick={action.onClick} sx={{ minHeight: 44 }}><Box component="span" sx={wide}>{action.label}</Box>{!!action.short && <Box component="span" sx={{ display: { md: 'none' } }}>{action.short}</Box>}</Button> : undefined}
-            sx={{
-                flex: { xs: '1 1 100%', md: '1 1 460px' },
-                flexWrap: { xs: below ? 'wrap' : 'nowrap', md: 'nowrap' },
-                minWidth: 0,
-                boxSizing: 'border-box',
-                '& .MuiAlert-message': { flex: { xs: below ? '1 1 calc(100% - 50px)' : 1, md: 1 }, overflowWrap: 'anywhere' },
-                '& .MuiAlert-action': { ml: { xs: below ? 4.25 : 'auto', md: 'auto' }, pl: { xs: below ? 0 : 2, md: 2 }, mr: { xs: 0, md: -1 } }
-            }}>
-            <AlertTitle>{title}</AlertTitle>
-            <Box sx={wide}>{children}</Box>
-        </Alert>
-    );
-}
+import { Box, Button, LinearProgress, Paper } from "@mui/material";
+import Message from "./Message";
 
 type Props = {
     readonly album: boolean

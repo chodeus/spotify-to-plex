@@ -75,7 +75,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
                 return res.status(404).json({
                     success: false,
-                    message: 'Album not found in Lidarr database - if it was just added to MusicBrainz, Lidarr usually picks it up within 2-3 hours',
+                    message: 'Not in Lidarr yet. If it was just added to MusicBrainz, Lidarr usually sees it within 2 to 3 hours.',
                 });
             }
 
@@ -113,7 +113,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
             return res.status(200).json({
                 success: ok,
-                message: result === 'added' && ok ? `Successfully added "${lidarrAlbum.title}" to Lidarr` : message,
+                message: result === 'added' && ok ? `Added “${lidarrAlbum.title}” to Lidarr` : message,
             });
 
         } catch (error: unknown) {

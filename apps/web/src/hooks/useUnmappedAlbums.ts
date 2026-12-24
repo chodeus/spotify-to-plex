@@ -1,5 +1,5 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
-import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
+import { sendToLidarr } from "@/helpers/sendToLidarr";
 import { unmappedState } from "@/helpers/unmappedAlbums";
 import type { UnmappedAlbum } from "@spotify-to-plex/shared-types/lidarr/UnmappedAlbum";
 import axios from "axios";
@@ -37,8 +37,7 @@ export function useUnmappedAlbums() {
 
     const check = useCallback(async (album: UnmappedAlbum) => {
         const { spotify_album_id: id, artist_name, album_name } = album;
-        const { success, message } = await axios.post<{ success: boolean; message: string }>('/api/lidarr/send-album', { spotify_album_id: id, artist_name, album_name })
-            .then(({ data }) => data, (error: unknown) => ({ success: false, message: getErrorMessage(error) }));
+        const { success, message } = await sendToLidarr(album);
         const albums = await load();
         const after = albums ? albums.find(other => other.spotify_album_id === id) : album;
         const now = Date.now();

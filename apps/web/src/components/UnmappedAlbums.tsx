@@ -4,6 +4,7 @@ import { Sync } from "@mui/icons-material";
 import { Alert, AlertTitle, Box, Button, Checkbox, CircularProgress, FormControlLabel, Paper, Typography } from "@mui/material";
 import { useCallback, useState } from "react";
 import BackLink from "./BackLink";
+import Details from "./Details";
 import FilterChip from "./FilterChip";
 import UnmappedAlbumRow from "./UnmappedAlbumRow";
 
@@ -98,11 +99,10 @@ export default function UnmappedAlbums() {
                         <FilterChip value={undefined} label={`All ${listed.length}`} active={!picked} onPick={setPicked} />
                         {GROUPS.map(({ group, name }) => <FilterChip key={group} value={group} label={`${name} ${counts[group]}`} active={picked === group} onPick={setPicked} />)}
                     </Box>
-                    <Box component="details" sx={{ mb: 3, '& summary': { width: 'fit-content', color: 'primary.main', cursor: 'pointer' } }}>
-                        <summary>
-                            What the labels mean
-                        </summary>
-                        {LABELS.map(([label, text]) => <Typography key={label} variant="body2" sx={{ mt: 1, maxWidth: 680, color: 'text.secondary' }}><strong>{label}</strong>: {text}</Typography>)}
+                    <Box sx={{ mb: 3 }}>
+                        <Details summary="What the labels mean">
+                            {LABELS.map(([label, text]) => <Typography key={label} variant="body2" sx={{ mt: 1, maxWidth: 680, color: 'text.secondary' }}><strong>{label}</strong>: {text}</Typography>)}
+                        </Details>
                     </Box>
                 </>
             }

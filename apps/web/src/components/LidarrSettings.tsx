@@ -4,6 +4,7 @@ import type { LidarrSettings as Settings } from "@spotify-to-plex/plex-config/ty
 import { Box, MenuItem, TextField, type TextFieldProps, Typography } from "@mui/material";
 import { useCallback } from "react";
 import Choice from "./Choice";
+import Details from "./Details";
 import IntegrationForm from "./IntegrationForm";
 
 const shrink = { shrink: true };
@@ -48,9 +49,10 @@ export default function LidarrSettings() {
                 <Choice name="Run with the nightly sync" about="Sync now runs it too. When this is off, start it with Run under Sync." checked={settings.auto_sync} onChange={onField('auto_sync')} />
                 <Box>
                     <Choice name="Only accept Spotify's edition" about="Leave this off unless your downloads come from the same source as Spotify's edition." checked={!!settings.pin_spotify_release} onChange={onField('pin_spotify_release')} />
-                    <Box component="details" sx={{ pl: 4, '& summary': { width: 'fit-content', color: 'primary.main', cursor: 'pointer', fontSize: 15 } }}>
-                        <summary>How this works</summary>
-                        {EDITION.map(text => <Typography key={text} variant="body2" color="textSecondary" sx={{ mt: 1 }}>{text}</Typography>)}
+                    <Box sx={{ pl: 4 }}>
+                        <Details summary="How this works">
+                            {EDITION.map(text => <Typography key={text} variant="body2" color="textSecondary" sx={{ mt: 1 }}>{text}</Typography>)}
+                        </Details>
                     </Box>
                 </Box>
             </>}
