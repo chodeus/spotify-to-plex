@@ -1,15 +1,17 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import axios from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 const EVERY_MS = 30_000;
 
 /** failed: whether the last read did; data then holds the answer before it. */
 export type Polled<T> = { data?: T; failed: boolean };
 
-/** The answer of a GET, read again every 30 seconds, and until the first one the state given. */
+/** The answer of a GET, read again every 30 seconds and at once on reload; until the first one, the state given. */
 export function usePolled<T>(url: string, first?: Polled<T>) {
     const [state, setState] = useState<Polled<T>>(first ?? { failed: false });
+    const [reloads, setReloads] = useState(0);
+    const reload = useCallback(() => setReloads(count => count + 1), []);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -30,7 +32,7 @@ export function usePolled<T>(url: string, first?: Polled<T>) {
             clearInterval(timer);
             controller.abort();
         };
-    }, [url]);
+    }, [reloads, url]);
 
-    return state;
+    return { ...state, reload };
 }

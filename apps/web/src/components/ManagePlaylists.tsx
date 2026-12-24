@@ -8,6 +8,7 @@ import { Add, Tune } from "@mui/icons-material";
 import { Alert, Box, Button, CircularProgress, Paper, Typography } from "@mui/material";
 import axios from "axios";
 import Link from "next/link";
+import Router, { useRouter } from "next/router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cardSource, groupByLabel, sourceCounts } from "@/helpers/playlistCard";
 import { emptySelection, nextSelection, type SelectionState } from "@/hooks/listSelection";
@@ -47,7 +48,10 @@ export default function ManagePlaylists() {
 
     // The items of one source, or all
     const { data: lastSyncs } = usePolled<LastSyncs>('/api/saved-items/last-sync');
-    const [picked, setPicked] = useState<CardSource>();
+    // In the address, so that the Sources page can link to one source's items: /?source=applemusic, and to the add box: /?add
+    const router = useRouter();
+    const { source: picked, add } = router.query;
+    const onPick = useCallback((source?: CardSource) => { router.replace({ pathname: '/', query: source ? { source } : {} }, undefined, { shallow: true, scroll: false }) }, [router]);
     const sources = useMemo(() => sourceCounts(items), [items]);
     // Its last item may be gone since it was picked
     const shownSource = sources.find(({ source }) => source === picked)?.source;
@@ -55,9 +59,10 @@ export default function ManagePlaylists() {
 
     const onAdded = useCallback((added: SavedItem[]) => {
         setItems(added);
-        // The filter may hide the new item
-        setPicked(undefined);
-    }, []);
+        // The filter may hide the new item. Not after the page was left: this would lead back to it
+        if (Router.pathname === '/')
+            onPick();
+    }, [onPick]);
 
     const visibleIds = useMemo(() => groups.flatMap(([, groupItems]) => groupItems.map(item => item.id)), [groups]);
 
@@ -93,7 +98,7 @@ export default function ManagePlaylists() {
         <>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '16px 40px', mb: 3 }}>
                 <Typography variant="h1">Playlists</Typography>
-                {!loading && <AddPlaylist onAdded={onAdded} />}
+                {!loading && <AddPlaylist onAdded={onAdded} autoFocus={add !== undefined} />}
             </Box>
             {!!loading && <Box sx={{ textAlign: 'center', p: 2 }}><CircularProgress /></Box>}
             {!loading && items.length === 0 &&
@@ -116,8 +121,8 @@ export default function ManagePlaylists() {
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
                             {sources.length > 1 &&
                                 <Box role="group" aria-label="Show" sx={{ display: 'flex', gap: 1, maxWidth: '100%', overflowX: 'auto' }}>
-                                    <SourceChip count={items.length} active={!shownSource} onPick={setPicked} />
-                                    {sources.map(({ source, count }) => <SourceChip key={source} source={source} count={count} active={source === shownSource} onPick={setPicked} />)}
+                                    <SourceChip count={items.length} active={!shownSource} onPick={onPick} />
+                                    {sources.map(({ source, count }) => <SourceChip key={source} source={source} count={count} active={source === shownSource} onPick={onPick} />)}
                                 </Box>
                             }
                             <Button onClick={onStartSelecting} sx={{ ml: 'auto' }}>Select several</Button>

@@ -13,13 +13,14 @@ import SourceLogo from "./SourceLogo";
 
 type Props = {
     readonly onAdded: (items: SavedItem[]) => void
+    readonly autoFocus?: boolean
 }
 
 type Note = { severity: 'error' | 'warning'; title: string; text: string };
 
 /** The box that adds a playlist or album by its link, with what there is to say about the last one. */
 export default function AddPlaylist(props: Props) {
-    const { onAdded } = props;
+    const { onAdded, autoFocus } = props;
     const [link, setLink] = useState('');
     const [sync, setSync] = useState(true);
     const [adding, setAdding] = useState(false);
@@ -57,6 +58,7 @@ export default function AddPlaylist(props: Props) {
                 <TextField
                     fullWidth
                     size="small"
+                    autoFocus={autoFocus}
                     placeholder="Paste a playlist or album link"
                     slotProps={{ htmlInput: { 'aria-label': 'Playlist or album link' } }}
                     disabled={adding}

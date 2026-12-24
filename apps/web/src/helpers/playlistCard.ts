@@ -65,6 +65,40 @@ function when(time: number, now: Date) {
     return `${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })}, ${clock}`;
 }
 
+/** "8 playlists and 3 albums" */
+function addedText(items: SavedItem[]) {
+    const albums = items.filter(item => item.type === 'spotify-album').length;
+    const counts = [[items.length - albums, 'playlist'], [albums, 'album']] as const;
+
+    return counts.flatMap(([count, kind]) => count === 0 ? [] : [`${count} ${kind}${count === 1 ? '' : 's'}`]).join(' and ');
+}
+
+/** The line under a source's name: what was added from it, and how the last syncs of that went. Without the last syncs, only what was added. */
+export function sourceStatus(items: SavedItem[], lastSyncs: Record<string, LastSync> | undefined, now: Date): CardStatus {
+    if (items.length === 0)
+        return { kind: 'off', text: 'Nothing added yet' };
+
+    const added = addedText(items);
+    if (!lastSyncs)
+        return { kind: 'off', text: added };
+
+    const syncs = items.map(item => ({ last: lastSyncs[item.id], kind: cardStatus(item, lastSyncs[item.id], now).kind }));
+    const failed = syncs.filter(({ kind }) => kind === 'error').length;
+    const cut = syncs.filter(({ kind }) => kind === 'warning');
+    const problems = failed === 0 ? [] : [`${failed} did not sync`];
+    if (cut.length > 0)
+        problems.push(cut.length === 1 ? `1 with its first ${cut[0]?.last?.first_tracks} tracks` : `${cut.length} with only their first tracks`);
+
+    if (problems.length > 0)
+        return { kind: failed === 0 ? 'warning' : 'error', text: [added, ...problems].join(', ') };
+
+    const newest = Math.max(...syncs.map(({ kind, last }) => kind === 'ok' && last?.synced_at || 0));
+    if (newest > 0)
+        return { kind: 'ok', text: `${added}, last synced ${when(newest, now)}` };
+
+    return { kind: 'off', text: `${added}, ${items.some(item => item.sync) ? 'not synced yet' : 'automatic sync is off'}` };
+}
+
 /** The card's last line: how the item's last sync went. */
 export function cardStatus(item: SavedItem, last: LastSync | undefined, now: Date): CardStatus {
     if (item.type === 'plex-media')
