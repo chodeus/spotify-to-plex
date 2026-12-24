@@ -1,6 +1,5 @@
 import { cardSource, SOURCE_NAMES } from "@/helpers/playlistCard";
-import { Chip } from "@mui/material";
-import { useCallback } from "react";
+import FilterChip from "./FilterChip";
 import SourceLogo from "./SourceLogo";
 
 export type CardSource = ReturnType<typeof cardSource>;
@@ -16,16 +15,7 @@ type Props = {
 /** Shows only one source's cards. */
 export default function SourceChip(props: Props) {
     const { source, count, active, onPick } = props;
-    const onClick = useCallback(() => onPick(source), [onPick, source]);
+    const icon = source && source !== 'plex' ? <SourceLogo source={source} size={18} decorative /> : undefined;
 
-    return (
-        <Chip
-            component="button"
-            variant="outlined"
-            aria-pressed={active}
-            icon={source && source !== 'plex' ? <SourceLogo source={source} size={18} decorative /> : undefined}
-            label={`${source ? SOURCE_NAMES[source] : 'All'} ${count}`}
-            onClick={onClick}
-            sx={{ height: 44, px: 1, borderRadius: 22, fontSize: 15, ...active && { bgcolor: '#2e270f', borderColor: 'primary.main' } }} />
-    );
+    return <FilterChip value={source} label={`${source ? SOURCE_NAMES[source] : 'All'} ${count}`} icon={icon} active={active} onPick={onPick} />;
 }

@@ -1,26 +1,13 @@
 import { generateError } from '@/helpers/errors/generateError';
-import type { UnmappedAlbum } from '@spotify-to-plex/shared-types/lidarr/UnmappedAlbum';
 import { listedUnmapped, readUnmappedAlbums, setUnmappedDismissed, updateUnmappedAlbums } from '@spotify-to-plex/shared-utils/lidarr/unmappedAlbums';
 import { isSourceAlbumId } from '@spotify-to-plex/shared-utils/sources/ids';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
 
-export type GetUnmappedAlbumsResponse = {
-    albums: UnmappedAlbum[];
-    dismissed: number;
-};
-
 // Retrying an album goes through /api/lidarr/send-album, which keeps this list current
 const router = createRouter<NextApiRequest, NextApiResponse>()
-    .get((req, res) => {
-        const all = Object.values(readUnmappedAlbums());
-        const showDismissed = req.query.all === '1';
-        const albums = all
-            .filter(album => showDismissed || !album.dismissed)
-            .sort((a, b) => b.first_seen - a.first_seen);
-
-        const response: GetUnmappedAlbumsResponse = { albums, dismissed: all.filter(album => album.dismissed).length };
-        res.status(200).json(response);
+    .get((_req, res) => {
+        res.status(200).json(Object.values(readUnmappedAlbums()).sort((a, b) => b.first_seen - a.first_seen));
     })
     .patch((req, res) => {
         const { spotify_album_id, dismissed } = req.body ?? {};

@@ -1,287 +1,123 @@
-import { errorBoundary } from "@/helpers/errors/errorBoundary";
-import { OpenInNew, Refresh, Search, Visibility, VisibilityOff } from "@mui/icons-material";
-import { Alert, Box, Button, Chip, CircularProgress, FormControlLabel, IconButton, Link, Stack, Switch, Tooltip, Typography } from "@mui/material";
-import type { UnmappedAlbum } from "@spotify-to-plex/shared-types/lidarr/UnmappedAlbum";
-import { harmonyImportUrl, musicBrainzReleaseEditUrl, musicBrainzReleaseGroupUrl, musicBrainzSearchUrl } from "@spotify-to-plex/shared-utils/musicbrainz/importLinks";
-import axios from "axios";
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { GetUnmappedAlbumsResponse } from "../../pages/api/lidarr/unmapped";
-import BMoment from "./BMoment";
+import { groupCounts, unmappedState, type UnmappedGroup } from "@/helpers/unmappedAlbums";
+import { useUnmappedAlbums } from "@/hooks/useUnmappedAlbums";
+import { Sync } from "@mui/icons-material";
+import { Alert, AlertTitle, Box, Button, Checkbox, CircularProgress, FormControlLabel, Paper, Typography } from "@mui/material";
+import { useCallback, useState } from "react";
+import BackLink from "./BackLink";
+import FilterChip from "./FilterChip";
+import UnmappedAlbumRow from "./UnmappedAlbumRow";
 
-type RetryResult = { success: boolean; message: string };
+const GROUPS: { group: UnmappedGroup; name: string; none: string }[] = [
+    { group: 'harmony', name: 'Import with Harmony', none: 'Nothing to import with Harmony' },
+    { group: 'waiting', name: 'Waiting for Lidarr', none: 'Nothing waits for Lidarr' },
+    { group: 'fix', name: 'Needs a fix', none: 'Nothing needs a fix' }
+];
 
-// Lidarr's metadata catches up with a new MusicBrainz entry in 2-3 hours; past this, something else is wrong
-const STUCK_AFTER_MS = 24 * 60 * 60 * 1000;
+const LABELS = [
+    ['Waiting for Lidarr', 'the album is in MusicBrainz now. Lidarr sees new entries after 2 to 3 hours. The next sync, or “Check again now”, sends it.'],
+    ['No release status', 'Lidarr skips releases that have no status. Set it on each release (usually Official), then wait the same 2 to 3 hours.'],
+    ['Shares a Lidarr album', 'Lidarr holds one release per album, and it already holds another one. If one is a remix of the other, give the remix a release group of its own in MusicBrainz. Otherwise pick the release in Lidarr.'],
+    ['Not reaching Lidarr', 'in MusicBrainz for over a day, but still not in Lidarr. Check that the release has a status.']
+];
 
-type RowProps = {
-    readonly album: UnmappedAlbum;
-    readonly fetchedAt: number;
-    readonly busy: boolean;
-    readonly result?: RetryResult;
-    readonly onRetry: (album: UnmappedAlbum) => void;
-    readonly onDismiss: (album: UnmappedAlbum) => void;
-};
+const plural = (count: number, one: string, more: string) => count === 1 ? one : more;
 
-function UnmappedAlbumRow(props: RowProps) {
-    const { album, fetchedAt, busy, result, onRetry, onDismiss } = props;
-    const waitingOnLidarr = album.stage === 'lidarr';
-    const stuck = waitingOnLidarr && fetchedAt - (album.found_in_musicbrainz ?? album.first_seen) > STUCK_AFTER_MS;
-    const missingStatus = album.stage === 'release_status';
-    const sharedAlbum = album.stage === 'shared_album' ? album.musicbrainz_release_group_id : undefined;
-    // Already in MusicBrainz: importing again would only make a duplicate
-    const harmony = album.stage && album.stage !== 'musicbrainz' ? undefined : harmonyImportUrl(album.spotify_album_id);
-    const statusReleases = missingStatus ? album.releases_without_status ?? [] : [];
-
-    const handleRetry = useCallback(() => {
-        onRetry(album);
-    }, [album, onRetry]);
-
-    const handleDismiss = useCallback(() => {
-        onDismiss(album);
-    }, [album, onDismiss]);
+function Intro({ open, toImport }: { readonly open: number; readonly toImport: number }) {
+    if (open === 0)
+        return null;
 
     return (
-        <Box sx={{ py: 1, px: 1.5, mb: 0.5, borderRadius: 1, bgcolor: 'action.hover', opacity: album.dismissed ? 0.6 : 1 }}>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between' }}>
-                <Box sx={{ minWidth: 0 }}>
-                    <Typography variant="body2" sx={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {album.artist_name} - {album.album_name}
-                    </Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                        First seen <BMoment date={album.first_seen} format="D MMM YYYY" />
-                        {!!album.found_in_musicbrainz && <> · in MusicBrainz <BMoment date={album.found_in_musicbrainz} variant="from-now" /></>}
-                        {' · '}checked <BMoment date={album.last_checked} variant="from-now" />
-                        {album.attempts > 1 && ` · ${album.attempts} checks`}
-                    </Typography>
-                </Box>
-                <Stack direction="row" spacing={0.5} sx={{ alignItems: 'center', flexShrink: 0 }}>
-                    {waitingOnLidarr && !stuck ? (
-                        <Tooltip title="MusicBrainz has this album, but Lidarr's metadata server picks up new entries 2-3 hours after an import. The next sync, or a retry after that, sends it to Lidarr.">
-                            <Chip size="small" color="info" label="Waiting for Lidarr" sx={{ cursor: 'help' }} />
-                        </Tooltip>
-                    ) : null}
-                    {stuck ? (
-                        <Tooltip title="MusicBrainz has had this album for over a day, but Lidarr's metadata still lacks it. Lidarr leaves out MusicBrainz releases that have no status: check that the release has one, such as Official.">
-                            <Chip size="small" color="warning" label="Not reaching Lidarr" sx={{ cursor: 'help' }} />
-                        </Tooltip>
-                    ) : null}
-                    {missingStatus ? (
-                        <Tooltip title="MusicBrainz has this album, but the releases it needs have no status, and Lidarr's metadata leaves those out. Set the status (usually Official) on each one linked here; Lidarr sees it 2-3 hours later.">
-                            <Chip size="small" color="warning" label="No release status" sx={{ cursor: 'help' }} />
-                        </Tooltip>
-                    ) : null}
-                    {sharedAlbum ? (
-                        <Tooltip title={`Lidarr's album is set to the release "${album.held_release ?? ''}" and holds one release per album, so this one was not searched. If the two are different recordings, such as a remix and its original, give the remix a release group of its own in MusicBrainz; otherwise set the album in Lidarr to the release you want.`}>
-                            <Chip size="small" color="warning" label="Shares a Lidarr album" sx={{ cursor: 'help' }} />
-                        </Tooltip>
-                    ) : null}
-                    {sharedAlbum ? (
-                        <Button
-                            size="small"
-                            variant="contained"
-                            component={Link}
-                            href={musicBrainzReleaseGroupUrl(sharedAlbum)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            endIcon={<OpenInNew fontSize="small" />}
-                        >
-                            Open in MusicBrainz
-                        </Button>
-                    ) : null}
-                    {statusReleases.map((releaseId, index) => (
-                        <Button
-                            key={releaseId}
-                            size="small"
-                            variant="contained"
-                            component={Link}
-                            href={musicBrainzReleaseEditUrl(releaseId)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            endIcon={<OpenInNew fontSize="small" />}
-                        >
-                            {statusReleases.length > 1 ? `Set status ${index + 1}` : 'Set status'}
-                        </Button>
-                    ))}
-                    {!!harmony && (
-                        <Button
-                            size="small"
-                            variant="contained"
-                            component={Link}
-                            href={harmony}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            endIcon={<OpenInNew fontSize="small" />}
-                        >
-                            Import with Harmony
-                        </Button>
-                    )}
-                    <Tooltip title="Search MusicBrainz first, in case it is already there under another name">
-                        <IconButton size="small" component={Link} href={musicBrainzSearchUrl(album.artist_name, album.album_name)} target="_blank" rel="noopener noreferrer">
-                            <Search fontSize="small" />
-                        </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Check MusicBrainz again and send to Lidarr if found">
-                        <span>
-                            <IconButton size="small" aria-label="Retry" disabled={busy} onClick={handleRetry}>
-                                {busy ? <CircularProgress size={18} /> : <Refresh fontSize="small" />}
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                    <Tooltip title={album.dismissed ? 'Restore' : 'Dismiss: not importing this one'}>
-                        <span>
-                            <IconButton size="small" aria-label={album.dismissed ? 'Restore' : 'Dismiss'} disabled={busy} onClick={handleDismiss}>
-                                {album.dismissed ? <Visibility fontSize="small" /> : <VisibilityOff fontSize="small" />}
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                </Stack>
-            </Stack>
-            {!!result && (
-                <Chip size="small" sx={{ mt: 0.75 }} color={result.success ? 'success' : 'warning'} label={result.message} />
-            )}
-        </Box>
+        <Typography sx={{ mt: 0.75, color: 'text.secondary' }}>
+            Lidarr cannot add {plural(open, 'this album', `these ${open} albums`)} yet.{toImport > 0 && ` Import ${plural(open, 'it', 'one')} with Harmony, then wait 2 to 3 hours.`}
+        </Typography>
     );
 }
 
-export default function UnmappedAlbums() {
-    const [loading, setLoading] = useState(true);
-    const [data, setData] = useState<GetUnmappedAlbumsResponse | null>(null);
-    const [fetchedAt, setFetchedAt] = useState(0);
-    const [showDismissed, setShowDismissed] = useState(false);
-    const [busy, setBusy] = useState<Set<string>>(() => new Set());
-    const [results, setResults] = useState<Map<string, RetryResult>>(() => new Map());
-    const [reloading, setReloading] = useState(false);
-
-    // Only the newest request may set the list: an older one finishing last would show the other filter
-    const latestRequest = useRef(0);
-
-    const fetchAlbums = useCallback(async () => {
-        const request = ++latestRequest.current;
-        await errorBoundary(async () => {
-            const result = await axios.get<GetUnmappedAlbumsResponse>('/api/lidarr/unmapped', { params: showDismissed ? { all: 1 } : {} });
-            if (request !== latestRequest.current)
-                return;
-
-            setData(result.data);
-            setFetchedAt(Date.now());
-        });
-        setLoading(false);
-    }, [showDismissed]);
-
-    useEffect(() => {
-        fetchAlbums();
-    }, [fetchAlbums]);
-
-    const setBusyFor = useCallback((id: string, on: boolean) => {
-        setBusy(prev => {
-            const next = new Set(prev);
-            if (on)
-                next.add(id);
-            else
-                next.delete(id);
-
-            return next;
-        });
-    }, []);
-
-    const retry = useCallback(async (album: UnmappedAlbum) => {
-        setBusyFor(album.spotify_album_id, true);
-        try {
-            // send-album answers a miss with 404 and a message; show it on the row rather than as an error dialog
-            const result = await axios.post<RetryResult>('/api/lidarr/send-album', {
-                spotify_album_id: album.spotify_album_id,
-                artist_name: album.artist_name,
-                album_name: album.album_name
-            }, { validateStatus: () => true });
-            // The router's own error handler answers { error }, and a proxy's error page has neither
-            const body = result.data as Partial<RetryResult & { error: string }> | undefined;
-            const message = body?.message || body?.error || `HTTP ${result.status}`;
-            setResults(prev => new Map(prev).set(album.spotify_album_id, { success: !!body?.success, message }));
-            await fetchAlbums();
-        } catch (e: unknown) {
-            const message = e instanceof Error ? e.message : 'Request failed';
-            setResults(prev => new Map(prev).set(album.spotify_album_id, { success: false, message }));
-        } finally {
-            setBusyFor(album.spotify_album_id, false);
-        }
-    }, [fetchAlbums, setBusyFor]);
-
-    const dismiss = useCallback(async (album: UnmappedAlbum) => {
-        setBusyFor(album.spotify_album_id, true);
-        await errorBoundary(async () => {
-            await axios.patch('/api/lidarr/unmapped', { spotify_album_id: album.spotify_album_id, dismissed: !album.dismissed });
-            await fetchAlbums();
-        });
-        setBusyFor(album.spotify_album_id, false);
-    }, [fetchAlbums, setBusyFor]);
-
-    const onRetry = useCallback((album: UnmappedAlbum) => {
-        retry(album);
-    }, [retry]);
-
-    const onDismiss = useCallback((album: UnmappedAlbum) => {
-        dismiss(album);
-    }, [dismiss]);
-
-    const onReload = useCallback(() => {
-        // A sync may have moved any row on since its retry: an old result would misstate it
-        setResults(new Map());
-        setReloading(true);
-        fetchAlbums().finally(() => setReloading(false));
-    }, [fetchAlbums]);
-
-    const onToggleDismissed = useCallback((_e: unknown, checked: boolean) => {
-        setShowDismissed(checked);
-    }, []);
-
-    if (loading)
-        return <Box sx={{ display: 'flex', justifyContent: 'center', p: 3 }}><CircularProgress /></Box>;
-
-    const albums = data?.albums ?? [];
-    const plural = albums.length === 1 ? '' : 's';
-    const hiddenCount = !showDismissed && data?.dismissed ? ` (${data.dismissed} dismissed)` : '';
+function NothingListed({ hidden, onReveal }: { readonly hidden: number; readonly onReveal: () => void }) {
+    if (hidden === 0)
+        return (
+            <Alert severity="info">
+                <AlertTitle>
+                    No albums on the list
+                </AlertTitle>
+                The ones that Lidarr cannot add show here after its sync.
+            </Alert>
+        );
 
     return (
-        <Box>
-            <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    {albums.length} album{plural}{hiddenCount}
-                </Typography>
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <FormControlLabel control={<Switch size="small" checked={showDismissed} onChange={onToggleDismissed} />} label={<Typography variant="body2">Show dismissed</Typography>} />
-                    <Tooltip title="Reads this list again, without asking MusicBrainz or Lidarr. A row's retry button checks that album again now.">
-                        <span>
-                            <Button size="small" startIcon={reloading ? <CircularProgress size={16} /> : <Refresh />} disabled={reloading} onClick={onReload}>Reload</Button>
-                        </span>
-                    </Tooltip>
-                </Stack>
-            </Stack>
+        <Alert severity="info" action={<Button color="inherit" size="small" onClick={onReveal}>Show {hidden} hidden</Button>}>
+            <AlertTitle>No albums to show</AlertTitle>
+            {hidden} hidden {plural(hidden, 'album is', 'albums are')} not in the list.
+        </Alert>
+    );
+}
 
-            {!data && (
-                <Alert severity="warning">
-                    The list could not be loaded. Use Reload to try again.
+/** The albums that Lidarr cannot add, in groups by what they wait for. */
+export default function UnmappedAlbums() {
+    const { list, failed, reload, busy, act, resultOf } = useUnmappedAlbums();
+    const [reloading, setReloading] = useState(false);
+    const [picked, setPicked] = useState<UnmappedGroup>();
+    const [showHidden, setShowHidden] = useState(false);
+
+    const onReload = useCallback(() => {
+        setReloading(true);
+        reload().finally(() => setReloading(false));
+    }, [reload]);
+    const onShowHidden = useCallback((_e: unknown, checked: boolean) => setShowHidden(checked), []);
+    const onShowAll = useCallback(() => setPicked(undefined), []);
+    const onRevealHidden = useCallback(() => setShowHidden(true), []);
+
+    const { albums, at } = list ?? { albums: [], at: 0 };
+    const open = albums.filter(album => !album.dismissed);
+    const hidden = albums.length - open.length;
+    const listed = showHidden ? albums : open;
+    const counts = groupCounts(listed, at);
+    const shown = listed.map(album => ({ album, state: unmappedState(album, at) })).filter(({ state }) => !picked || state.group === picked);
+    const none = GROUPS.find(({ group }) => group === picked)?.none;
+
+    return (
+        <>
+            <BackLink href="/sync">Sync</BackLink>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: '12px 24px', mb: 2.5 }}>
+                <div>
+                    <Typography variant="h1">Not in MusicBrainz</Typography>
+                    <Intro open={open.length} toImport={groupCounts(open, at).harmony} />
+                </div>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1 }}>
+                    {hidden > 0 && <FormControlLabel control={<Checkbox checked={showHidden} onChange={onShowHidden} />} label={`Show ${hidden} hidden`} />}
+                    <Button startIcon={<Sync />} loading={reloading} loadingPosition="start" onClick={onReload}>Reload list</Button>
+                </Box>
+            </Box>
+            {!!failed && <Alert severity="error" sx={{ mb: 2.5 }}>
+                The list could not be loaded. Use “Reload list” to try again.
+            </Alert>}
+            {!list && !failed && <CircularProgress sx={{ display: 'block', mx: 'auto', my: 3 }} />}
+            {listed.length > 0 &&
+                <>
+                    <Box role="group" aria-label="Show" sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 2.5 }}>
+                        <FilterChip value={undefined} label={`All ${listed.length}`} active={!picked} onPick={setPicked} />
+                        {GROUPS.map(({ group, name }) => <FilterChip key={group} value={group} label={`${name} ${counts[group]}`} active={picked === group} onPick={setPicked} />)}
+                    </Box>
+                    <Box component="details" sx={{ mb: 3, '& summary': { width: 'fit-content', color: 'primary.main', cursor: 'pointer' } }}>
+                        <summary>
+                            What the labels mean
+                        </summary>
+                        {LABELS.map(([label, text]) => <Typography key={label} variant="body2" sx={{ mt: 1, maxWidth: 680, color: 'text.secondary' }}><strong>{label}</strong>: {text}</Typography>)}
+                    </Box>
+                </>
+            }
+            {!!list && listed.length === 0 && <NothingListed hidden={hidden} onReveal={onRevealHidden} />}
+            {listed.length > 0 && shown.length === 0 &&
+                <Alert severity="success" action={<Button color="inherit" size="small" onClick={onShowAll}>Show all</Button>}>
+                    <AlertTitle>{none}</AlertTitle>
+                    {listed.length} other {plural(listed.length, 'album is', 'albums are')} still in the list.
                 </Alert>
-            )}
-            {!!data && albums.length === 0 && (!showDismissed && data.dismissed > 0 ? (
-                <Alert severity="info">
-                    No albums to show: {data.dismissed} dismissed album{data.dismissed === 1 ? ' is' : 's are'} hidden.
-                </Alert>
-            ) : (
-                <Alert severity="success">
-                    Every album the Lidarr sync looked up was found in MusicBrainz. Albums it cannot map are listed here after the next Lidarr sync.
-                </Alert>
-            ))}
-            {albums.map(album => (
-                <UnmappedAlbumRow
-                    key={album.spotify_album_id}
-                    album={album}
-                    fetchedAt={fetchedAt}
-                    busy={busy.has(album.spotify_album_id)}
-                    result={results.get(album.spotify_album_id)}
-                    onRetry={onRetry}
-                    onDismiss={onDismiss}
-                />
-            ))}
-        </Box>
+            }
+            {shown.length > 0 &&
+                <Paper variant="outlined" component="ul" sx={{ m: 0, p: 0, listStyle: 'none', '& > li:first-of-type': { borderTop: 0 } }}>
+                    {shown.map(({ album, state }) => <UnmappedAlbumRow key={album.spotify_album_id} album={album} state={state} result={resultOf(album)} busy={busy[album.spotify_album_id]} onAct={act} />)}
+                </Paper>
+            }
+        </>
     );
 }

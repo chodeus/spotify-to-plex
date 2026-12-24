@@ -13,10 +13,7 @@ import { isSyncRunning } from '@spotify-to-plex/shared-utils/utils/syncLock';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
 
-/**
- * One part of the sync: whether it is set up, whether the nightly sync includes it, whether it runs now, its last run,
- * and what that left undone although it went to its end.
- */
+/** One part of the sync; problem: what its last run left undone although it went to its end. */
 export type SyncPart = { ready: boolean; auto: boolean; running: boolean; run?: SyncTypeLog; problem?: string };
 export type SyncPartsResponse = Record<SyncType, SyncPart>;
 

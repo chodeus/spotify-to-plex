@@ -47,6 +47,21 @@ describe('recordAwaitingLidarr', () => {
         expect(recordAwaitingLidarr(waiting, deathwish, 300)[ID]).toMatchObject({ found_in_musicbrainz: 200, last_checked: 300 });
     });
 
+    it('counts the wait for Lidarr from when the album came to wait for it', () => {
+        const waiting = recordAwaitingLidarr(recordUnmapped({}, deathwish, 100), deathwish, 200);
+        expect(recordAwaitingLidarr(waiting, deathwish, 300)[ID]?.waiting_since).toBe(200);
+
+        // Its status was set after it was in MusicBrainz for a while
+        const noStatus = recordListing(waiting, deathwish, { stage: 'release_status', releases_without_status: ['rel-1'] }, 400);
+        expect(noStatus[ID]).not.toHaveProperty('waiting_since');
+        expect(recordAwaitingLidarr(noStatus, deathwish, 500)[ID]).toMatchObject({ found_in_musicbrainz: 200, waiting_since: 500 });
+    });
+
+    it('does not restart the wait of an album listed before it was kept', () => {
+        const { waiting_since: _none, ...old } = recordAwaitingLidarr({}, deathwish, 200)[ID]!;
+        expect(recordAwaitingLidarr({ [ID]: old }, deathwish, 300)[ID]).not.toHaveProperty('waiting_since');
+    });
+
     it('moves back and drops the stamp should MusicBrainz lose the album', () => {
         const back = recordUnmapped(recordAwaitingLidarr({}, deathwish, 200), deathwish, 300);
         expect(back[ID]?.stage).toBe('musicbrainz');
