@@ -1,4 +1,5 @@
 import { search as musicSearch } from "@spotify-to-plex/music-search/functions/search";
+import { failedMark } from "@spotify-to-plex/music-search/utils/failedMark";
 import { filterOutWords } from "@spotify-to-plex/music-search/utils/filterOutWords";
 import type { Track } from "@spotify-to-plex/music-search/types/Track";
 import type { SlskdMusicSearchApproach } from "../types/SlskdMusicSearchApproach";
@@ -44,6 +45,8 @@ export async function newTrackSearch(approaches: SlskdMusicSearchApproach[], sea
 
     const allQueries: SearchQuery[] = [];
     let finalResult: SlskdTrack[] = [];
+    // A search slskd did not run might have found the track, so an empty result then says nothing
+    let errored = false;
 
     for (const approach of approaches) {
         if (finalResult.length > 0 && !analyze)
@@ -59,6 +62,9 @@ export async function newTrackSearch(approaches: SlskdMusicSearchApproach[], sea
                 analyze,
                 executedQueries
             );
+
+            if (!searchResult)
+                errored = true;
 
             if (!searchResult || searchResult.skipped)
                 continue;
@@ -81,7 +87,8 @@ export async function newTrackSearch(approaches: SlskdMusicSearchApproach[], sea
         title,
         album: album || '',
         queries: allQueries,
-        result: finalResult
+        result: finalResult,
+        ...failedMark(errored, finalResult, analyze)
     };
 }
 
@@ -144,7 +151,9 @@ async function performApproachSearch(approach: SlskdMusicSearchApproach, searchP
     const queries: SearchQuery[] = [];
     let searchResult: SlskdTrack[] = [];
 
-    const { id: approachId, trim, filtered, ignoreQuotes: removeQuotes } = approach;
+    const { id: approachId, trim, filtered, ignoreQuotes } = approach;
+    // ignoreQuotes is the older name of removeQuotes, which wins
+    const { removeQuotes = ignoreQuotes } = approach;
 
     const searchArtist = filterOutWords(artist.toLowerCase(), config.textProcessing, filtered, trim, removeQuotes);
     const searchAlbum = filterOutWords(album.toLowerCase(), config.textProcessing, filtered, trim, removeQuotes);

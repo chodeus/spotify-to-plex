@@ -48,8 +48,8 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 const searchResponse = await search(slskdConfig, searchItems);
 
                 res.status(200).json(searchResponse);
-            } catch (_error) {
-                res.status(500).json({ error: 'Failed to search music' });
+            } catch (error) {
+                res.status(500).json({ error: error instanceof Error ? error.message : 'Failed to search music' });
             }
         })
 

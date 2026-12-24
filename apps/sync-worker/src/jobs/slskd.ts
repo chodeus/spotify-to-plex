@@ -22,6 +22,14 @@ export async function syncSlskd() {
     return runExclusive('slskd', () => runSlskd());
 }
 
+async function answeredSearch(...search: Parameters<typeof newTrackSearch>) {
+    const result = await newTrackSearch(...search);
+    if (result.failed)
+        throw new Error('SLSKD did not answer every search');
+
+    return result;
+}
+
 async function runSlskd() {
     console.log('Starting SLSKD sync...');
 
@@ -133,7 +141,7 @@ async function runSlskd() {
                 console.log(`🔍 Searching for: ${track.artist_name} - ${track.track_name}`);
 
                 // Use the new search package with progressive fallback
-                const searchResult = await newTrackSearch(
+                const searchResult = await answeredSearch(
                     searchApproaches,
                     {
                         id: trackKey,

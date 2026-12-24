@@ -8,6 +8,8 @@ export async function getAlbumTracks(id: string, countryCode = "NL") {
     const searchResults = await getAlbumTracksIds(id);
 
     let results: TidalTrack[] = []
+    // Whether Tidal answered for every page
+    let complete = true;
     /////////////////////////////////////
     // Paginated loading of tracks
     /////////////////////////////////////
@@ -22,10 +24,13 @@ export async function getAlbumTracks(id: string, countryCode = "NL") {
         try {
             const result = await getTrackByIds(tracksToLoad, countryCode);
             results = results.concat(result);
-        } catch (_e) { }
+        } catch (_e) {
+            complete = false;
+        }
+
         curPage++;
     }
 
-    return results;
+    return { results, complete };
 
 }
