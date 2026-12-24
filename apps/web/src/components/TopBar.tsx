@@ -67,7 +67,7 @@ export default function TopBar() {
         };
         const load = () => {
             errorBoundary(async () => {
-                const { data } = await axios.get<{ problem?: string }>('/api/sync/status', { signal: controller.signal });
+                const { data } = await axios.get<{ problem?: string }>('/api/sync/status', { signal: controller.signal, timeout: STATUS_EVERY_MS / 2 });
                 show(data.problem);
             }, (error: unknown) => {
                 if (!axios.isCancel(error))
