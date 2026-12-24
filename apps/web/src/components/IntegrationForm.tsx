@@ -1,8 +1,9 @@
 import type { useIntegration } from "@/hooks/useIntegration";
-import { Alert, AlertTitle, Box, Button, CircularProgress, Divider } from "@mui/material";
+import { Alert, AlertTitle, Box, Button, Divider } from "@mui/material";
 import type { ReactNode } from "react";
 import Choice from "./Choice";
 import SettingsLayout from "./layouts/SettingsLayout";
+import SettingsUnread from "./SettingsUnread";
 
 const GUIDES = 'https://github.com/chodeus/spotify-to-plex/blob/main/docs/integrations';
 
@@ -34,11 +35,7 @@ export default function IntegrationForm({ page, sends, about, integration, onEna
     if (!settings || hasKey === undefined)
         return (
             <SettingsLayout page={page}>
-                {failed
-                    ? <Alert severity="error" action={<Button color="inherit" size="small" onClick={reload}>Try again</Button>}>
-                        The settings could not be read
-                    </Alert>
-                    : <CircularProgress sx={{ display: 'block', mx: 'auto', my: 3 }} />}
+                <SettingsUnread failed={failed} onRetry={reload} />
             </SettingsLayout>
         );
 

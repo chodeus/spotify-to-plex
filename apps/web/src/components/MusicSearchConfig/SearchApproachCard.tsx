@@ -1,70 +1,53 @@
-import { Box, Paper, TextField, FormControlLabel, Checkbox, IconButton, Typography } from '@mui/material';
-import { Delete as DeleteIcon } from '@mui/icons-material';
-import { useCallback } from 'react';
+import type { SearchApproachConfig } from '@spotify-to-plex/music-search/types/SearchApproachConfig';
+import { DeleteOutlined } from '@mui/icons-material';
+import { Box, Checkbox, FormControlLabel, IconButton, Paper, TextField, Tooltip } from '@mui/material';
+import { type ChangeEvent, useCallback } from 'react';
 
-type SearchApproachConfig = {
-    id: string;
-    filtered?: boolean;
-    trim?: boolean;
-    removeQuotes?: boolean;
-};
+const STEPS = [
+    { flag: 'filtered', name: 'Remove filter words' },
+    { flag: 'trim', name: 'Cut at separators' },
+    { flag: 'removeQuotes', name: 'Remove quotes' }
+] as const;
 
-type SearchApproachCardProps = {
-    readonly approach: SearchApproachConfig;
-    readonly onChange: (approach: SearchApproachConfig) => void;
-    readonly onDelete: () => void;
-    readonly disabled?: boolean;
-};
+type Props = {
+    readonly approach: SearchApproachConfig
+    readonly index: number
+    /** The only one left has to stay: a sync cannot search without one */
+    readonly only: boolean
+    /** Without an approach: it is removed */
+    readonly onChange: (index: number, approach?: SearchApproachConfig) => void
+}
 
-export default function SearchApproachCard({ 
-    approach, 
-    onChange, 
-    onDelete, 
-    disabled = false 
-}: SearchApproachCardProps) {
-    const handleIdChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-        onChange({ ...approach, id: e.target.value });
-    }, [approach, onChange]);
-
-    const handleCheckboxChange = useCallback((field: 'filtered' | 'trim' | 'removeQuotes') => {
-        return (e: React.ChangeEvent<HTMLInputElement>) => {
-            const newApproach = { ...approach };
-            if (e.target.checked) {
-                newApproach[field] = true;
-            } else {
-                const { [field]: _, ...rest } = newApproach;
-                onChange(rest);
-
-                return;
-            }
-
-            onChange(newApproach);
-        };
-    }, [approach, onChange]);
+/** One way to search: its name, and what is done to a song's names before it. */
+export default function SearchApproachCard({ approach, index, only, onChange }: Props) {
+    // ignoreQuotes is the older name of removeQuotes, which wins
+    const steps = { removeQuotes: approach.ignoreQuotes, ...approach };
+    const onNameChange = useCallback((e: ChangeEvent<HTMLInputElement>) => onChange(index, { ...approach, id: e.target.value }), [approach, index, onChange]);
+    const onStepChange = useCallback((e: ChangeEvent<HTMLInputElement>) => onChange(index, { ...approach, [e.target.name]: e.target.checked }), [approach, index, onChange]);
+    const onRemove = useCallback(() => onChange(index), [index, onChange]);
 
     return (
-        <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Paper variant="outlined" component="li" sx={{ display: 'flex', alignItems: 'center', gap: 1, py: 1.75, pl: 2, pr: 1, bgcolor: '#121212' }}>
+            <Box sx={{ flex: 1, display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 24px' }}>
                 <TextField
-                    label="Approach ID"
-                    value={approach.id}
-                    onChange={handleIdChange}
+                    label="Name"
                     size="small"
-                    disabled={disabled}
-                    sx={{ flexGrow: 1, mr: 2 }}
-                    required
-                />
-                <IconButton onClick={onDelete} disabled={disabled} size="small" color="error" title="Delete approach">
-                    <DeleteIcon fontSize="small" />
-                </IconButton>
+                    autoFocus={!approach.id}
+                    value={approach.id}
+                    onChange={onNameChange}
+                    slotProps={{ inputLabel: { shrink: true }, htmlInput: { required: true } }}
+                    sx={{ flex: '1 1 200px' }} />
+                <Box sx={{ flex: '2 1 380px' }}>
+                    {STEPS.map(({ flag, name }) => (
+                        <FormControlLabel key={flag} control={<Checkbox name={flag} size="small" checked={!!steps[flag]} onChange={onStepChange} />} label={name} />
+                    ))}
+                </Box>
             </Box>
-
-            <Box sx={{ display: 'flex', gap: 3, flexWrap: 'wrap' }}>
-                <FormControlLabel control={<Checkbox checked={!!approach.filtered} onChange={handleCheckboxChange('filtered')} disabled={disabled} size="small" />} label={<Box><Typography variant="body2">Filtered</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>Remove filter words</Typography></Box>} />
-                <FormControlLabel control={<Checkbox checked={!!approach.trim} onChange={handleCheckboxChange('trim')} disabled={disabled} size="small" />} label={<Box><Typography variant="body2">Trim</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>Cut at separators</Typography></Box>} />
-                {/* eslint-disable-next-line custom/jsx-multiline-children */}
-                <FormControlLabel control={<Checkbox checked={!!approach.removeQuotes} onChange={handleCheckboxChange('removeQuotes')} disabled={disabled} size="small" />} label={<Box><Typography variant="body2">Remove Quotes</Typography><Typography variant="caption" sx={{ color: "text.secondary" }}>Remove quote characters</Typography></Box>} />
-            </Box>
+            <Tooltip title={only ? 'A sync cannot search without one' : ''}>
+                <span>
+                    <IconButton aria-label={`Remove ${approach.id || 'this approach'}`} disabled={only} onClick={onRemove}><DeleteOutlined /></IconButton>
+                </span>
+            </Tooltip>
         </Paper>
     );
 }

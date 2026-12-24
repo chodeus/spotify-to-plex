@@ -1,49 +1,20 @@
-import React, { useCallback } from 'react';
 import { Chip } from '@mui/material';
+import type { MouseEvent } from 'react';
 
-type AddPillProps = {
-    readonly onClick?: () => void;
-    readonly disabled?: boolean;
-    readonly label?: string;
-};
+type Props = {
+    readonly label: string
+    readonly onClick: (e: MouseEvent<HTMLElement>) => void
+}
 
-const AddPill: React.FC<AddPillProps> = ({
-    onClick,
-    disabled = false,
-    label = '+ Add Field'
-}) => {
-    const handleClick = useCallback(() => {
-        if (!!onClick && !disabled) {
-            onClick();
-        }
-    }, [onClick, disabled]);
-
+/** Adds a comparison to a rule. */
+export default function AddPill({ label, onClick }: Props) {
     return (
         <Chip
-            label={label}
-            clickable={!!onClick && !disabled}
-            disabled={disabled}
-            onClick={handleClick}
             variant="outlined"
-            size="small"
-            sx={{
-                mr: 1,
-                mb: 0.5,
-                borderStyle: 'dashed',
-                borderColor: 'grey.400',
-                color: 'text.secondary',
-                fontSize: '0.75rem',
-                '&:hover:not(.Mui-disabled)': {
-                    borderColor: 'primary.main',
-                    color: 'primary.main'
-                },
-                '&.Mui-disabled': {
-                    borderColor: 'grey.300',
-                    color: 'grey.400'
-                }
-            }}
-        />
+            aria-label={label}
+            aria-haspopup="dialog"
+            label="+ Add"
+            onClick={onClick}
+            sx={{ height: 36, borderRadius: 4.5, border: '1px dashed #6a6a6a', color: 'text.secondary', fontSize: 15 }} />
     );
-};
-
-export default AddPill;
+}

@@ -1,46 +1,23 @@
-import React, { useCallback } from 'react';
+import { pillText } from '@/helpers/matchFilterNames';
+import type { Pill } from '@/types/MatchFilterTypes';
 import { Chip } from '@mui/material';
-import type { FieldType } from '../../types/MatchFilterTypes';
+import type { MouseEvent } from 'react';
 
-type FieldPillProps = {
-    readonly field: FieldType;
-    readonly isConfigured?: boolean;
-    readonly onClick?: (field: FieldType) => void;
-    readonly disabled?: boolean;
-    readonly displayText?: string;
-};
+type Props = {
+    readonly pill: Pill
+    readonly index: number
+    readonly onClick: (e: MouseEvent<HTMLElement>) => void
+}
 
-const FieldPill: React.FC<FieldPillProps> = ({
-    field,
-    isConfigured = false,
-    onClick,
-    disabled = false,
-    displayText
-}) => {
-    const handleClick = useCallback(() => {
-        if (!!onClick && !disabled) {
-            onClick(field);
-        }
-    }, [onClick, field, disabled]);
-
+/** One comparison of a rule, which opens the ways to compare; its place in the rule is in data-index. */
+export default function FieldPill({ pill, index, onClick }: Props) {
     return (
         <Chip
-            label={displayText || field}
-            clickable={!!onClick && !disabled}
-            disabled={disabled}
-            onClick={handleClick}
-            variant={isConfigured ? 'filled' : 'outlined'}
-            color={isConfigured ? 'primary' : 'default'}
-            size="small"
-            sx={{
-                mr: 1,
-                mb: 0.5,
-                fontFamily: 'monospace',
-                fontSize: '0.75rem',
-                cursor: !onClick || disabled ? 'default' : 'pointer'
-            }}
-        />
+            variant="outlined"
+            data-index={index}
+            aria-haspopup="dialog"
+            label={pillText(pill)}
+            onClick={onClick}
+            sx={{ height: 36, borderRadius: 4.5, borderColor: pill.operation ? '#6b5514' : 'error.light', bgcolor: '#2e270f', fontSize: 15 }} />
     );
-};
-
-export default FieldPill;
+}

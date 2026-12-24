@@ -60,20 +60,6 @@ const theme = createTheme({
                 placement: "top",
             }
         },
-        MuiTabs: {
-            styleOverrides: {
-                root: {
-                    backgroundColor: 'transparent'
-                }
-            }
-        },
-        MuiTab: {
-            styleOverrides: {
-                root: {
-                    backgroundColor: 'rgba(0, 0, 0, 0.1)',
-                }
-            }
-        },
         MuiButton: {
             defaultProps: {
                 variant: 'outlined'
