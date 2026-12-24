@@ -64,7 +64,7 @@ Text Processing and Search Approaches are left at their defaults.
 
 ## Analyzing Unmatched Tracks
 
-When a song is not getting matched, you can analyze the track under **Settings → Matching settings → Test Configuration**.
+When a song is not getting matched, you can analyze the track under **Settings → Test a song**.
 
 ![Track Analyzer](assets/images/track_analyzer.jpg)
 
