@@ -22,6 +22,7 @@ const NO_LINK_READ = "No playlist or album link could be read from this. A spoti
 const NO_APPLE_MUSIC_PLAYLIST_READ = "No playlist could be read from this Apple Music link. Expected a public playlist's link with its storefront and its id, like https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb From Apple Music, an album, a song, an artist or a playlist in your own library cannot be added.";
 
 type Refusal = { refused: string };
+type Found = { item: SavedItem; first_tracks?: number };
 
 /** The answer to an added item: every saved item, the new one first. first_tracks: how many tracks its source lists, when that is not all of them. */
 export type AddedItemResponse = { items: SavedItem[]; first_tracks?: number };
@@ -38,7 +39,7 @@ async function spotifyData(uri: string) {
 }
 
 /** The item to save for a pasted Spotify, ListenBrainz or Apple Music link, read from its source; a refusal says why there is none. */
-async function linkedItem(text: string): Promise<{ item: SavedItem; first_tracks?: number } | Refusal> {
+async function linkedItem(text: string): Promise<Found | Refusal> {
     const uri = toSourceUri(text);
     if (!uri)
         return { refused: isAppleMusicLink(text) ? NO_APPLE_MUSIC_PLAYLIST_READ : NO_LINK_READ };
@@ -53,6 +54,52 @@ async function linkedItem(text: string): Promise<{ item: SavedItem; first_tracks
     const type = data.type === 'spotify-album' ? 'spotify-album' : 'spotify-playlist';
 
     return { item: { type, uri, id, title, image }, first_tracks: external?.first_tracks };
+}
+
+/** The item to save for a Plex library path; a refusal says why there is none. */
+async function plexItem(path: string): Promise<Found | Refusal> {
+    const { token, uri } = await getSettings();
+    if (!token || !uri)
+        return { refused: "Plex not configured" };
+
+    const metaData = await getById({ uri, token, musicSearchConfig: await getMusicSearchConfig() }, path);
+    if (!metaData)
+        return { refused: "Could not find data to save" };
+
+    const { id, guid, title, image } = metaData;
+
+    return { item: { type: 'plex-media', uri: id, id: guid, title, image: `/api/plex/image?path=${encodeURIComponent(image)}` } };
+}
+
+/** The item to save for {username}:liked, a connected account's Liked Songs; a refusal says why there is none. */
+function likedItem(text: string, label: unknown): Found | Refusal {
+    const [username, liked, ...rest] = text.split(':');
+    if (rest.length > 0 || liked?.toLowerCase() !== 'liked')
+        return { refused: "Invalid format. Expected: {username}:liked" };
+
+    if (!username)
+        return { refused: "Username cannot be empty. Expected: {username}:liked" };
+
+    const credentialsPath = join(getStorageDir(), 'spotify.json');
+    if (!existsSync(credentialsPath))
+        return { refused: "No Spotify users are currently connected. Please connect a Spotify account first." };
+
+    const users: SpotifyCredentials[] = JSON.parse(readFileSync(credentialsPath, 'utf8'));
+    const matched = users.find(({ user }) => user.name.toLowerCase() === username.toLowerCase());
+    if (!matched)
+        return { refused: `Username "${username}" not found. Available usernames: ${users.map(({ user }) => user.name).join(', ')}` };
+
+    const { id } = matched.user;
+    const title = typeof label === 'string' && label.trim() ? label : 'Liked Songs';
+
+    return { item: { type: 'spotify-playlist', uri: `spotify:liked:${id}`, id: `liked-${id}`, title, image: '' } };
+}
+
+async function itemFor(query: string, label: unknown) {
+    if (query.startsWith('/library'))
+        return plexItem(query);
+
+    return query.includes(':liked') ? likedItem(query, label) : linkedItem(query);
 }
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
@@ -85,93 +132,23 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 if (!query)
                     return res.status(400).json({ error: "Search query missing" })
 
-                let savedItem: SavedItem | null = null;
-                let firstTracks: number | undefined;
-                if (query.startsWith('/library')) {
-                    const settings = await getSettings();
+                const found = await itemFor(query, label);
+                if ('refused' in found)
+                    return res.status(400).json({ error: found.refused });
 
-                    if (!settings.token || !settings.uri)
-                        return res.status(400).json({ error: "Plex not configured" });
+                const { item: savedItem, first_tracks: firstTracks } = found;
+                // A Plex item is only shown on dashboards: it has no Spotify account, and no job syncs it to Plex
+                if (savedItem.type !== 'plex-media') {
+                    if (typeof user_id === 'string')
+                        savedItem.user = user_id;
 
-                    const musicSearchConfig = await getMusicSearchConfig();
+                    if (typeof label === 'string')
+                        savedItem.label = label;
 
-                    const plexConfig = {
-                        uri: settings.uri,
-                        token: settings.token,
-                        musicSearchConfig
-                    };
-
-                    const metaData = await getById(plexConfig, query)
-                    if (metaData)
-                        savedItem = { type: 'plex-media', uri: metaData.id, id: metaData.guid, title: metaData.title, image: `/api/plex/image?path=${encodeURIComponent(metaData.image)}` }
-                } else if (query.includes(':liked')) {
-                    // Handle {username}:liked pattern
-                    const parts = query.split(':');
-
-                    // Validate format is exactly {username}:liked
-                    if (parts.length !== 2 || parts[1]?.toLowerCase() !== 'liked') 
-                        return res.status(400).json({ error: "Invalid format. Expected: {username}:liked" });
-
-                    const [username] = parts;
-                    if (!username) 
-                        return res.status(400).json({ error: "Username cannot be empty. Expected: {username}:liked" });
-
-                    // Load spotify.json to validate username
-                    const credentialsPath = join(getStorageDir(), 'spotify.json');
-                    if (!existsSync(credentialsPath)) 
-                        return res.status(400).json({ error: "No Spotify users are currently connected. Please connect a Spotify account first." });
-
-                    const users: SpotifyCredentials[] = JSON.parse(readFileSync(credentialsPath, 'utf8'));
-
-                    // Find user by name (case-insensitive)
-                    const matchedUser = users.find(cred =>
-                        cred.user.name.toLowerCase() === username.toLowerCase()
-                    );
-
-                    if (!matchedUser) {
-                        const availableUsernames = users.map(cred => cred.user.name).join(', ');
-
-                        return res.status(400).json({
-                            error: `Username "${username}" not found. Available usernames: ${availableUsernames}`
-                        });
+                    if (sync === true) {
+                        savedItem.sync = true;
+                        savedItem.sync_interval = DEFAULT_SYNC_DAYS;
                     }
-
-                    // Create SavedItem with synthetic URI
-                    const userId = matchedUser.user.id;
-                    savedItem = {
-                        type: 'spotify-playlist',
-                        uri: `spotify:liked:${userId}`,
-                        id: `liked-${userId}`,
-                        title: typeof label === 'string' && label.trim() ? label : 'Liked Songs',
-                        image: ''
-                    };
-
-                    if (typeof user_id === 'string')
-                        savedItem.user = user_id;
-
-                    if (typeof label === 'string')
-                        savedItem.label = label;
-                } else {
-                    const linked = await linkedItem(query);
-                    if ('refused' in linked)
-                        return res.status(400).json({ error: linked.refused });
-
-                    savedItem = linked.item;
-                    firstTracks = linked.first_tracks;
-                    if (typeof user_id === 'string')
-                        savedItem.user = user_id;
-
-                    if (typeof label === 'string')
-                        savedItem.label = label;
-                }
-
-                if (!savedItem)
-                    return res.status(400).json({ error: "Could not find data to save" })
-
-                // A Plex item is only shown on dashboards: no job syncs it to Plex
-                if (sync === true && savedItem.type !== 'plex-media') {
-                    savedItem.sync = true;
-                    savedItem.sync_interval = DEFAULT_SYNC_DAYS;
                 }
 
                 const savedItemsPath = join(getStorageDir(), 'spotify_saved_items.json')

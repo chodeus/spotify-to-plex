@@ -16,6 +16,7 @@ type Props = {
 }
 
 const KINDS: Record<SavedItem['type'], string> = { 'spotify-playlist': 'Playlist', 'spotify-album': 'Album', 'plex-media': 'Plex item' };
+const DIFFERS = 'Differs between them';
 const TARGETS: Record<NonNullable<ItemSettings['plex_target']>, { name: string; about?: string }> = {
     playlist: { name: 'Playlist' },
     collection: { name: 'Collection', about: 'Belongs to the music library, not to one Plex user. Lists its songs by title.' },
@@ -27,6 +28,46 @@ function Labelled({ name, about }: { readonly name: string; readonly about?: str
         <>
             {name}
             {!!about && <Typography variant="body2" color="textSecondary">{about}</Typography>}
+        </>
+    );
+}
+
+type SyncFieldsProps = {
+    readonly settings: ItemSettings
+    readonly before: ItemSettings
+    readonly playlists: boolean
+    readonly daysProblem?: string
+    readonly change: (changed: ItemSettings) => void
+}
+
+function SyncFields({ settings, before, playlists, daysProblem, change }: SyncFieldsProps) {
+    const onSyncChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ sync: e.target.checked }), [change]);
+    const onDaysChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ sync_interval: typed(before.sync_interval, e.target.value) }), [before, change]);
+    const onTargetChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ plex_target: PLEX_TARGETS.find(target => target === e.target.value) }), [change]);
+
+    return (
+        <>
+            <Divider />
+            <FormControlLabel control={<Checkbox checked={!!settings.sync} indeterminate={settings.sync===undefined} onChange={onSyncChange} />} label={<Labelled name="Keep it in sync" about={playlists ? 'Reads the playlist again and changes the one in Plex.' : 'Reads it again and looks for its songs in Plex.'} />} />
+            {settings.sync !== false &&
+                <TextField
+                    label="Every how many days?"
+                    placeholder={settings.sync_interval === undefined ? DIFFERS : undefined}
+                    error={!!daysProblem}
+                    helperText={daysProblem}
+                    value={settings.sync_interval ?? ''}
+                    onChange={onDaysChange}
+                    slotProps={{ htmlInput: { inputMode: 'numeric' }, inputLabel: { shrink: true } }}
+                    sx={{ maxWidth: 240 }} />
+            }
+            {settings.sync !== false && !!playlists &&
+                <Box>
+                    <Typography id="plex-target">Create in Plex as</Typography>
+                    <RadioGroup aria-labelledby="plex-target" value={settings.plex_target ?? ''} onChange={onTargetChange}>
+                        {PLEX_TARGETS.map(target => <FormControlLabel key={target} value={target} control={<Radio />} label={<Labelled {...TARGETS[target]} />} />)}
+                    </RadioGroup>
+                </Box>
+            }
         </>
     );
 }
@@ -45,14 +86,10 @@ export default function ItemSettingsDialog(props: Props) {
     const syncable = items.every(item => item.type !== 'plex-media');
     const playlists = items.every(item => item.type === 'spotify-playlist');
     const mixed = !syncable && items.some(item => item.type !== 'plex-media');
-    const differs = (key: keyof ItemSettings) => settings[key] === undefined ? 'Differs between them' : undefined;
 
     const change = useCallback((changed: ItemSettings) => setSettings(current => ({ ...current, ...changed })), []);
     const onLabelChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ label: typed(before.label, e.target.value) }), [before, change]);
     const onLabelClick = useCallback((e: MouseEvent<HTMLElement>) => change({ label: e.currentTarget.dataset.label }), [change]);
-    const onSyncChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ sync: e.target.checked }), [change]);
-    const onDaysChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ sync_interval: typed(before.sync_interval, e.target.value) }), [before, change]);
-    const onTargetChange = useCallback((e: ChangeEvent<HTMLInputElement>) => change({ plex_target: PLEX_TARGETS.find(target => target === e.target.value) }), [change]);
 
     const onSubmit = useCallback((e: FormEvent) => {
         e.preventDefault();
@@ -73,7 +110,7 @@ export default function ItemSettingsDialog(props: Props) {
             <Box component="form" noValidate onSubmit={onSubmit} sx={{ display: 'contents' }}>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, overflowWrap: 'anywhere' }}>
                     <Typography color="textSecondary">{single ? `For ${single.title}.` : `A change applies to all ${items.length}. What you leave alone stays as it is on each.`}</Typography>
-                    <TextField label="Group" placeholder={differs('label') ?? 'No group'} helperText="Shown together on the Playlists page. Home Assistant (MQTT) only gets items that have a group." value={settings.label ?? ''} onChange={onLabelChange} slotProps={{ inputLabel: { shrink: true } }} />
+                    <TextField label="Group" placeholder={settings.label === undefined ? DIFFERS : 'No group'} helperText="Shown together on the Playlists page. Home Assistant (MQTT) only gets items that have a group." value={settings.label ?? ''} onChange={onLabelChange} slotProps={{ inputLabel: { shrink: true } }} />
                     {(labels.length > 0 || before.label === undefined) &&
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                             {before.label === undefined && <Chip variant="outlined" data-label="" onClick={onLabelClick} label="No group" />}
@@ -83,31 +120,7 @@ export default function ItemSettingsDialog(props: Props) {
                     {!!mixed && <Typography color="textSecondary">
                         To change the sync, leave the Plex items out of the selection.
                     </Typography>}
-                    {!!syncable &&
-                        <>
-                            <Divider />
-                            <FormControlLabel control={<Checkbox checked={!!settings.sync} indeterminate={settings.sync===undefined} onChange={onSyncChange} />} label={<Labelled name="Keep it in sync" about={playlists ? 'Reads the playlist again and changes the one in Plex.' : 'Reads it again and looks for its songs in Plex.'} />} />
-                            {settings.sync !== false &&
-                                <TextField
-                                    label="Every how many days?"
-                                    placeholder={differs('sync_interval')}
-                                    error={!!daysProblem}
-                                    helperText={daysProblem}
-                                    value={settings.sync_interval ?? ''}
-                                    onChange={onDaysChange}
-                                    slotProps={{ htmlInput: { inputMode: 'numeric' }, inputLabel: { shrink: true } }}
-                                    sx={{ maxWidth: 240 }} />
-                            }
-                        </>
-                    }
-                    {settings.sync !== false && !!playlists &&
-                        <Box>
-                            <Typography id="plex-target">Create in Plex as</Typography>
-                            <RadioGroup aria-labelledby="plex-target" value={settings.plex_target ?? ''} onChange={onTargetChange}>
-                                {PLEX_TARGETS.map(target => <FormControlLabel key={target} value={target} control={<Radio />} label={<Labelled {...TARGETS[target]} />} />)}
-                            </RadioGroup>
-                        </Box>
-                    }
+                    {!!syncable && <SyncFields settings={settings} before={before} playlists={playlists} daysProblem={daysProblem} change={change} />}
                 </DialogContent>
                 <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2.5 }}>
                     <Button type="submit" variant="contained" loading={saving} disabled={!!daysProblem}>Save</Button>

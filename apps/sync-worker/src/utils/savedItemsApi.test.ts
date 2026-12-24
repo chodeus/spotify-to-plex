@@ -142,6 +142,34 @@ describe('/api/saved-items title', () => {
     });
 });
 
+describe('POST /api/saved-items liked songs', () => {
+    it.each([
+        ['faye:liked:songs', 'Invalid format. Expected: {username}:liked'],
+        ['faye:likedsongs', 'Invalid format. Expected: {username}:liked'],
+        [':liked', 'Username cannot be empty. Expected: {username}:liked'],
+        ['finn:liked', 'Username "finn" not found. Available usernames: Faye, Gus']
+    ])('refuses %s and saves nothing', async (search, error) => {
+        write('spotify_saved_items.json', [SAVED]);
+        write('spotify.json', [{ user: { id: 'u1', name: 'Faye' } }, { user: { id: 'u2', name: 'Gus' } }]);
+
+        expect(await call('POST', { search })).toEqual({ status: 400, json: { error } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED]);
+    });
+
+    it('asks for a connected account when there is none', async () => {
+        expect(await call('POST', { search: 'faye:liked' })).toEqual({ status: 400, json: { error: 'No Spotify users are currently connected. Please connect a Spotify account first.' } });
+    });
+
+    it('saves them with the user, the group and the sync they were added with', async () => {
+        write('spotify_saved_items.json', []);
+        write('spotify.json', [{ user: { id: 'u1', name: 'Faye' } }]);
+
+        await call('POST', { search: 'FAYE:liked', user_id: 'u1', label: 'Mine', sync: true });
+
+        expect(read('spotify_saved_items.json')).toEqual([{ type: 'spotify-playlist', uri: 'spotify:liked:u1', id: 'liked-u1', title: 'Mine', image: '', user: 'u1', label: 'Mine', sync: true, sync_interval: '2' }]);
+    });
+});
+
 describe('POST /api/saved-items search', () => {
     it.each(['', '   '])('refuses a blank search (%j) and saves nothing', async search => {
         const { status, json } = await call('POST', { search });
@@ -275,11 +303,11 @@ describe('POST /api/saved-items link', () => {
         expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'spotify-album', uri: 'spotify:album:a2', id: 'a2', title: 'Album', image: 'cover.jpg', user: 'u1', label: 'Rock' });
     });
 
-    it('saves an item in Plex with no automatic sync, also when the box asks for it', async () => {
+    it('saves an item in Plex with no account, group or automatic sync, also when they are sent with it', async () => {
         write('plex.json', { uri: 'http://plex.test:32400', token: 'token', id: 'machine' });
         listenBrainz.mockResolvedValue({ data: { MediaContainer: { size: 1, Metadata: [{ key: '/library/metadata/12345', guid: 'plex://album/1', title: 'Sempiternal', thumb: '/library/metadata/12345/thumb/1' }] } } });
 
-        const { status } = await call('POST', { search: '/library/metadata/12345', sync: true, sync_interval: '2' });
+        const { status } = await call('POST', { search: '/library/metadata/12345', user_id: 'u1', label: 'Gym', sync: true });
 
         expect(status).toBe(200);
         expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'plex-media', uri: '/library/metadata/12345', id: 'plex://album/1', title: 'Sempiternal', image: expect.stringContaining('/api/plex/image') });
