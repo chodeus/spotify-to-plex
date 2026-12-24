@@ -1,4 +1,5 @@
 import type { Source } from "@spotify-to-plex/shared-utils/sources/sourceLinks";
+import { Box } from "@mui/material";
 
 const LOGOS: Record<Source, { src: string; name: string }> = {
     spotify: { src: '/img/spotify.png', name: 'Spotify' },
@@ -8,12 +9,22 @@ const LOGOS: Record<Source, { src: string; name: string }> = {
 
 type Props = {
     readonly source: Source
+    readonly size?: number
+    /** With the service's name in words beside the mark */
+    readonly named?: boolean
 }
 
 /** The mark of the service a playlist or a track comes from. */
 export default function SourceLogo(props: Props) {
-    const { source } = props;
+    const { source, size = 14, named = false } = props;
     const { src, name } = LOGOS[source];
+    if (!named)
+        return <img src={src} alt={name} title={name} width={size} height={size} style={{ flex: 'none', objectFit: 'contain' }} />;
 
-    return <img src={src} alt={name} title={name} width={14} height={14} />;
+    return (
+        <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap' }}>
+            <img src={src} alt="" width={size} height={size} style={{ flex: 'none', objectFit: 'contain' }} />
+            {name}
+        </Box>
+    );
 }

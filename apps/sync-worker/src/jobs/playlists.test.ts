@@ -203,6 +203,44 @@ describe('syncPlaylists intervals', () => {
     });
 });
 
+describe('syncPlaylists with an Apple Music playlist', () => {
+    const APPLE = 'pl.u-AbCd3fGh1Jk';
+    // A one-track playlist's page as music.apple.com serves it, cut to the fields the reader takes; the loader runs for real
+    const page = (rest = {}) => ({ data: `<script id="serialized-server-data">${JSON.stringify({ data: [{ data: { ...rest, sections: [
+        { itemKind: 'containerDetailHeaderLockup', items: [{ title: 'Dinner Mix', trackCount: 1 }] },
+        { itemKind: 'trackLockup', items: [{ title: 'Housewife', artistName: 'Tate McRae', contentDescriptor: { kind: 'song', identifiers: { storeAdamID: '6822497774' } } }] }
+    ] } }] })}</script>` });
+
+    it('syncs the listed tracks of a longer playlist and logs how many the page lists, until it lists them all', async () => {
+        const appleMusic = vi.spyOn(axios, 'get').mockResolvedValue(page({ nextIntent: { $kind: 'PlaylistPaginationIntent' } }));
+        enrol({ id: APPLE, interval: '0', uri: `applemusic:playlist:us:${APPLE}` });
+        const logged = () => JSON.parse(read('sync_log.json')).playlists.map(({ error, first_tracks: firstTracks }: { error?: string; first_tracks?: number }) => ({ error, firstTracks }));
+
+        await syncPlaylists(false);
+        expect(logged()).toEqual([{ error: undefined, firstTracks: 1 }]);
+        expect(JSON.parse(read('missing_tracks_slskd.json'))).toMatchObject([{ spotify_id: '6822497774', track_name: 'Housewife' }]);
+
+        appleMusic.mockResolvedValue(page());
+        await syncPlaylists(false);
+        expect(logged()).toEqual([{ error: undefined, firstTracks: undefined }]);
+        appleMusic.mockRestore();
+    });
+
+    it('drops the count of the sync before when the page cannot be read', async () => {
+        const appleMusic = vi.spyOn(axios, 'get').mockResolvedValue(page({ nextIntent: { $kind: 'PlaylistPaginationIntent' } }));
+        enrol({ id: APPLE, interval: '0', uri: `applemusic:playlist:us:${APPLE}` });
+        await syncPlaylists(false);
+
+        appleMusic.mockRejectedValue(new Error('down'));
+        await syncPlaylists(false);
+
+        const [entry] = JSON.parse(read('sync_log.json')).playlists;
+        expect(entry.error).toBeTruthy();
+        expect(entry.first_tracks).toBeUndefined();
+        appleMusic.mockRestore();
+    });
+});
+
 describe('syncPlaylists with a ListenBrainz playlist', () => {
     const LB = '7f3d1c2a-9b4e-4c1d-8a6f-2e5b9c0d4a71';
     const RECORDING = '863dd3b3-c525-427c-a0fb-faa75b1dde37';

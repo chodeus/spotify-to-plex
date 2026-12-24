@@ -2,7 +2,6 @@ import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { GetSpotifyUserResponse } from "@/pages/api/spotify/users";
 import { GetSpotifyAlbum } from "@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum";
 import { GetSpotifyPlaylist } from "@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist";
-import { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 import { Add, Check, Close } from "@mui/icons-material";
 import { Box, Button, CircularProgress, Dialog, DialogContent, DialogTitle, Divider, IconButton, Paper, TextField, Tooltip, Typography } from "@mui/material";
 import axios from "axios";
@@ -78,7 +77,7 @@ export default function UserItems(props: Props) {
                 // Add loading
                 setAddingItems(prev => [...prev, itemId])
 
-                await axios.post<SavedItem[]>(`/api/saved-items`, { search, user_id, label })
+                await axios.post(`/api/saved-items`, { search, user_id, label })
                 enqueueSnackbar(`Added ${item.title}`)
                 // Set added item to added
                 setItems(prev => prev.map(item => {

@@ -125,27 +125,36 @@ describe('getAppleMusicPlaylist', () => {
         await expect(getAppleMusicPlaylist('us', PLAYLIST)).rejects.toThrow(`Apple Music gave no title or song id for any of the 2 tracks of playlist ${PLAYLIST}`);
     });
 
-    it('refuses a playlist whose page says that more tracks follow it', async () => {
-        get.mockResolvedValue(playlistPage([housewife, animal], header, { nextIntent: more }));
+    it('gives the listed tracks of a playlist whose page says that more follow, and how many rows the page lists, a left-out one included', async () => {
+        get.mockResolvedValue(playlistPage([housewife, { ...solarEclipse, title: null }, animal], header, { nextIntent: more }));
 
-        await expect(getAppleMusicPlaylist('us', PLAYLIST)).rejects.toThrow(`Apple Music playlist ${PLAYLIST} is too long to read: its public page lists 2 of its tracks and leaves out the rest`);
+        const playlist = await getAppleMusicPlaylist('us', PLAYLIST);
+
+        expect(playlist.tracks.map(track => track.title)).toEqual(['Housewife', 'Animal']);
+        expect(playlist.first_tracks).toBe(3);
+        expect(vi.mocked(console.log).mock.calls).toContainEqual([`Apple Music's public page lists only the first 3 tracks of playlist ${PLAYLIST}`]);
     });
 
-    it('says when Apple counts more tracks than its page lists, and gives the listed ones', async () => {
+    it('says when Apple counts more tracks than its page lists with no more to follow, and gives the listed ones as the whole playlist', async () => {
         get.mockResolvedValue(playlistPage([housewife, animal]));
 
-        const { tracks } = await getAppleMusicPlaylist('us', PLAYLIST);
+        const playlist = await getAppleMusicPlaylist('us', PLAYLIST);
 
-        expect(tracks.map(track => track.title)).toEqual(['Housewife', 'Animal']);
+        expect(playlist.tracks.map(track => track.title)).toEqual(['Housewife', 'Animal']);
+        expect(playlist).not.toHaveProperty('first_tracks');
         expect(vi.mocked(console.log).mock.calls).toEqual([[`Apple Music counts 3 tracks in playlist ${PLAYLIST}, and its page lists 2`]]);
     });
 
-    it('gives an emptied playlist with no tracks, and fails for a page that lists none of the tracks Apple counts', async () => {
+    it('gives an emptied playlist with no tracks, and fails for a page that lists none though Apple counts some or says that more follow', async () => {
         get.mockResolvedValue(playlistPage([], { ...header, trackCount: 0 }));
         await expect(getAppleMusicPlaylist('us', PLAYLIST)).resolves.toMatchObject({ title: 'Today’s Hits', tracks: [] });
 
+        const none = `Apple Music's page for playlist ${PLAYLIST} lists none of its tracks`;
         get.mockResolvedValue(playlistPage([]));
-        await expect(getAppleMusicPlaylist('us', PLAYLIST)).rejects.toThrow(`Apple Music counts 3 tracks in playlist ${PLAYLIST}, and its page lists 0`);
+        await expect(getAppleMusicPlaylist('us', PLAYLIST)).rejects.toThrow(none);
+
+        get.mockResolvedValue(playlistPage([], { ...header, trackCount: null }, { nextIntent: more }));
+        await expect(getAppleMusicPlaylist('us', PLAYLIST)).rejects.toThrow(none);
     });
 
     it.each([

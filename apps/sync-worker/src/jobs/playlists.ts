@@ -98,13 +98,16 @@ async function runPlaylists(force: boolean) {
                 //////////////////////////////////
                 // Another source's playlist needs no Spotify credentials. Its loader throws on a failed read,
                 // so only Spotify's can give no data below
-                const data = await loadExternalPlaylist(uri) ?? await loadSpotifyData(uri, user)
+                const external = await loadExternalPlaylist(uri)
+                const data = external ?? await loadSpotifyData(uri, user)
                 if (!data) {
                     logError(itemLog, `Spotify data could not be loaded`)
                     continue;
                 }
 
                 console.log(`---- Syncing ${data.title} ----`)
+                // Saved with the entry's outcome below
+                itemLog.first_tracks = external?.first_tracks
                 // A blank saved title would leave the playlist or collection with no readable name in Plex
                 const plexTitle = title?.trim() ? title : data.title
 

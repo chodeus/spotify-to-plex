@@ -84,6 +84,32 @@ const theme = createTheme({
                 }
             }
         },
+        MuiAlert: {
+            styleOverrides: {
+                root: {
+                    alignItems: 'center',
+                    border: '1px solid',
+                    color: '#d6d6d6',
+                    fontSize: 15,
+                    '&.MuiAlert-colorWarning': { backgroundColor: '#2e270f', borderColor: '#6b5514', '& .MuiAlert-icon': { color: '#edaf07' } },
+                    '&.MuiAlert-colorError': { backgroundColor: '#2c1a18', borderColor: '#7a3b36', '& .MuiAlert-icon': { color: '#ff9a8f' } },
+                    '&.MuiAlert-colorSuccess': { backgroundColor: '#16261b', borderColor: '#2f5a3d', '& .MuiAlert-icon': { color: '#7fd99a' } },
+                    '&.MuiAlert-colorInfo': { backgroundColor: '#15222c', borderColor: '#33566e', '& .MuiAlert-icon': { color: '#9cc7e6' } }
+                },
+                message: { minWidth: 0 },
+                action: { alignItems: 'center', paddingTop: 0 }
+            }
+        },
+        MuiAlertTitle: {
+            styleOverrides: {
+                root: { color: '#f4f4f4', fontSize: 16, fontWeight: 500, marginBottom: 2 }
+            }
+        },
+        MuiDialog: {
+            styleOverrides: {
+                paper: { backgroundColor: '#1f1f1f', backgroundImage: 'none', border: '1px solid #333333' }
+            }
+        },
         MuiModal: {
             styleOverrides: {
                 backdrop: {

@@ -5,6 +5,8 @@ export type SyncLog = {
     start: number;
     end?: number;
     error?: string;
+    /** Set when the source listed only the playlist's first tracks, the only ones the sync works with: how many it listed. */
+    first_tracks?: number;
 };
 
 export type SyncType = 'users' | 'albums' | 'playlists' | 'lidarr' | 'mqtt' | 'slskd';

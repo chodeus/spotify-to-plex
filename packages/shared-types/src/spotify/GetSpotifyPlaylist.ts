@@ -12,5 +12,7 @@ export type GetSpotifyPlaylist = {
     owner: string;
     /** Set for a playlist that comes from another source than Spotify. */
     source?: 'listenbrainz' | 'applemusic';
+    /** Set when the source lists only the playlist's first tracks: how many it lists. */
+    first_tracks?: number;
     tracks: Track[];
 };

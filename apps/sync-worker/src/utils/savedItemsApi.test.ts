@@ -5,6 +5,8 @@ import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
+// The real one starts writing its default files and does not wait for them, so they land after the test's folder is gone
+vi.mock('@spotify-to-plex/music-search/functions/getMusicSearchConfig', () => ({ getMusicSearchConfig: async () => ({}) }));
 vi.mock('@/helpers/plex/playlistWriteError', async () => import('../../../web/src/helpers/plex/playlistWriteError'));
 const { getSpotifyData } = vi.hoisted(() => ({ getSpotifyData: vi.fn() }));
 vi.mock('@spotify-to-plex/shared-utils/spotify/getSpotifyData', () => ({ getSpotifyData }));
@@ -144,7 +146,7 @@ describe('POST /api/saved-items search', () => {
 });
 
 describe('POST /api/saved-items link', () => {
-    const NO_LINK_READ = 'No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, a ListenBrainz playlist link like https://listenbrainz.org/playlist/..., or an Apple Music playlist link like https://music.apple.com/us/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.';
+    const NO_LINK_READ = 'No playlist or album link could be read from this. A spotify.link short link does not work: open it, and paste the address it leads to.';
     const NO_APPLE_MUSIC_PLAYLIST_READ = "No playlist could be read from this Apple Music link. Expected a public playlist's link with its storefront and its id, like https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb From Apple Music, an album, a song, an artist or a playlist in your own library cannot be added.";
     const CREDENTIALS_MISSING = 'Spotify Credentials missing. Please add the environment variables to use this feature.';
 
@@ -153,7 +155,7 @@ describe('POST /api/saved-items link', () => {
         listenBrainz.mockResolvedValue(roadMix);
         metadata.mockResolvedValue({ data: {} });
 
-        expect(await call('POST', { search: `https://listenbrainz.org/playlist/${LB.toUpperCase()}/` })).toEqual({ status: 200, json: [ROAD_MIX, SAVED] });
+        expect(await call('POST', { search: `https://listenbrainz.org/playlist/${LB.toUpperCase()}/` })).toEqual({ status: 200, json: { items: [ROAD_MIX, SAVED] } });
         expect(read('spotify_saved_items.json')).toEqual([SAVED, ROAD_MIX]);
         expect(listenBrainz.mock.calls.map(([url]) => url)).toEqual([`https://api.listenbrainz.org/1/playlist/${LB}`]);
         expect(getSpotifyData).not.toHaveBeenCalled();
@@ -179,10 +181,29 @@ describe('POST /api/saved-items link', () => {
         spotifyCredentials('');
         listenBrainz.mockResolvedValue(dinnerMix);
 
-        expect(await call('POST', { search: `https://music.apple.com/US/playlist/dinner-mix/${APPLE}?l=en-GB` })).toEqual({ status: 200, json: [DINNER_MIX, SAVED] });
+        expect(await call('POST', { search: `https://music.apple.com/US/playlist/dinner-mix/${APPLE}?l=en-GB` })).toEqual({ status: 200, json: { items: [DINNER_MIX, SAVED] } });
         expect(read('spotify_saved_items.json')).toEqual([SAVED, DINNER_MIX]);
         expect(listenBrainz.mock.calls.map(([url]) => url)).toEqual([`https://music.apple.com/us/playlist/${APPLE}`]);
         expect(getSpotifyData).not.toHaveBeenCalled();
+    });
+
+    it('says how many tracks Apple Music lists of a playlist whose page says that more follow, and saves it like any other', async () => {
+        listenBrainz.mockResolvedValue({ data: dinnerMix.data.replace('"sections":', '"nextIntent":{"$kind":"PlaylistPaginationIntent"},"sections":') });
+
+        expect(await call('POST', { search: `https://music.apple.com/us/playlist/${APPLE}` })).toEqual({ status: 200, json: { items: [DINNER_MIX, SAVED], first_tracks: 1 } });
+        expect(read('spotify_saved_items.json')).toEqual([SAVED, DINNER_MIX]);
+    });
+
+    it.each([
+        ['on, every 2 days', { sync: true, sync_interval: '2' }, { sync: true, sync_interval: '2' }],
+        ['on, with an interval that is no text', { sync: true, sync_interval: 2 }, { sync: true }],
+        ['off', { sync: false, sync_interval: '2' }, {}]
+    ])('saves the automatic sync as chosen with the link: %s', async (_name, choice, saved) => {
+        listenBrainz.mockResolvedValue(dinnerMix);
+
+        await call('POST', { search: `https://music.apple.com/us/playlist/${APPLE}`, ...choice });
+
+        expect(read('spotify_saved_items.json')).toEqual([SAVED, { ...DINNER_MIX, ...saved }]);
     });
 
     it.each([
@@ -225,6 +246,16 @@ describe('POST /api/saved-items link', () => {
 
         expect(status).toBe(200);
         expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'spotify-album', uri: 'spotify:album:a2', id: 'a2', title: 'Album', image: 'cover.jpg', user: 'u1', label: 'Rock' });
+    });
+
+    it('saves an item in Plex with no automatic sync, also when the box asks for it', async () => {
+        write('plex.json', { uri: 'http://plex.test:32400', token: 'token', id: 'machine' });
+        listenBrainz.mockResolvedValue({ data: { MediaContainer: { size: 1, Metadata: [{ key: '/library/metadata/12345', guid: 'plex://album/1', title: 'Sempiternal', thumb: '/library/metadata/12345/thumb/1' }] } } });
+
+        const { status } = await call('POST', { search: '/library/metadata/12345', sync: true, sync_interval: '2' });
+
+        expect(status).toBe(200);
+        expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'plex-media', uri: '/library/metadata/12345', id: 'plex://album/1', title: 'Sempiternal', image: expect.stringContaining('/api/plex/image') });
     });
 
     it('says that Spotify gave no data for a link it has nothing for, and saves nothing', async () => {

@@ -24,25 +24,22 @@ type ServerData = { data?: ({ data?: { sections?: unknown; nextIntent?: unknown 
 
 const list = <T>(value: unknown): T[] => Array.isArray(value) ? value : [];
 
-/** A public Apple Music playlist in the shape of a Spotify one, read from its web page. A failed read throws; the track list is empty only when the page lists no tracks. */
+/** A public Apple Music playlist in the shape of a Spotify one, read from its web page. A failed read throws; the track list is empty only when Apple neither counts nor announces any track. */
 export async function getAppleMusicPlaylist(storefront: string, id: string): Promise<GetSpotifyPlaylist> {
     if (!isAppleMusicPlaylistRef(storefront, id))
         throw new Error(`Not an Apple Music playlist: ${storefront}/${id}`);
 
     const { header, rows, more } = pageParts(await request(storefront, id), id);
-    // A cut list would be synced as a playlist that lost the rest of its tracks
-    if (more)
-        throw new Error(`Apple Music playlist ${id} is too long to read: its public page lists ${rows.length} of its tracks and leaves out the rest`);
-
     const read = readTracks(rows, readTrack, { source: 'Apple Music', trackId: 'song id', playlist: id });
     const counted = typeof header.trackCount === 'number' ? header.trackCount : 0;
-    const short = `Apple Music counts ${counted} tracks in playlist ${id}, and its page lists ${rows.length}`;
-    // Not one row under a count of some is a failed read: an empty list would be recorded as a sync with nothing missing
-    if (counted > 0 && rows.length === 0)
-        throw new Error(short);
+    // No rows for a playlist with tracks is a failed read: an empty list would be recorded as a sync with nothing missing
+    if (rows.length === 0 && (more || counted > 0))
+        throw new Error(`Apple Music's page for playlist ${id} lists none of its tracks`);
 
-    if (counted > rows.length)
-        console.log(short);
+    if (more)
+        console.log(`Apple Music's public page lists only the first ${rows.length} tracks of playlist ${id}`);
+    else if (counted > rows.length)
+        console.log(`Apple Music counts ${counted} tracks in playlist ${id}, and its page lists ${rows.length}`);
 
     return {
         type: 'spotify-playlist',
@@ -51,7 +48,8 @@ export async function getAppleMusicPlaylist(storefront: string, id: string): Pro
         title: text(header.title),
         owner: text(list<Link>(header.subtitleLinks)[0]?.title),
         image: artworkUrl(header.artwork) ?? read[0]?.cover ?? '',
-        tracks: read.map(({ track }) => track)
+        tracks: read.map(({ track }) => track),
+        ...(more ? { first_tracks: rows.length } : {})
     };
 }
 

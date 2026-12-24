@@ -16,6 +16,7 @@ export function getNestedSyncLogsForType(syncType: SyncType) {
             itemLog.start = Date.now();
             itemLog.end = undefined;
             itemLog.error = undefined;
+            itemLog.first_tracks = undefined;
         } else {
             itemLog = { id, title, start: Date.now() };
             logs.push(itemLog);

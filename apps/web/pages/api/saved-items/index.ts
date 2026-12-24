@@ -17,10 +17,13 @@ import { writeJsonFileAtomic } from '@spotify-to-plex/shared-utils/utils/writeJs
 import { join } from 'node:path';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 
-const NO_LINK_READ = "No playlist or album could be read from this. Expected a Spotify link like https://open.spotify.com/playlist/..., a Spotify URI like spotify:playlist:id, a ListenBrainz playlist link like https://listenbrainz.org/playlist/..., or an Apple Music playlist link like https://music.apple.com/us/playlist/... A spotify.link short link is not read: open it and paste the address it leads to.";
+const NO_LINK_READ = "No playlist or album link could be read from this. A spotify.link short link does not work: open it, and paste the address it leads to.";
 const NO_APPLE_MUSIC_PLAYLIST_READ = "No playlist could be read from this Apple Music link. Expected a public playlist's link with its storefront and its id, like https://music.apple.com/us/playlist/todays-hits/pl.f4d106fed2bd41149aaacabb233eb5eb From Apple Music, an album, a song, an artist or a playlist in your own library cannot be added.";
 
 type Refusal = { refused: string };
+
+/** The answer to an added item: every saved item, the new one first. first_tracks: how many tracks its source lists, when that is not all of them. */
+export type AddedItemResponse = { items: SavedItem[]; first_tracks?: number };
 
 /** A Spotify playlist's or album's data, read with the app's own credentials; a refusal without them or without data. */
 async function spotifyData(uri: string) {
@@ -34,12 +37,13 @@ async function spotifyData(uri: string) {
 }
 
 /** The item to save for a pasted Spotify, ListenBrainz or Apple Music link, read from its source; a refusal says why there is none. */
-async function linkedItem(text: string): Promise<SavedItem | Refusal> {
+async function linkedItem(text: string): Promise<{ item: SavedItem; first_tracks?: number } | Refusal> {
     const uri = toSourceUri(text);
     if (!uri)
         return { refused: isAppleMusicLink(text) ? NO_APPLE_MUSIC_PLAYLIST_READ : NO_LINK_READ };
 
-    const data = await loadExternalPlaylist(uri) ?? await spotifyData(uri);
+    const external = await loadExternalPlaylist(uri);
+    const data = external ?? await spotifyData(uri);
     if ('refused' in data)
         return data;
 
@@ -47,7 +51,7 @@ async function linkedItem(text: string): Promise<SavedItem | Refusal> {
     // getSpotifyData types its kind as any string: an album when it says so, else a playlist
     const type = data.type === 'spotify-album' ? 'spotify-album' : 'spotify-playlist';
 
-    return { type, uri, id, title, image };
+    return { item: { type, uri, id, title, image }, first_tracks: external?.first_tracks };
 }
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
@@ -75,12 +79,13 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
     .post(
         async (req, res) => {
             try {
-                const { search, user_id, label } = req.body;
+                const { search, user_id, label, sync, sync_interval } = req.body;
                 const query = typeof search === 'string' ? search.trim() : '';
                 if (!query)
                     return res.status(400).json({ error: "Search query missing" })
 
                 let savedItem: SavedItem | null = null;
+                let firstTracks: number | undefined;
                 if (query.startsWith('/library')) {
                     const settings = await getSettings();
 
@@ -150,7 +155,8 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     if ('refused' in linked)
                         return res.status(400).json({ error: linked.refused });
 
-                    savedItem = linked;
+                    savedItem = linked.item;
+                    firstTracks = linked.first_tracks;
                     if (typeof user_id === 'string')
                         savedItem.user = user_id;
 
@@ -160,6 +166,13 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
                 if (!savedItem)
                     return res.status(400).json({ error: "Could not find data to save" })
+
+                // A Plex item is only shown on dashboards: no job syncs it to Plex
+                if (sync === true && savedItem.type !== 'plex-media') {
+                    savedItem.sync = true;
+                    if (typeof sync_interval === 'string')
+                        savedItem.sync_interval = sync_interval;
+                }
 
                 const savedItemsPath = join(getStorageDir(), 'spotify_saved_items.json')
                 if (existsSync(savedItemsPath)) {
@@ -175,8 +188,9 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 }
 
                 const savedItems: SavedItem[] = JSON.parse(readFileSync(savedItemsPath, 'utf8'))
+                const added: AddedItemResponse = { items: savedItems.reverse(), first_tracks: firstTracks };
 
-                return res.status(200).json(savedItems.reverse())
+                return res.status(200).json(added)
             } catch (error: any) {
 
                 const message = error.message || 'Failed to save items'
