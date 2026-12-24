@@ -194,7 +194,7 @@ The exact implementation depends on your Home Assistant setup, Plex integration,
 
 The sync automatically removes entities that are no longer present:
 
-- If you remove a label from an item, its MQTT entity is deleted
+- If you clear the group of an item, its MQTT entity is deleted
 - If you delete a saved item, its MQTT entity is deleted
 
 This keeps your Home Assistant clean and in sync with your Playlists to Plex configuration.
