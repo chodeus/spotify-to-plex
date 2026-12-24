@@ -1,94 +1,42 @@
-"use client";
+import { Box, Button, Dialog, DialogActions, DialogContent, Typography } from "@mui/material";
+import { useCallback, useState } from "react";
+import Details from "../Details";
+import DialogHeading from "../DialogHeading";
 
-import CloseOutlined from '@mui/icons-material/CloseOutlined';
-import ExpandMore from '@mui/icons-material/ExpandMore';
-import { Accordion, AccordionDetails, AccordionSummary, Box, Dialog, DialogContent, DialogTitle, IconButton, Paper, Typography } from "@mui/material";
-import { memo, useCallback, useMemo, useState } from "react";
-import { ErrorContext } from "./ErrorContext";
-import { ProviderContext } from "./types";
+type Problem = { message: string; stack?: string };
 
-type ErrorProviderProps = {
-    readonly children?: React.ReactNode | React.ReactNode[];
-}
+export let showError: (message: string, stack?: string) => void;
 
-export let showError: ProviderContext['showError'];
+/** The window that says what went wrong, for every showError. */
+export default function ErrorProvider() {
+    const [problem, setProblem] = useState<Problem>();
+    const onClose = useCallback(() => setProblem(undefined), []);
 
-const ErrorProviderComponent = ({ children }: ErrorProviderProps) => {
-    const [error, setError] = useState("");
-    const [stack, setStack] = useState<string | undefined>();
+    showError = (message, stack) => setProblem({ message, stack });
 
-    const showErrorHandler = useCallback((msg: string, stackTrace?: string) => {
-        setError(msg);
-        setStack(stackTrace);
-    }, []);
+    if (!problem)
+        return null;
 
-    showError = showErrorHandler;
-
-    const contextValue = useMemo<ProviderContext>(() => ({
-        showError: showErrorHandler
-    }), [showErrorHandler]);
-
-    const handleClose = useCallback(() => {
-        setError("");
-    }, []);
+    const { message, stack } = problem;
 
     return (
-        <>
-            <ErrorContext.Provider value={contextValue}>
-                {children}
-            </ErrorContext.Provider>
-            {!!error &&
-                <Dialog open maxWidth="sm" fullWidth>
-                    <DialogTitle sx={{ paddingTop: 3, paddingBottom: 0.5 }}>
-                        <IconButton size="small" onClick={handleClose} sx={{ position: 'absolute', right: 8, top: 8 }}>
-                            <CloseOutlined fontSize="small" />
-                        </IconButton>
-                        Error
-                    </DialogTitle>
-                    <DialogContent>
-                        <Typography>
-                            {error}
-                        </Typography>
-                        {!stack || stack === error ? null : <Box
-                            sx={{
-                                mt: 2
-                            }}>
-                            <Accordion>
-                                <AccordionSummary expandIcon={<ExpandMore />}>
-                                    <Typography>Stack Trace</Typography>
-                                </AccordionSummary>
-                                <AccordionDetails>
-                                    <Paper elevation={0} sx={{ bgcolor: 'action.hover' }}>
-                                        <Box
-                                            sx={{
-                                                p: 1
-                                            }}>
-                                            <Typography
-                                                component="div"
-                                                variant="body2"
-                                                sx={{
-                                                    mt: 1,
-                                                    fontFamily: "monospace",
-                                                    fontSize: "12px",
-                                                    position: "relative"
-                                                }}>
-                                                <pre style={{ whiteSpace: "pre-wrap", wordWrap: "break-word" }}>{stack}</pre>
-                                            </Typography>
-                                        </Box>
-                                    </Paper>
-                                </AccordionDetails>
-                            </Accordion>
-                        </Box>
-                        }
-                    </DialogContent>
-                </Dialog>
-            }
-        </>
+        <Dialog open fullWidth onClose={onClose}>
+            <DialogHeading onClose={onClose}>
+                Something went wrong
+            </DialogHeading>
+            <DialogContent sx={{ overflowWrap: 'anywhere' }}>
+                <Typography sx={{ mb: 2 }}>
+                    {message}
+                </Typography>
+                {!!stack && stack !== message &&
+                    <Details summary="Technical details">
+                        <Box component="pre" sx={{ m: 0, mt: 1, color: 'text.secondary', fontSize: 14, whiteSpace: 'pre-wrap' }}>{stack}</Box>
+                    </Details>
+                }
+            </DialogContent>
+            <DialogActions sx={{ justifyContent: 'flex-start', px: 3, pb: 2.5 }}>
+                <Button variant="contained" onClick={onClose} sx={{ minHeight: 44 }}>Close</Button>
+            </DialogActions>
+        </Dialog>
     );
-};
-
-ErrorProviderComponent.displayName = 'ErrorProvider';
-
-const ErrorProvider = memo(ErrorProviderComponent);
-
-export default ErrorProvider;
+}

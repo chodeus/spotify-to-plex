@@ -19,7 +19,7 @@ export default function LogRow({ row, source }: Props) {
     const { title, kind, word, start, end, note, harmony } = row;
 
     return (
-        <Box component="li" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', minHeight: 60, p: '8px 20px', borderTop: 1, borderColor: 'divider', color: 'text.secondary', fontSize: 15 }}>
+        <Box component="li" sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px 20px', minHeight: 60, p: '8px 20px', borderTop: 1, borderColor: 'divider', color: 'text.secondary', fontSize: 15, '& > :empty': { display: { xs: 'none', md: 'block' } } }}>
             <Box sx={{ flex: '1 1 320px', minWidth: 0 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, color: 'text.primary' }}>
                     {!!source && <SourceLogo source={source} size={18} />}

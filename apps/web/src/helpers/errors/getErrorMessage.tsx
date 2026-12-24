@@ -27,5 +27,5 @@ export function getErrorMessage(e: unknown) {
         }
     }
 
-    return "Something went terribly wrong";
+    return "The app gave no reason.";
 }

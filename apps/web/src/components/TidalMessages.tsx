@@ -30,7 +30,7 @@ export default function TidalMessages({ ready, looked, problem, linked, notThere
                 </Message>
             }
             {!!problem && (!ready || notAsked > 0) && <Message severity="error" title={ready ? `${songCount(notAsked)} not looked up on Tidal` : 'Tidal links could not be loaded'}>First error: {problem}</Message>}
-            {notThere > 0 && <Message severity="warning" title={`${songCount(notThere)} ${notThere === 1 ? 'is' : 'are'} not on Tidal`}>{linked > 0 && 'The other links are ready to download.'}</Message>}
+            {notThere > 0 && <Message severity="warning" title={`${songCount(notThere)} ${notThere === 1 ? 'is' : 'are'} not on Tidal`}>{linked > 0 && 'The links that were found are ready to download.'}</Message>}
         </>
     );
 }
