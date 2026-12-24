@@ -28,7 +28,7 @@ The application includes a built-in automatic synchronization scheduler with mul
 {: .note }
 All times are based on your configured timezone (`TZ` environment variable) or UTC if not set.
 
-1. On the **Playlists** page, tick one or more playlists and click **Edit selected items**
+1. On the **Playlists** page, open a playlist's **…** menu and click **Settings**. To change more than one, click **Select several** first
 2. Tick **Keep it in sync** and set the number of days
 3. The scheduler checks daily and syncs when the interval has passed
 
@@ -40,7 +40,7 @@ For example, if you set a playlist to sync every 7 days, the scheduler checks da
 
 During synchronization, the app performs the same steps you would do manually:
 
-1. Open the Plex importer for a playlist
+1. Open the playlist
 2. Try to match all tracks with Plex
 3. Log any missing tracks
 4. Update the existing playlist (or create a new one)

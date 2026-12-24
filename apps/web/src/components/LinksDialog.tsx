@@ -42,7 +42,7 @@ const SOURCES: LinkSource[] = [
     {
         name: 'Plex',
         links: [{ what: 'The ID of an item in Plex, for a Home Assistant dashboard', examples: ['/library/metadata/12345'] }],
-        limits: ['Home Assistant gets it once it has a group: select it on the Playlists page, then click "Edit selected items".']
+        limits: ['Home Assistant gets it once it has a group: open its … menu on the Playlists page, then Settings.']
     }
 ];
 

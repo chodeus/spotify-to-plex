@@ -101,7 +101,8 @@ export default function ConfirmProvider() {
     }, [handleClose, resolveReject])
 
     const onPressEnter = useCallback((e: KeyboardEvent) => {
-        if (e.key !== "Enter" || resolveReject.length !== 2)
+        // Enter on a menu item opens the question, and the same key press arrives here after that
+        if (e.key !== "Enter" || e.defaultPrevented || resolveReject.length !== 2)
             return;
 
         // A focused button answers Enter itself, so Enter on Cancel must not confirm

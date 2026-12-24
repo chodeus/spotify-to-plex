@@ -12,14 +12,16 @@ type Props = {
     readonly size?: number
     /** With the service's name in words beside the mark */
     readonly named?: boolean
+    /** Its name is in the text around it */
+    readonly decorative?: boolean
 }
 
 /** The mark of the service a playlist or a track comes from. */
 export default function SourceLogo(props: Props) {
-    const { source, size = 14, named = false } = props;
+    const { source, size = 14, named = false, decorative = false } = props;
     const { src, name } = LOGOS[source];
     if (!named)
-        return <img src={src} alt={name} title={name} width={size} height={size} style={{ flex: 'none', objectFit: 'contain' }} />;
+        return <img src={src} alt={decorative ? '' : name} title={decorative ? undefined : name} width={size} height={size} style={{ flex: 'none', objectFit: 'contain' }} />;
 
     return (
         <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.75, whiteSpace: 'nowrap' }}>

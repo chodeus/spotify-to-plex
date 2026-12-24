@@ -4,22 +4,24 @@ import { filterUnique } from "@spotify-to-plex/shared-utils/array/filterUnique";
 // MIGRATED: Updated to use shared utils package
 import { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 // MIGRATED: Updated to use shared types package
-import { Add } from "@mui/icons-material";
+import { Add, Tune } from "@mui/icons-material";
 import { Alert, Box, Button, CircularProgress, Paper, Typography } from "@mui/material";
-import Grid from '@mui/material/Grid';
 import axios from "axios";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { clearListSelection, useListSelection } from "@/hooks/useListSelection";
+import { cardSource, groupByLabel, sourceCounts } from "@/helpers/playlistCard";
+import { emptySelection, nextSelection, type SelectionState } from "@/hooks/listSelection";
+import { usePolled } from "@/hooks/usePolled";
+import type { LastSyncs } from "@/pages/api/saved-items/last-sync";
 import AddPlaylist from "./AddPlaylist";
 import ItemSettingsDialog from "./ItemSettingsDialog";
-import ManagePlaylistItem from "./ManagePlaylistItem";
+import PlaylistCard from "./PlaylistCard";
+import SourceChip, { type CardSource } from "./SourceChip";
 
 export default function ManagePlaylists() {
     const [loading, setLoading] = useState(true)
     const [items, setItems] = useState<SavedItem[]>([])
     const [failed, setFailed] = useState(false)
-    const selectedItems = useListSelection()
 
     ///////////////////////////////
     // Load data
@@ -45,59 +47,45 @@ export default function ManagePlaylists() {
             .sort((a, b) => a.localeCompare(b))
     }, [items])
 
-    const groupedItems = useMemo(() => {
-        // Sort labels alphabetically but keep "Uncategorized" at the beginning
-        const sortedLabels = Array.from(new Set(items.map(item => item.label || "Uncategorized")))
-            .sort((a, b) => {
-                if (a === "Uncategorized") return -1;
+    //////////////////////////////////
+    // The items of one source, or all
+    //////////////////////////////////
+    const { data: lastSyncs } = usePolled<LastSyncs>('/api/saved-items/last-sync');
+    const [picked, setPicked] = useState<CardSource>();
+    const sources = useMemo(() => sourceCounts(items), [items]);
+    // Its last item may be gone since it was picked
+    const shownSource = sources.find(({ source }) => source === picked)?.source;
+    const groups = useMemo(() => groupByLabel(shownSource ? items.filter(item => cardSource(item) === shownSource) : items), [items, shownSource]);
 
-                if (b === "Uncategorized") return 1;
+    const onAdded = useCallback((added: SavedItem[]) => {
+        setItems(added);
+        // The filter may hide the new item
+        setPicked(undefined);
+    }, []);
 
-                return a.localeCompare(b);
-            });
-
-        const groups: Record<string, SavedItem[]> = {};
-
-        sortedLabels.forEach(label => {
-            groups[label] = [];
-        });
-
-        items.forEach(item => {
-            const label = item?.label || "Uncategorized";
-            if (groups[label]) {
-                groups[label].push(item);
-            }
-        });
-
-        return groups;
-    }, [items]);
-
-    const orderedIds = useMemo(() => {
-        const ids: string[] = [];
-        Object.entries(groupedItems).forEach(([_, groupItems]) => {
-            groupItems.forEach(item => {
-                ids.push(item.id);
-            });
-        });
-
-        return ids;
-    }, [groupedItems]);
+    const visibleIds = useMemo(() => groups.flatMap(([, groupItems]) => groupItems.map(item => item.id)), [groups]);
 
     //////////////////////////////////
-    // Selecting multiple
+    // Selecting several; undefined while none are being selected
     //////////////////////////////////
-    const [editMultipleItems, setEditMultipleItems] = useState<SavedItem[]>([])
-    const onEditSettingsClick = useCallback(() => {
-        setEditMultipleItems(items.filter(item => selectedItems.has(item.id)))
-    }, [items, selectedItems])
-    const onCloseMultipleEditItem = useCallback(() => {
-        setEditMultipleItems([])
-        clearListSelection()
-    }, [])
-    const onItemsSaved = useCallback(() => {
-        onCloseMultipleEditItem()
-        reloadSavedItems()
-    }, [onCloseMultipleEditItem, reloadSavedItems])
+    const [selecting, setSelecting] = useState<SelectionState>();
+    const selectedItems = useMemo(() => items.filter(item => selecting?.selection.has(item.id)), [items, selecting]);
+    const onStartSelecting = useCallback(() => setSelecting(emptySelection), []);
+    const onStopSelecting = useCallback(() => setSelecting(undefined), []);
+    const onSelect = useCallback((id: string, shiftKey: boolean) => setSelecting(state => state && nextSelection(state, { id, shiftKey, orderedIds: visibleIds })), [visibleIds]);
+
+    //////////////////////////////////
+    // Settings, of one or of the selected items
+    //////////////////////////////////
+    const [settingsFor, setSettingsFor] = useState<SavedItem[]>([]);
+    const onSettings = useCallback((item: SavedItem) => setSettingsFor([item]), []);
+    const onSelectedSettings = useCallback(() => setSettingsFor(selectedItems), [selectedItems]);
+    const onCloseSettings = useCallback(() => setSettingsFor([]), []);
+    const onSettingsSaved = useCallback(() => {
+        setSettingsFor([]);
+        setSelecting(undefined);
+        reloadSavedItems();
+    }, [reloadSavedItems]);
 
     if (failed)
         return (
@@ -113,7 +101,7 @@ export default function ManagePlaylists() {
         <>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: '16px 40px', mb: 3 }}>
                 <Typography variant="h1">Playlists</Typography>
-                {!loading && <AddPlaylist onAdded={setItems} />}
+                {!loading && <AddPlaylist onAdded={onAdded} />}
             </Box>
             {!!loading && <Box sx={{ textAlign: 'center', p: 2 }}><CircularProgress /></Box>}
             {!loading && items.length === 0 &&
@@ -126,28 +114,45 @@ export default function ManagePlaylists() {
                 </Paper>
             }
             {items.length > 0 &&
-                <>
-                    <Box sx={{ display: 'flex', justifyContent: "flex-end", mb: 1 }}>
-                        <Button disabled={selectedItems.size === 0} onClick={onEditSettingsClick} size="small" sx={{ height: 30 }} variant="outlined">Edit selected items</Button>
-                    </Box>
-                    <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
-                        {Object.entries(groupedItems).map(([label, groupItems]) => (
-                            <Box key={label} sx={{ mb: 4 }}>
-                                <Typography variant="h6" sx={{ mb: 2 }}>{label}</Typography>
-                                <Grid container spacing={2}>
-                                    {groupItems.map(item => (
-                                        <Grid size={{ xs: 6, sm: 4, md: 4, lg: 3 }} key={item.id}>
-                                            <ManagePlaylistItem item={item} orderedIds={orderedIds} labels={labels} reloadSavedItems={reloadSavedItems} />
-                                        </Grid>
-                                    ))}
-                                </Grid>
+                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                    {selecting ?
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, position: 'sticky', top: 8, zIndex: 1, p: '8px 8px 8px 18px', bgcolor: '#2e270f', border: '1px solid #6b5514', borderRadius: 2 }}>
+                            <Box sx={{ mr: 'auto' }}>{selectedItems.length === 0 ? 'Click the ones to change' : `${selectedItems.length} selected`}</Box>
+                            <Button variant="contained" startIcon={<Tune />} disabled={selectedItems.length === 0} onClick={onSelectedSettings}>Settings</Button>
+                            <Button onClick={onStopSelecting}>Cancel</Button>
+                        </Box> :
+                        <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5 }}>
+                            {sources.length > 1 &&
+                                <Box role="group" aria-label="Show" sx={{ display: 'flex', gap: 1, maxWidth: '100%', overflowX: 'auto' }}>
+                                    <SourceChip count={items.length} active={!shownSource} onPick={setPicked} />
+                                    {sources.map(({ source, count }) => <SourceChip key={source} source={source} count={count} active={source === shownSource} onPick={setPicked} />)}
+                                </Box>
+                            }
+                            <Button onClick={onStartSelecting} sx={{ ml: 'auto' }}>Select several</Button>
+                        </Box>
+                    }
+                    {groups.map(([label, groupItems]) => (
+                        <Box component="section" key={label}>
+                            <Typography component="h2" sx={{ mb: 1.5, fontSize: 17, fontWeight: 500 }}>{label}</Typography>
+                            <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 1.5 }}>
+                                {groupItems.map(item => (
+                                    <PlaylistCard
+                                        key={item.id}
+                                        item={item}
+                                        lastSync={lastSyncs?.[item.id]}
+                                        known={!!lastSyncs}
+                                        selected={selecting?.selection.has(item.id)}
+                                        onSelect={onSelect}
+                                        onSettings={onSettings}
+                                        onRemoved={reloadSavedItems} />
+                                ))}
                             </Box>
-                        ))}
-                    </Paper>
-                </>
+                        </Box>
+                    ))}
+                </Box>
             }
 
-            {!!(editMultipleItems.length > 0) && <ItemSettingsDialog items={editMultipleItems} labels={labels} onClose={onCloseMultipleEditItem} onSaved={onItemsSaved} />}
+            {settingsFor.length > 0 && <ItemSettingsDialog items={settingsFor} labels={labels} onClose={onCloseSettings} onSaved={onSettingsSaved} />}
         </>
     );
 }

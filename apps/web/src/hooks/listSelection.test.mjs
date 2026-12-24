@@ -7,18 +7,12 @@ const ids = ['a', 'b', 'c', 'd', 'e'];
 const click = (state, id, keys = {}) => nextSelection(state, { id, orderedIds: ids, ...keys });
 const selected = state => [...state.selection].sort();
 
-test('a plain click selects only that item and makes it the pivot', () => {
-    const state = click(click(emptySelection, 'a'), 'c');
-    assert.deepEqual(selected(state), ['c']);
-    assert.equal(state.pivot, 'c');
-});
-
-test('meta-click toggles an item without touching the rest', () => {
-    const added = click(click(emptySelection, 'a'), 'c', { metaKey: true });
+test('a click toggles an item without touching the rest', () => {
+    const added = click(click(emptySelection, 'a'), 'c');
     assert.deepEqual(selected(added), ['a', 'c']);
     assert.equal(added.pivot, 'c');
 
-    const removed = click(added, 'a', { metaKey: true });
+    const removed = click(added, 'a');
     assert.deepEqual(selected(removed), ['c']);
     assert.equal(removed.pivot, 'c');
 });
@@ -35,31 +29,31 @@ test('a second shift-click replaces the previous range around the pivot', () => 
 });
 
 test('shift-click keeps selected items outside the run around the pivot', () => {
-    const state = click(click(click(emptySelection, 'a'), 'd', { metaKey: true }), 'b', { shiftKey: true });
+    const state = click(click(click(emptySelection, 'a'), 'd'), 'b', { shiftKey: true });
     assert.deepEqual(selected(state), ['a', 'b', 'c', 'd']);
 });
 
-test('meta-deselecting the pivot hands it to the next selected item, else the first', () => {
-    const state = click(click(click(emptySelection, 'b'), 'c', { metaKey: true }), 'e', { metaKey: true });
-    const afterNext = click({ ...state, pivot: 'c' }, 'c', { metaKey: true });
+test('deselecting the pivot hands it to the next selected item, else the first', () => {
+    const state = click(click(click(emptySelection, 'b'), 'c'), 'e');
+    const afterNext = click({ ...state, pivot: 'c' }, 'c');
     assert.equal(afterNext.pivot, 'e');
 
-    const afterFirst = click(state, 'e', { metaKey: true });
+    const afterFirst = click(state, 'e');
     assert.equal(afterFirst.pivot, 'b');
     assert.deepEqual(selected(click(afterFirst, 'd', { shiftKey: true })), ['b', 'c', 'd']);
 });
 
-test('shift-click without a usable pivot selects only the clicked item', () => {
+test('shift-click without a usable pivot is a plain click', () => {
     assert.deepEqual(selected(click(emptySelection, 'c', { shiftKey: true })), ['c']);
     const stale = { selection: new Set(['x']), pivot: 'x' };
     const state = click(stale, 'c', { shiftKey: true });
-    assert.deepEqual(selected(state), ['c']);
+    assert.deepEqual(selected(state), ['c', 'x']);
     assert.equal(state.pivot, 'c');
 });
 
 test('an event never mutates the previous selection', () => {
-    const before = click(click(emptySelection, 'a'), 'c', { metaKey: true });
+    const before = click(click(emptySelection, 'a'), 'c');
     click(before, 'e', { shiftKey: true });
-    click(before, 'a', { metaKey: true });
+    click(before, 'a');
     assert.deepEqual(selected(before), ['a', 'c']);
 });
