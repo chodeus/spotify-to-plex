@@ -1,24 +1,10 @@
-import { AxiosRequest } from '@spotify-to-plex/http-client/AxiosRequest';
 import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 import { updateSettings } from '@spotify-to-plex/plex-config/functions/updateSettings';
 import type { PlexSettings } from '@spotify-to-plex/plex-config/types/PlexSettings';
-import { getAPIUrl } from '@spotify-to-plex/shared-utils/utils/getAPIUrl';
 import { checkPlexConnection } from './checkPlexConnection';
 import { getPlexServers } from './getPlexServers';
-
-type Identity = { MediaContainer?: { machineIdentifier?: string } }
-
-// No token: /identity answers without one, and a host must not get it before it answers as the saved server
-async function machineAt(uri: string) {
-    try {
-        const result = await AxiosRequest.get<Identity>(getAPIUrl(uri, '/identity'), '');
-
-        return result.data?.MediaContainer?.machineIdentifier ?? '';
-    } catch {
-        return '';
-    }
-}
+import { plexMachineAt } from './plexMachineAt';
 
 async function takesToken(uri: string, token: string) {
     try {
@@ -32,7 +18,7 @@ async function takesToken(uri: string, token: string) {
 
 // All asked at once; the first in the list's order wins
 async function firstAnswering(uris: string[], serverId: string) {
-    const machines = await Promise.all(uris.map(uri => machineAt(uri)));
+    const machines = await Promise.all(uris.map(uri => plexMachineAt(uri)));
 
     return uris.find((_, index) => machines[index] === serverId) ?? '';
 }
@@ -102,7 +88,7 @@ export async function ensurePlexConnection() {
     if (!settings.uri || !settings.id)
         return;
 
-    const machine = await machineAt(settings.uri);
+    const machine = await plexMachineAt(settings.uri);
     if (machine === settings.id)
         return;
 
