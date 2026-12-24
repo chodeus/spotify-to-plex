@@ -121,7 +121,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     return { ratingKey: playlist.ratingKey, refused, homeUser: plex.homeUser }
                 })
                 if (!written)
-                    return res.status(404).json({ error: `Playlist not found with id ${playlistIds.plex}` })
+                    return res.status(404).json({ error: 'This playlist is no longer in Plex' })
 
                 const link = getPlaylistLink(settings, written.ratingKey, written.homeUser)
                 const saved: SavePlexPlaylistResponse = { id: written.ratingKey, link, refused: written.refused }

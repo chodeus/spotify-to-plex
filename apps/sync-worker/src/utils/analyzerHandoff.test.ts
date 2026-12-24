@@ -5,7 +5,7 @@ import type { Track } from '@spotify-to-plex/shared-types/spotify/Track';
 const { ANALYZER_TRACK_ID_KEY, handToAnalyzer, trackToAnalyze } = await import('../../../web/src/helpers/analyzerHandoff');
 
 const RECORDING = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
-const NOT_HANDED = 'Only a Spotify track can be looked up by its id. A track from another source is analyzed from its playlist page, with the "Song not found" icon on its row.';
+const NOT_HANDED = 'Only a Spotify track can be looked up by its id. A track from another source is analyzed from its playlist page, with "See why" on its row.';
 const listenBrainzTrack: Track = { id: RECORDING, title: 'Can You Feel My Heart', album: 'Sempiternal', artists: ['Bring Me the Horizon'], album_id: 'unknown' };
 const spotifyTrack: Track = { ...listenBrainzTrack, id: '4uLU6hMCjMI75M1A2tKUQC', album_id: '1uWGSkIRImWx5uDtlWnZPc' };
 

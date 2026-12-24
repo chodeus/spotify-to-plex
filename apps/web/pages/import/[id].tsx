@@ -1,102 +1,79 @@
+import BackLink from "@/components/BackLink";
+import LargePlaylistDialog from "@/components/LargePlaylistDialog";
 import PlexPlaylist from "@/components/PlexPlaylist";
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
+import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
+import { groupNames } from "@/helpers/playlistCard";
 import MainLayout from "@/layouts/MainLayout";
-import { GetSpotifyAlbum } from "@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum";
-import { GetSpotifyPlaylist } from "@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist";
-import { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
-// MIGRATED: Updated to use shared types package
-import { ChevronLeft } from "@mui/icons-material";
-import { Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
+import type { GetSpotifyAlbum } from "@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum";
+import type { GetSpotifyPlaylist } from "@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist";
+import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
+import { Alert, AlertTitle, Box, Button, CircularProgress } from "@mui/material";
 import axios from "axios";
-import { NextPage } from "next";
-import { useRouter } from "next/router";
-import { useCallback, useEffect, useState } from "react";
+import type { NextPage } from "next";
+import Router, { useRouter } from "next/router";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+const LARGE = 100;
 
 const Page: NextPage = () => {
-    const [loading, setLoading] = useState(true);
-    const [playlist, setPlaylist] = useState<GetSpotifyAlbum | GetSpotifyPlaylist>()
-    const [fast, setFast] = useState(false)
-    const [showOptimizer, setShowOptimizer] = useState(false)
-    const router = useRouter();
+    const { isReady, query: { id } } = useRouter();
+    const [playlist, setPlaylist] = useState<GetSpotifyAlbum | GetSpotifyPlaylist>();
+    const [items, setItems] = useState<SavedItem[]>([]);
+    const [error, setError] = useState('');
+    // Undefined until chosen, on a playlist that asks for it
+    const [fast, setFast] = useState<boolean>();
 
-    useEffect(() => {
-        if (!router.isReady) return;
+    const loadItems = useCallback(async () => {
+        const { data } = await axios.get<SavedItem[]>('/api/saved-items');
+        setItems(data);
 
+        return data;
+    }, []);
+    const load = useCallback(() => {
+        setError('');
         errorBoundary(async () => {
+            const saved = await loadItems();
+            if (!saved.some(item => item.id === id))
+                throw new Error('It is not on the Playlists page. It may have been removed.');
 
-            setLoading(true)
-            if (typeof router.query.id !== 'string')
-                throw new Error(`ID expected.`)
+            const { data } = await axios.get<GetSpotifyAlbum | GetSpotifyPlaylist>(`/api/spotify/items/${encodeURIComponent(String(id))}?full=1`);
+            setPlaylist(data);
+        }, (loadError: unknown) => setError(getErrorMessage(loadError)), true);
+    }, [id, loadItems]);
+    useEffect(() => {
+        if (isReady)
+            load();
+    }, [isReady, load]);
+    const onItemChanged = useCallback(() => { errorBoundary(loadItems); }, [loadItems]);
+    const onLeave = useCallback(() => { Router.push('/'); }, []);
 
-            const result = await axios.get<GetSpotifyAlbum | GetSpotifyPlaylist>(`/api/spotify/items/${router.query.id}?full=1`)
-            if (result.data.tracks.length > 100)
-                setShowOptimizer(true)
-
-            const savedItems = await axios.get<[SavedItem]>(`/api/saved-items?id=${router.query.id}`)
-
-            const [savedItem] = savedItems.data
-            if (!savedItem)
-                throw new Error(`Could not find saved item`)
-
-            setPlaylist({
-                ...result.data,
-                user_title: savedItem.title
-            })
-            setLoading(false)
-        }, () => { setLoading(false) })
-
-    }, [router.isReady, router.query.id])
-
-    const onUseNormalClick = useCallback(() => {
-        setFast(false)
-        setShowOptimizer(false)
-    }, [])
-    const onUseFastClick = useCallback(() => {
-        setFast(true)
-        setShowOptimizer(false)
-    }, [])
+    const labels = useMemo(() => groupNames(items), [items]);
+    const item = items.find(saved => saved.id === id);
+    // An album is always matched as a whole, so there is no fast way
+    const asks = playlist?.type === 'spotify-playlist' && playlist.tracks.length > LARGE && fast === undefined;
 
     return (
-        <MainLayout title={playlist?.user_title || playlist?.title || "Playlist"} heading={false}>
-            {!!loading && <Box sx={{ display: 'flex', justifyContent: 'center' }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, maxWidth: 300, border: '2px solid rgba(255,255,255,0.5)', borderRadius: '4px', p: 2, textAlign: 'center' }}>
-                    <CircularProgress size={20} />
-                    <Typography variant="body1">
-                        Loading tracks...
-                    </Typography>
+        <MainLayout title={item?.title ?? 'Playlist'} heading={false}>
+            <BackLink href="/">Playlists</BackLink>
+            {!!error &&
+                <Alert severity="error" action={<Button color="inherit" onClick={load}>Try again</Button>}>
+                    <AlertTitle>
+                        The songs could not be loaded
+                    </AlertTitle>
+                    {error}
+                </Alert>
+            }
+            {!error && !playlist &&
+                <Box role="status" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 8, fontSize: 18 }}>
+                    <CircularProgress size={28} />
+                    Loading the songs...
                 </Box>
-            </Box>}
-
-            {!loading && !!playlist && !!showOptimizer &&
-                <Dialog open onClose={onUseNormalClick}>
-                    <DialogTitle>
-                        Large playlist detected
-                    </DialogTitle>
-                    <DialogContent>
-                        <Typography variant="body2">
-                            You are trying to match a large playlist with Plex. With the normal (more thorough) approach this will take a very long time. Using the fast approach it will do a more inaccurate search but it will be a lot faster.
-                        </Typography>
-                        <Typography variant="body2">
-                            Which option do you want to use?
-                        </Typography>
-                    </DialogContent>
-                    <DialogActions>
-                        <Button variant="contained" onClick={onUseFastClick}>Fast</Button>
-                        <Button variant="outlined" onClick={onUseNormalClick}>Normal</Button>
-                    </DialogActions>
-                </Dialog>
             }
-
-            {!loading && !!playlist && !showOptimizer &&
-                <>
-                    <Button component="a" href="/" variant="outlined" color="inherit" size="small" startIcon={<ChevronLeft />}>
-                        Back
-                    </Button>
-                    <PlexPlaylist playlist={playlist} fast={fast} />
-                </>
-            }
+            {!!asks && <LargePlaylistDialog onClose={onLeave} onContinue={setFast} />}
+            {!!playlist && !!item && !asks && <PlexPlaylist playlist={playlist} item={item} labels={labels} fast={!!fast} onItemChanged={onItemChanged} />}
         </MainLayout>
-    )
-}
+    );
+};
 
 export default Page;

@@ -5,7 +5,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import { Alert, Box, Button, CircularProgress, Dialog, Divider, IconButton, Typography } from "@mui/material";
 import axios from "axios";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { PlexPlaylistProps } from "./PlexPlaylist";
+import type { GetSpotifyAlbum } from "@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum";
+import type { GetSpotifyPlaylist } from "@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist";
 import LidarrAlbumDialog from './LidarrAlbumDialog';
 import MissingTrack, { MissingTrackHandle, MissingTrackProps } from './MissingTrack';
 import SpotifyLinksDownload from './SpotifyLinksDownload';
@@ -14,7 +15,7 @@ import { sourceOfLoaded } from '@spotify-to-plex/shared-utils/sources/sourceLink
 type Props = {
     readonly onClose: () => void,
     readonly tracks: Track[]
-    readonly playlist: PlexPlaylistProps["playlist"]
+    readonly playlist: GetSpotifyAlbum | GetSpotifyPlaylist
     readonly onManualSelect?: MissingTrackProps["onManualSelect"]
 }
 

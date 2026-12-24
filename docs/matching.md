@@ -121,13 +121,11 @@ All cached data is stored in `track_links.json` in the storage folder.
 
 **Options:**
 1. Delete `track_links.json` to remove all cached matches
-2. Click the refresh icon on the playlist screen to search again for every song not matched by hand. A saved match that passes the check against Plex (above) stays when the new search finds nothing, and an ISRC match (the exact recording) stays unless another ISRC match replaces it
-
-![Clear Cache](assets/images/clear_cache.jpg)
+2. Click **Search again** on the playlist's page to search again for every song not matched by hand. A saved match that passes the check against Plex (above) stays when the new search finds nothing, and an ISRC match (the exact recording) stays unless another ISRC match replaces it
 
 ### Large Playlists
 
-For extremely large playlists (200+ songs), you're prompted to use the `fast` search option. This scans your library using only the first search approach for better performance. A fast load leaves saved matches due their weekly search to the next sync, so a one-approach search cannot replace them. Refresh on a fast page still searches every song not matched by hand, with that one approach, and a match it finds replaces a saved one as described under Removing Cache.
+When you open a playlist of over 100 songs, the app asks how to match it. **Fast** scans your library using only the first search approach for better performance. A fast load leaves saved matches due their weekly search to the next sync, so a one-approach search cannot replace them. **Search again** after a fast load still searches every song not matched by hand, with that one approach, and a match it finds replaces a saved one as described under Removing Cache.
 
 {: .note }
 Any matched songs are cached, so there is little harm to interrupting the process. The next sync reuses them.
