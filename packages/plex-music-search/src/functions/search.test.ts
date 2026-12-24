@@ -193,6 +193,7 @@ describe('search', () => {
 
         const response = await analyze(configWith(GUARDED), wanted('Paper Lanterns - Radio Edit', 210));
 
+        expect(keysOf(response)).toEqual(['1']);
         expect(response.queries?.map(query => query.approach)).toEqual(['normal']);
         expect(response.failed).toBe(true);
     });

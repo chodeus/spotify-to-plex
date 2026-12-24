@@ -31,7 +31,7 @@ The filters below use the `duration` and `version` fields. The original project 
 
 ### Applying it
 
-Go to **Settings → Matching settings → Match Filters** and replace the eight rows with these. This is the exact set running on my own library — ~1,000 tracks across 9 playlists:
+Go to **Settings → Match filters**, choose **JSON** and replace the eight rules with these. This is the exact set running on my own library — ~1,000 tracks across 9 playlists:
 
 ```json
 [
@@ -52,13 +52,13 @@ Three things are going on:
 
 **`duration:similarity>=0.65` on every row.** An exact copy scores 0.99+, radio-vs-album variance lands around 0.8–0.9, and radio-vs-extended or an outright wrong recording falls below 0.65. It catches gross mismatches, not subtle ones.
 
-**`version:match` on every row.** Duration cannot tell two remixes apart when they are the same length. This compares what the titles claim, ignoring featured-artist credits, years and the words in your Text Processing noise list — so `(Original Mix)` and `(feat. X)` are not treated as differences, but `(Jauz remix)` and `- UK Edit` are.
+**`version:match` on every row.** Duration cannot tell two remixes apart when they are the same length. This compares what the titles claim, ignoring featured-artist credits, years and the words in your Text processing list — so `(Original Mix)` and `(feat. X)` are not treated as differences, but `(Jauz remix)` and `- UK Edit` are.
 
 **Row order matters.** Filters are evaluated top-down and the first row returning anything sets the match, so the order decides which *imperfect* match is preferred. The one exception: a later row that finds the exact edit you asked for (same artist, title and version, length within 3%) replaces an earlier imperfect match, so a radio edit that only a `title:contains` row can see still beats the album cut an exact-title row found first. `artist:match AND title:contains` is demoted below the exact-title rows here, because otherwise a search for "Perfect (Exceeder)" happily settles for a track called "Exceeder".
 
 The trade is deliberate: a wrong match is silent and permanent, while a missing track can go to Lidarr or slskd and is matched once the file arrives. That happens on its own only when the integration and its automatic sync are both turned on; both are off at first. This configuration prefers the miss. Expect playlists to be a little smaller, and to fill back in as downloads land. A track that is already in your library under a different title is usually found by the ISRC match instead of waiting on a download.
 
-Text Processing and Search Approaches are left at their defaults.
+Text processing and Search approaches are left at their defaults.
 
 ---
 
