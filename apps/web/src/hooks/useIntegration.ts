@@ -16,14 +16,11 @@ export function useIntegration<T extends { enabled: boolean; url: string }>(name
     const saved = usePolled<T>(`/api/${name}/settings`, ONCE);
     const [changes, setChanges] = useState<Partial<T>>({});
     const [busy, setBusy] = useState<'save' | 'test'>();
-    const [tested, setTested] = useState<{ success: boolean; message: string }>();
+    const [tested, setTested] = useState<{ url?: string; success: boolean; message: string }>();
     const settings = saved.data && { ...saved.data, ...changes };
     const url = settings?.url;
 
-    const change = useCallback((change: Partial<T>) => {
-        setChanges(before => ({ ...before, ...change }));
-        setTested(undefined);
-    }, []);
+    const change = useCallback((change: Partial<T>) => setChanges(before => ({ ...before, ...change })), []);
     const onField = useCallback((field: keyof T) => ({ target }: ChangeEvent<HTMLInputElement>) => change({ [field]: valueOf(target) } as Partial<T>), [change]);
 
     const onSave = useCallback((e: FormEvent) => {
@@ -41,7 +38,7 @@ export function useIntegration<T extends { enabled: boolean; url: string }>(name
         setTested(undefined);
         errorBoundary(async () => {
             const { data } = await axios.post<{ success: boolean; message: string }>(`/api/${name}/test-connection`, { url });
-            setTested(data);
+            setTested({ ...data, url });
             setBusy(undefined);
         }, () => setBusy(undefined));
     }, [name, url]);
@@ -53,5 +50,6 @@ export function useIntegration<T extends { enabled: boolean; url: string }>(name
         reloadSaved();
     }, [reloadKey, reloadSaved]);
 
-    return { settings, hasKey: key.data?.ok, failed: key.failed || saved.failed, reload, change, onField, onSave, onTest, busy, tested };
+    // A result says nothing about an address typed after it was asked for
+    return { settings, hasKey: key.data?.ok, failed: key.failed || saved.failed, reload, change, onField, onSave, onTest, busy, tested: tested?.url === url ? tested : undefined };
 }

@@ -41,6 +41,9 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 axios.get<LidarrProfile[]>(`${baseUrl}/api/v1/metadataprofile`, { headers, timeout: 5000 })
             ]);
 
+            if (!Array.isArray(qualityRes.data) || !Array.isArray(metadataRes.data))
+                return res.status(200).json({ error: 'Something other than Lidarr answers at this address' } satisfies ErrorResponse);
+
             const qualityProfiles: LidarrProfile[] = qualityRes.data.map(p => ({ id: p.id, name: p.name }));
             const metadataProfiles: LidarrProfile[] = metadataRes.data.map(p => ({ id: p.id, name: p.name }));
 

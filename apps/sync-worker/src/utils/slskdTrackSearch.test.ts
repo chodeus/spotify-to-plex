@@ -25,7 +25,7 @@ function fakeSlskd() {
     } as unknown as ReturnType<typeof axios.create>);
 }
 
-function configure(matchFilters: string[]) {
+function configure(matchFilters: string[], allowedExtensions?: string[]) {
     const musicSearchConfig = { ...DEFAULT_MUSIC_SEARCH_CONFIG, matchFilters };
     setMatchFilters(musicSearchConfig);
     setState({ baseUrl: 'http://slskd.test', apiKey: 'key' }, {
@@ -34,7 +34,8 @@ function configure(matchFilters: string[]) {
         searchApproaches: [{ id: 'normal' }],
         textProcessing: musicSearchConfig.textProcessing,
         musicSearchConfig,
-        searchTimeout: 5000
+        searchTimeout: 5000,
+        allowedExtensions
     });
 }
 
@@ -92,6 +93,18 @@ describe('slskd track search', () => {
         ];
 
         await expect(found()).resolves.toEqual(['free', 'slow', 'no-slot', 'busy', 'free-mp3']);
+    });
+
+    it.each([
+        ['the order of the list, and nothing else', ['mp3', '.FLAC'], ['mp3', 'flac']],
+        ['the order of the list, not the one that is best by itself', ['ogg', 'mp3', 'flac'], ['ogg', 'mp3', 'flac']],
+        ['lossless first when the list is empty', [], ['flac', 'mp3', 'ogg', 'xyz']],
+        ['lossless first without a list', undefined, ['flac', 'mp3', 'ogg', 'xyz']]
+    ])('takes file types in %s', async (_, allowed, expected) => {
+        configure(['artist:match AND title:match'], allowed);
+        peers = ['ogg', 'xyz', 'mp3', 'flac'].map(type => ({ username: type, files: [{ filename: file('a', type) }] }));
+
+        await expect(found()).resolves.toEqual(expected);
     });
 
     // A fast peer with a queue starts later than an idle one whose speed was never measured
