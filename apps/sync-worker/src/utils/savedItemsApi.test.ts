@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { SpotifyApi } from '@spotify/web-api-ts-sdk';
 import axios, { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -9,7 +10,12 @@ vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/h
 vi.mock('@spotify-to-plex/music-search/functions/getMusicSearchConfig', () => ({ getMusicSearchConfig: async () => ({}) }));
 vi.mock('@/helpers/plex/playlistWriteError', async () => import('../../../web/src/helpers/plex/playlistWriteError'));
 vi.mock('@/helpers/itemSettings', async () => import('../../../web/src/helpers/itemSettings'));
-const { getSpotifyData } = vi.hoisted(() => ({ getSpotifyData: vi.fn() }));
+const { getSpotifyData } = vi.hoisted(() => {
+    // Read when the handler loads
+    process.env.ENCRYPTION_KEY = '0'.repeat(64);
+
+    return { getSpotifyData: vi.fn() };
+});
 vi.mock('@spotify-to-plex/shared-utils/spotify/getSpotifyData', () => ({ getSpotifyData }));
 
 const SAVED = { type: 'spotify-playlist', id: 'p1', title: 'Mix', uri: 'spotify:playlist:p1', image: '', plex_target: 'collection' };
@@ -311,6 +317,28 @@ describe('POST /api/saved-items link', () => {
 
         expect(status).toBe(200);
         expect(read('spotify_saved_items.json')[1]).toEqual({ type: 'plex-media', uri: '/library/metadata/12345', id: 'plex://album/1', title: 'Sempiternal', image: expect.stringContaining('/api/plex/image') });
+    });
+
+    it('reads a playlist as the account it is added from, so that a private one can be added, and as the app without one', async () => {
+        spotifyCredentials('set');
+        const { encrypt } = await import('@spotify-to-plex/shared-utils/security/encrypt');
+        // u2 first: a read that names no account must not take the first one
+        write('spotify.json', ['u2', 'u1'].map(id => ({
+            user: { id, name: id },
+            access_token: { access_token: encrypt(`token of ${id}`), refresh_token: encrypt('refresh'), expires_in: 3600, token_type: 'Bearer' },
+            expires_at: Date.now() + 3_600_000
+        })));
+        getSpotifyData.mockImplementation(async (api: SpotifyApi) => {
+            const token = await api.getAccessToken();
+
+            return token?.access_token === 'token of u2' ? { type: 'spotify-playlist', id: 'p2', title: 'Private Mix', image: '' } : null;
+        });
+        const refused = { status: 400, json: { error: 'No data found, it might be a private playlist' } };
+
+        expect(await call('POST', { search: 'spotify:playlist:p2' })).toEqual(refused);
+        expect(await call('POST', { search: 'spotify:playlist:p2', user_id: 'u1' })).toEqual(refused);
+        expect(await call('POST', { search: 'spotify:playlist:p2', user_id: 'u2' })).toMatchObject({ status: 200 });
+        expect(read('spotify_saved_items.json')[1]).toMatchObject({ id: 'p2', title: 'Private Mix', user: 'u2' });
     });
 
     it('says that Spotify gave no data for a link it has nothing for, and saves nothing', async () => {

@@ -5,8 +5,8 @@ import { Box, Button, CircularProgress, IconButton, Paper, Tooltip, Typography }
 import axios from "axios";
 import { enqueueSnackbar } from "notistack";
 import { useCallback, useEffect, useState } from "react";
-import UserItems from "./UserItems";
-import UserSyncSettings from "./UserSyncSettings";
+import AccountSettingsDialog from "./AccountSettingsDialog";
+import ChooseItemsDialog from "./ChooseItemsDialog";
 
 export default function ManageUsers() {
 
@@ -35,9 +35,6 @@ export default function ManageUsers() {
 
     }, [])
 
-    /////////////////////////////
-    // Set User
-    /////////////////////////////
     const [editUser, setEditUser] = useState<GetSpotifyUserResponse | null>(null)
     const onSettingsUserClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         const { id } = e.currentTarget.dataset;
@@ -47,20 +44,13 @@ export default function ManageUsers() {
                 setEditUser(user)
         }
     }, [users])
-    const onEditUserClose = useCallback((reload?: boolean) => {
-        if (reload) {
-            errorBoundary(async () => {
-                const result = await axios.get<GetSpotifyUserResponse[]>(`/api/spotify/users`)
-                setUsers(result.data)
-            })
-        }
+    const onEditUserClose = useCallback(() => setEditUser(null), [])
+    const onEditUserSaved = useCallback((saved: GetSpotifyUserResponse[]) => {
+        setUsers(saved)
+        // Another account's window can be open by the time a slow save ends
+        setEditUser(open => open === editUser ? null : open)
+    }, [editUser])
 
-        setEditUser(null)
-    }, [])
-
-    /////////////////////////////
-    // Set User
-    /////////////////////////////
     const [userItems, setUserItems] = useState<{ user: GetSpotifyUserResponse, type: "albums" | "playlists" } | null>(null)
     const onItemsUserClick = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
         const { id, type } = e.currentTarget.dataset;
@@ -122,8 +112,8 @@ export default function ManageUsers() {
 
                 </>
             }
-            {!!editUser && <UserSyncSettings user={editUser} onClose={onEditUserClose} />}
-            {!!userItems && <UserItems user={userItems.user} type={userItems.type} onClose={onUserItemsClose} />}
+            {!!editUser && <AccountSettingsDialog user={editUser} onClose={onEditUserClose} onSaved={onEditUserSaved} />}
+            {!!userItems && <ChooseItemsDialog user={userItems.user} type={userItems.type} onClose={onUserItemsClose} />}
         </>
     );
 }

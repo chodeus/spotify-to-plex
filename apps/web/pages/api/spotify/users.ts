@@ -16,8 +16,9 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
         async (_req, res) => {
 
             const credentialsPath = join(getStorageDir(), 'spotify.json')
+            // No failure: the page would say that the accounts could not be read
             if (!existsSync(credentialsPath))
-                return res.status(400).json({ error: "No users are currently connected." })
+                return res.status(200).json([])
 
             const users: SpotifyCredentials[] = JSON.parse(readFileSync(credentialsPath, 'utf8'))
 

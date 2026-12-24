@@ -26,6 +26,13 @@ describe('loadSpotifyData', () => {
         await expect(loadSpotifyData('spotify:playlist:p')).rejects.toThrow('Refusing to sync a truncated playlist');
     });
 
+    it('names the account when a playlist added from one is read without it and fails', async () => {
+        tokenMock.mockResolvedValue(undefined);
+        dataMock.mockRejectedValue(new Error('SpotifyScraper returned 500'));
+
+        await expect(loadSpotifyData('spotify:playlist:p', 'u1')).rejects.toThrow(/^The Spotify account that this was added from could not be used\. .*Sources page\. SpotifyScraper returned 500$/);
+    });
+
     it('retries with client credentials when the user token fails', async () => {
         tokenMock.mockResolvedValue({ access_token: 'user-token', token_type: 'Bearer', expires_in: 3600, refresh_token: '' });
         dataMock.mockRejectedValueOnce(new Error('403')).mockResolvedValueOnce({ id: 'p', tracks: [] });

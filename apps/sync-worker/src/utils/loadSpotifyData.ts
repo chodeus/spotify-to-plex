@@ -7,6 +7,13 @@ import { SpotifyApi } from "@spotify/web-api-ts-sdk";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
+/** The reason alone would blame the scraper for a private playlist whose account was removed or refused. */
+function withoutAccount(error: unknown) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    return new Error(`The Spotify account that this was added from could not be used. If it is a private playlist, connect that account again on the Sources page. ${reason}`);
+}
+
 export async function loadSpotifyData(uri: string, user?: string, simplified: boolean = false) {
     if (!process.env.SPOTIFY_API_CLIENT_ID?.trim() || !process.env.SPOTIFY_API_CLIENT_SECRET?.trim())
         throw new Error("Spotify Credentials missing. Please add the environment variables to use this feature.");
@@ -67,6 +74,6 @@ export async function loadSpotifyData(uri: string, user?: string, simplified: bo
         }
 
         // The scraper's own message ("truncated playlist", "artist link", ...) is what the playlist log needs
-        throw error;
+        throw user ? withoutAccount(error) : error;
     }
 }

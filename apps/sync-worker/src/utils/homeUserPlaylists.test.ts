@@ -213,6 +213,12 @@ describe('web routes for a Home user', () => {
         expect(playlistItems('900')).toEqual(['/library/metadata/1', '/library/metadata/2']);
     });
 
+    it('GET /api/spotify/users gives an empty list before an account was ever connected', async () => {
+        rmSync(join(dir, 'spotify.json'));
+
+        expect(await callRoute('GET', undefined, 'spotify/users')).toEqual({ status: 200, json: [] });
+    });
+
     it("PUT /api/spotify/users names plex.tv when it can't be reached to check the picked Home user", async () => {
         write('spotify.json', [{ user: { id: 'faye', name: 'Faye' } }]);
         plexTv.get.mockReset().mockRejectedValue(Object.assign(new Error('timeout of 10000ms exceeded'), { code: 'ECONNABORTED' }));

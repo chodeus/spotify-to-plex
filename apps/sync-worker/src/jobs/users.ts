@@ -1,3 +1,4 @@
+import { addsRecentlyPlayed } from "@spotify-to-plex/shared-utils/spotify/addsRecentlyPlayed";
 import { getAccessToken } from "@spotify-to-plex/shared-utils/spotify/getAccessToken";
 import { refreshAccessTokens } from "@spotify-to-plex/shared-utils/spotify/refreshAccessTokens";
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
@@ -102,7 +103,7 @@ async function runUsers() {
 
             const user = credentials[i]?.user;
             // Never unasked: one track played from a shared link is enough to add its playlist
-            if (!user?.sync || !user.recentContext)
+            if (!user || !addsRecentlyPlayed(user))
                 continue;
 
             const log = putLog(user.id, user.name);

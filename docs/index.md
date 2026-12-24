@@ -19,7 +19,7 @@ Synchronize **any** Spotify playlist with Plex, including:
 - Spotify-owned playlists (Spotify Song mixes)
 - Liked songs and albums
 - Personal, private, and collaborative playlists
-- Recently played tracks and Daylist
+- Daylist, and the playlists and albums you played lately
 
 ### ListenBrainz and Apple Music
 Add a public playlist by its link, with no account and no credentials.
