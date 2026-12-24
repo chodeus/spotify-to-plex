@@ -56,7 +56,7 @@ const Page: NextPage = () => {
     const firstStart = !loading && !(connected && settings?.uri);
 
     return (
-        <MainLayout title="Playlists" bar={!firstStart} heading={!firstStart}>
+        <MainLayout title="Playlists" bar={!firstStart} heading={loading}>
             {!!loading &&
                 <Box
                     sx={{

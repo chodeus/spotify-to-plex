@@ -55,7 +55,7 @@ Open `http://[your-ip]:9030`. Compose, Unraid and the other settings are in the 
 
 ## Known limits
 
-- An Apple Music playlist's public page lists only its first tracks (300 at present). A longer playlist is refused instead of synced short.
+- An Apple Music playlist's public page lists only its first tracks (300 at present). From a longer playlist, only those sync.
 - A Spotify playlist that comes back short is not synced, so a bad read cannot empty a Plex playlist.
 
 ## Coming from the original project

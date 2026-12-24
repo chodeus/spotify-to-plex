@@ -198,7 +198,7 @@ export default function PlaylistItemSettings(props: Props) {
                             <RadioGroup row value={plexTarget} onChange={onPlexTargetChange}>
                                 {PLEX_TARGETS.map(target => <FormControlLabel key={target} value={target} control={<Radio />} label={PLEX_TARGET_LABELS[target]} />)}
                             </RadioGroup>
-                            <Typography variant="body2" color="text.secondary">
+                            <Typography variant="body2" color="textSecondary">
                                 A collection belongs to the music library rather than to one Plex user, and lists its tracks by title.
                             </Typography>
                         </Box>

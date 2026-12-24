@@ -52,7 +52,7 @@ The sync does **not** remember any alternative selections you made during manual
 
 ## Sources
 
-Add a playlist or album on the home page by pasting its link:
+Paste the link of a playlist or album in the box on the **Playlists** page. **Keep it in sync, every 2 days** is ticked; untick it to add an item without automatic sync.
 
 - **Spotify**: a playlist's or album's URL (`https://open.spotify.com/playlist/...`) or URI (`spotify:playlist:...`). This needs the [Spotify API credentials](spotify/).
 - **ListenBrainz**: a playlist's URL (`https://listenbrainz.org/playlist/...`). The playlist must be public. It needs no Spotify credentials.
@@ -62,7 +62,7 @@ Add a playlist or album on the home page by pasting its link:
 A `spotify.link` short link is not read. Open it and paste the address it leads to.
 
 {: .note }
-An Apple Music playlist is read from its public page, which lists only a playlist's first tracks: 300 at present. A longer playlist cannot be added, and one that grows past that after it was added is no longer synced: each sync then logs that it is too long to read, and its Plex playlist stays as it is.
+An Apple Music playlist is read from its public page, which lists only a playlist's first tracks: 300 at present. From a longer playlist, only those sync, and the app says so when you add it. If songs are added at the top of a longer playlist, the last ones leave the Plex playlist.
 
 Once added, a ListenBrainz or Apple Music playlist is matched and synced like any other playlist. Its missing tracks are not listed in `missing_tracks_spotify.txt`, which holds Spotify links only.
 

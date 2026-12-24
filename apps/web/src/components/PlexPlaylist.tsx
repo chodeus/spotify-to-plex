@@ -551,6 +551,19 @@ export default function PlexPlaylist(props: PlexPlaylistProps) {
                 </Box>
             }
 
+            {playlist?.type === 'spotify-playlist' && !!playlist.first_tracks &&
+                <Box sx={{ mt: 1, mb: 1 }}>
+                    <Alert variant="outlined" severity="warning">
+                        <Box sx={{ p: 1 }}>
+                            <Typography variant="h6" sx={{ mb: 0.5 }} color="warning">Only the first {playlist.first_tracks} tracks are here</Typography>
+                            <Typography variant="body2">
+                                Apple Music&apos;s free public page does not list the rest. If songs are added at the top, the last ones of the {playlist.first_tracks} leave the Plex playlist.
+                            </Typography>
+                        </Box>
+                    </Alert>
+                </Box>
+            }
+
             {!!(missingTracks.length > 0) && !loadingTracks &&
                 <Box sx={{ mt: 1, mb: 1 }}>
                     <Alert variant="outlined" color="warning">

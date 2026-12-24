@@ -227,7 +227,9 @@ export default function Logs() {
                                         <Chip label="Error" color="error" size="small" sx={{ minWidth: '75px', cursor: 'help' }} />
                                     </Tooltip>
                                 ) : (
-                                    <Chip label={hasError ? 'Error' : 'Success'} color={hasError ? 'error' : 'success'} size="small" sx={{ minWidth: '75px' }} />
+                                    <Tooltip title={log.first_tracks ? `Only the first ${log.first_tracks} tracks: the source's public page does not list the rest` : ''} arrow>
+                                        <Chip label={log.first_tracks ? `First ${log.first_tracks}` : 'Success'} color={log.first_tracks ? 'warning' : 'success'} size="small" sx={{ minWidth: '75px' }} />
+                                    </Tooltip>
                                 )}
                             </Box>
                         </Box>
