@@ -1,14 +1,11 @@
-import { errorBoundary } from "@/helpers/errors/errorBoundary";
-import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
 import { SECTIONS, sectionOf } from "@/helpers/navigation";
 import { type Polled, usePolled } from "@/hooks/usePolled";
+import { useStartSync } from "@/hooks/useStartSync";
 import { PlayArrowOutlined, QueueMusic, Sync, Tune, WarningAmber } from "@mui/icons-material";
 import { Box, Button, GlobalStyles, type SxProps, type Theme } from "@mui/material";
-import axios from "axios";
 import Link from "next/link";
 import { useRouter } from "next/router";
-import { enqueueSnackbar } from "notistack";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect } from "react";
 
 const ICONS: Record<(typeof SECTIONS)[number]['label'], typeof Sync> = { Playlists: PlayArrowOutlined, Sources: QueueMusic, Sync, Settings: Tune };
 
@@ -56,22 +53,10 @@ export default function TopBar() {
     const { pathname } = useRouter();
     const section = sectionOf(pathname);
 
-    const [starting, setStarting] = useState(false);
-    const status = usePolled('/api/sync/status', lastStatus);
-    useEffect(() => { lastStatus = status }, [status]);
-    const problem = status.failed ? 'Sync status unknown' : status.data?.problem;
-
-    const onSyncClick = useCallback(() => {
-        setStarting(true);
-        errorBoundary(async () => {
-            await axios.post('/api/sync/all');
-            setStarting(false);
-            enqueueSnackbar('Sync started. It runs in the background.', { variant: 'success' });
-        }, (error: unknown) => {
-            setStarting(false);
-            enqueueSnackbar(`Sync not started. ${getErrorMessage(error)}`, { variant: 'error', autoHideDuration: 8000 });
-        }, true);
-    }, []);
+    const { starting, onStart } = useStartSync('all');
+    const { data, failed } = usePolled('/api/sync/status', { first: lastStatus });
+    useEffect(() => { lastStatus = { data, failed } }, [data, failed]);
+    const problem = failed ? 'Sync status unknown' : data?.problem;
 
     return (
         <Box component="header" sx={{ bgcolor: BAR, borderBottom: '1px solid', borderColor: 'divider' }}>
@@ -100,7 +85,7 @@ export default function TopBar() {
                             <Box component="span" sx={{ display: FROM_MD }}>{problem}</Box>
                         </Box>
                     }
-                    <Button aria-label="Sync now" loading={starting} onClick={onSyncClick} variant="contained" sx={{ minWidth: 44, minHeight: 44, px: { xs: 0, md: 2 } }}>
+                    <Button aria-label="Sync now" loading={starting} onClick={onStart} variant="contained" sx={{ minWidth: 44, minHeight: 44, px: { xs: 0, md: 2 } }}>
                         <Sync sx={{ fontSize: 20 }} />
                         <Box component="span" sx={{ display: FROM_MD, ml: 1 }}>Sync now</Box>
                     </Button>

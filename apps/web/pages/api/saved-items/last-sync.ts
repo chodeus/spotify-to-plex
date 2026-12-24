@@ -24,10 +24,10 @@ const router = createRouter<NextApiRequest, NextApiResponse<LastSyncs>>()
             lastSyncs[id] = { synced_at: syncedAt, first_tracks: firstTracks };
 
         // The log is written after each item, the state only at the end of the whole job. An entry's error stands until the item syncs again
-        for (const { id, error, end = 0, first_tracks: firstTracks } of [...logs?.albums ?? [], ...logs?.playlists ?? []]) {
+        for (const { id, error, start, end, first_tracks: firstTracks } of [...logs?.albums ?? [], ...logs?.playlists ?? []]) {
             if (error)
-                lastSyncs[id] = { ...lastSyncs[id], error };
-            else if (end > (lastSyncs[id]?.synced_at ?? 0))
+                lastSyncs[id] = { ...lastSyncs[id], error, failed_at: end ?? start };
+            else if (end && end > (lastSyncs[id]?.synced_at ?? 0))
                 lastSyncs[id] = { synced_at: end, first_tracks: firstTracks };
         }
 

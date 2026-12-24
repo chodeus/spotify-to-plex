@@ -1,26 +1,58 @@
-import type { SyncLog, SyncLogCollection, SyncType, SyncTypeLogCollection } from '@spotify-to-plex/shared-types/common/sync';
+import type { SyncLogCollection, SyncType, SyncTypeLogCollection } from '@spotify-to-plex/shared-types/common/sync';
+import type { LidarrSyncLog } from '@spotify-to-plex/shared-types/lidarr/LidarrSyncLog';
+import type { SlskdSyncLog } from '@spotify-to-plex/shared-types/slskd/SlskdSyncLog';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 
-const STEPS: Record<SyncType, string> = { users: 'Spotify accounts', albums: 'Albums', playlists: 'Playlists', lidarr: 'Lidarr', slskd: 'SLSKD', mqtt: 'Home Assistant' };
+export const STEP_NAMES: Record<SyncType, string> = { users: 'Spotify accounts', albums: 'Albums', playlists: 'Playlists', lidarr: 'Lidarr', slskd: 'SLSKD', mqtt: 'Home Assistant' };
 
 // A run of these always replaces or drops their old error; the others keep one once they are switched off
 const ALWAYS_RUN = new Set<SyncType>(['users', 'albums', 'playlists']);
 
-/** The top bar's words for what the last sync left undone; undefined when there is nothing to say. */
-export function syncProblem(runs: SyncTypeLogCollection | null, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
-    const lastStart = runs?.playlists?.start ?? 0;
-    const [step, ...others] = Object.values(runs ?? {}).flatMap(run => run?.status === 'error' && (ALWAYS_RUN.has(run.type) || run.start >= lastStart) ? [STEPS[run.type]] : []);
-    if (step)
-        return others.length === 0 ? `Sync failed: ${step}` : `Sync failed: ${step} and ${others.length} more`;
+const counted = (count: number, name: string) => `${count} ${name}${count === 1 ? '' : 's'}`;
+
+/** The items whose last sync failed. */
+function failedItems(type: SyncType, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
+    const failed = logs?.[type]?.filter(log => log.error) ?? [];
+    if (type !== 'playlists' && type !== 'albums')
+        return failed;
 
     // The log keeps an item that was removed or taken off automatic sync since
     const enrolled = new Set(savedItems.filter(item => item.sync).map(item => item.id));
-    const failed = (kind: string, entries: SyncLog[] = []) => {
-        const count = entries.filter(log => log.error && enrolled.has(log.id)).length;
 
-        return count === 0 ? [] : [`${count} ${kind}${count === 1 ? '' : 's'}`];
-    };
-    const items = [...failed('playlist', logs?.playlists), ...failed('album', logs?.albums)];
+    return failed.filter(log => enrolled.has(log.id));
+}
+
+const PART_ITEMS = { albums: 'album', playlists: 'playlist', mqtt: 'item' };
+
+/** What a run of a part left undone although it went to its end; undefined when nothing. */
+export function partProblem(type: Exclude<SyncType, 'lidarr' | 'slskd'>, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
+    const failed = failedItems(type, logs, savedItems);
+    if (type === 'users')
+        return failed.map(({ title, error }) => `${title}: ${error}`).join(' ') || undefined;
+
+    return failed.length === 0 ? undefined : `${counted(failed.length, PART_ITEMS[type])} did not sync.`;
+}
+
+/** The same for a run that sends to Lidarr or SLSKD, which each have a log of their own. */
+export function sendProblem(name: 'album' | 'song', log: Record<string, LidarrSyncLog | SlskdSyncLog> | null, start = 0) {
+    // A run with nothing to send leaves the log of the run before
+    const failed = Object.values(log ?? {}).filter(entry => entry.status === 'error' && entry.start >= start);
+
+    return failed.length === 0 ? undefined : `${counted(failed.length, name)} could not be sent.`;
+}
+
+/** The top bar's words for what the last sync left undone; undefined when there is nothing to say. */
+export function syncProblem(runs: SyncTypeLogCollection | null, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
+    const lastStart = runs?.playlists?.start ?? 0;
+    const [step, ...others] = Object.values(runs ?? {}).flatMap(run => run?.status === 'error' && (ALWAYS_RUN.has(run.type) || run.start >= lastStart) ? [STEP_NAMES[run.type]] : []);
+    if (step)
+        return others.length === 0 ? `Sync failed: ${step}` : `Sync failed: ${step} and ${others.length} more`;
+
+    const items = (['playlists', 'albums'] as const).flatMap(type => {
+        const { length } = failedItems(type, logs, savedItems);
+
+        return length === 0 ? [] : [counted(length, PART_ITEMS[type])];
+    });
 
     return items.length === 0 ? undefined : `${items.join(' and ')} did not sync`;
 }

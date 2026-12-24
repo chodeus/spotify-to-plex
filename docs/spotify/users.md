@@ -26,7 +26,7 @@ When you have a connected user you can:
 ## Adding Users
 
 1. Open **Sources** in the app
-2. Click "Connect an account"
+2. Click "Connect an account", or "Connect another account" when one is connected already
 3. Log in to your Spotify account when prompted
 4. Authorize the app to access your data
 

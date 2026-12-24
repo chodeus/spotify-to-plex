@@ -236,7 +236,7 @@ describe('syncPlaylists with an Apple Music playlist', () => {
         const synced = readState()[APPLE].synced_at;
         expect(await lastSyncs()).toEqual({ [APPLE]: { synced_at: synced, first_tracks: 1 } });
         await syncPlaylists(false);
-        expect(await lastSyncs()).toEqual({ [APPLE]: { synced_at: synced, first_tracks: 1, error: expect.stringContaining('Apple Music could not be read') } });
+        expect(await lastSyncs()).toEqual({ [APPLE]: { synced_at: synced, first_tracks: 1, error: expect.stringContaining('Apple Music could not be read'), failed_at: expect.any(Number) } });
 
         appleMusic.mockResolvedValue(page());
         await syncPlaylists(false);

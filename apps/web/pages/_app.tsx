@@ -49,7 +49,9 @@ const theme = createTheme({
     },
     components: {
         MuiPaper: {
-
+            styleOverrides: {
+                outlined: { backgroundColor: '#1f1f1f', borderRadius: 8 }
+            }
         },
         MuiTooltip: {
             defaultProps: {
