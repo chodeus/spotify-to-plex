@@ -69,8 +69,8 @@ environment:
 
 In the Playlists to Plex web interface:
 
-1. On the **Playlists** page, tick one or more playlists/albums
-2. Click **Edit selected items**
+1. On the **Playlists** page, click **Select several** and click the playlists and albums. For just one, open its **…** menu instead
+2. Click **Settings**
 3. Enter a **Group** (this becomes the category) and save
 
 {: .important }

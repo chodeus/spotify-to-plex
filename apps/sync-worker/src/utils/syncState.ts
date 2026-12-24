@@ -4,7 +4,8 @@ import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir
 import { writeJsonFileAtomic } from "@spotify-to-plex/shared-utils/utils/writeJsonFileAtomic";
 import { mergeMissingLists, MissingLists } from "./missingLists";
 
-export type SyncState = { synced_at: number; missing: MissingLists };
+/** first_tracks: how many tracks the source listed, when that was not all of them. */
+export type SyncState = { synced_at: number; missing: MissingLists; first_tracks?: number };
 
 export const PLAYLISTS_STATE_FILE = 'playlists_sync_state.json';
 export const ALBUMS_STATE_FILE = 'albums_sync_state.json';
@@ -23,7 +24,7 @@ export function openSyncState(file: string) {
         /** The ids of the missing tracks the stored syncs list. */
         // From slskd: its entries are tracks for either job, while spotify holds album ids for the albums job
         missingTrackIds: () => new Set(Object.values(stored).flatMap(({ missing }) => missing.slskd.map(track => track.spotify_id))),
-        record: (id: string, missing: MissingLists) => { synced.set(id, { synced_at: Date.now(), missing }) },
+        record: (id: string, missing: MissingLists, firstTracks?: number) => { synced.set(id, { synced_at: Date.now(), missing, first_tracks: firstTracks }) },
         /** Keeps each enrolled item's latest sync and returns their lists merged; undefined until one has synced. */
         // clean runs over the items not synced now too, so a change made since their sync reaches them
         settle(enrolled: { id: string }[], clean?: (missing: MissingLists) => MissingLists | undefined) {

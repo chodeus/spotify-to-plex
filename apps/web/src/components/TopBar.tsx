@@ -1,6 +1,7 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
 import { SECTIONS, sectionOf } from "@/helpers/navigation";
+import { type Polled, usePolled } from "@/hooks/usePolled";
 import { PlayArrowOutlined, QueueMusic, Sync, Tune, WarningAmber } from "@mui/icons-material";
 import { Box, Button, GlobalStyles, type SxProps, type Theme } from "@mui/material";
 import axios from "axios";
@@ -12,7 +13,6 @@ import { useCallback, useEffect, useState } from "react";
 const ICONS: Record<(typeof SECTIONS)[number]['label'], typeof Sync> = { Playlists: PlayArrowOutlined, Sources: QueueMusic, Sync, Settings: Tune };
 
 const HEIGHT = 60;
-const STATUS_EVERY_MS = 30_000;
 const BAR = '#1b1b1b';
 const FROM_MD = { xs: 'none', md: 'inline' };
 
@@ -50,39 +50,16 @@ const linkStyle: SxProps<Theme> = {
 const messagesAboveNav = (theme: Theme) => ({ [theme.breakpoints.down('md')]: { '.notistack-SnackbarContainer': { marginBottom: HEIGHT } } });
 
 // Each page draws its own bar: starting from the last answer keeps the warning from blinking on every page change
-let lastProblem: string | undefined;
+let lastStatus: Polled<{ problem?: string }> | undefined;
 
 export default function TopBar() {
     const { pathname } = useRouter();
     const section = sectionOf(pathname);
 
-    const [problem, setProblem] = useState(lastProblem);
     const [starting, setStarting] = useState(false);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        const show = (next?: string) => {
-            lastProblem = next;
-            setProblem(next);
-        };
-        const load = () => {
-            errorBoundary(async () => {
-                const { data } = await axios.get<{ problem?: string }>('/api/sync/status', { signal: controller.signal, timeout: STATUS_EVERY_MS / 2 });
-                show(data.problem);
-            }, (error: unknown) => {
-                if (!axios.isCancel(error))
-                    show('Sync status unknown');
-            }, true);
-        };
-
-        load();
-        const timer = setInterval(load, STATUS_EVERY_MS);
-
-        return () => {
-            clearInterval(timer);
-            controller.abort();
-        };
-    }, []);
+    const status = usePolled('/api/sync/status', lastStatus);
+    useEffect(() => { lastStatus = status }, [status]);
+    const problem = status.failed ? 'Sync status unknown' : status.data?.problem;
 
     const onSyncClick = useCallback(() => {
         setStarting(true);

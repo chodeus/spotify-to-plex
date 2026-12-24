@@ -1,0 +1,64 @@
+import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
+import { expect, test } from 'vitest';
+import { cardOrigin, cardStatus, groupByLabel, type LastSync, sourceCounts } from '../../../web/src/helpers/playlistCard';
+
+const item = (id: string, rest: Partial<SavedItem> = {}): SavedItem => ({ type: 'spotify-playlist', uri: `spotify:playlist:${id}`, id, title: id, image: '', ...rest });
+const NOW = new Date(2026, 11, 24, 10, 30);
+const at = (year: number, month: number, day: number, hour: number, minute: number) => new Date(year, month, day, hour, minute).getTime();
+const status = (last?: LastSync, rest?: Partial<SavedItem>) => cardStatus(item('a', rest ?? { sync: true }), last, NOW);
+
+test('a card names its source and how often it is synced', () => {
+    expect(cardOrigin(item('a', { sync: true, sync_interval: '2' }))).toBe('Spotify · every 2 days');
+    expect(cardOrigin(item('a', { uri: 'listenbrainz:playlist:a', sync: true, sync_interval: '1' }))).toBe('ListenBrainz · every day');
+    expect(cardOrigin(item('a', { uri: 'applemusic:playlist:us:pl.a', sync: false, sync_interval: '2' }))).toBe('Apple Music');
+    expect(cardOrigin(item('a', { type: 'spotify-album', uri: 'spotify:album:a', sync: true, sync_interval: '7' }))).toBe('Spotify album · every 7 days');
+    expect(cardOrigin(item('a', { type: 'plex-media', uri: '/library/metadata/1', sync: true }))).toBe('Plex');
+});
+
+test('an interval of 0, or none, is said as every day: the nightly run syncs it each time', () => {
+    expect(cardOrigin(item('a', { sync: true, sync_interval: '0' }))).toBe('Spotify · every day');
+    expect(cardOrigin(item('a', { sync: true }))).toBe('Spotify · every day');
+});
+
+test('a synced card says when, in the words of the day', () => {
+    expect(status({ synced_at: at(2026, 11, 24, 3, 2) })).toEqual({ kind: 'ok', text: 'Synced today, 03:02' });
+    expect(status({ synced_at: at(2026, 11, 23, 23, 59) }).text).toBe('Synced yesterday, 23:59');
+    expect(status({ synced_at: at(2026, 11, 21, 3, 2) }).text).toBe('Synced 21 Dec, 03:02');
+    expect(status({ synced_at: at(2025, 11, 31, 3, 2) }).text).toBe('Synced 31 Dec 2025, 03:02');
+});
+
+test('yesterday is found across the start of a month', () => {
+    expect(cardStatus(item('a', { sync: true }), { synced_at: at(2026, 10, 30, 3, 2) }, new Date(2026, 11, 1, 9)).text).toBe('Synced yesterday, 03:02');
+});
+
+test('a failed sync comes before what synced earlier, with the reason and the last good sync', () => {
+    expect(status({ error: 'Plex did not answer', synced_at: at(2026, 11, 22, 3, 2), first_tracks: 300 })).toEqual({ kind: 'error', text: 'Last sync failed', detail: 'Plex did not answer (Synced 22 Dec, 03:02)' });
+    expect(status({ error: 'Plex did not answer' }).detail).toBe('Plex did not answer');
+});
+
+test('a playlist cut short by its source says how many tracks synced', () => {
+    const { kind, text } = status({ synced_at: at(2026, 11, 24, 3, 2), first_tracks: 299 });
+    expect([kind, text]).toEqual(['warning', 'First 299 tracks synced']);
+});
+
+test('without a sync to tell of, the card says why', () => {
+    expect(status(undefined).text).toBe('Not synced yet');
+    expect(status({ error: 'gone', synced_at: 1 }, { sync: false }).text).toBe('Automatic sync is off');
+    expect(status(undefined, { type: 'plex-media', sync: true }).text).toBe('For Home Assistant');
+});
+
+test('only the sources with items are counted, always in the same order', () => {
+    const items = [item('a', { uri: 'applemusic:playlist:us:pl.a' }), item('b'), item('c', { type: 'spotify-album', uri: 'spotify:album:c' }), item('d', { type: 'plex-media', uri: '/library/metadata/1' })];
+    expect(sourceCounts(items)).toEqual([{ source: 'spotify', count: 2 }, { source: 'applemusic', count: 1 }, { source: 'plex', count: 1 }]);
+    expect(sourceCounts([])).toEqual([]);
+});
+
+test('items without a group come first, then the groups by name, each in the order given', () => {
+    const items = [item('a', { label: 'Parties' }), item('b', { label: '2026' }), item('c'), item('d', { label: '' }), item('e', { label: 'Parties' })];
+    expect(groupByLabel(items).map(([label, grouped]) => [label, grouped.map(({ id }) => id)])).toEqual([['Uncategorized', ['c', 'd']], ['2026', ['b']], ['Parties', ['a', 'e']]]);
+});
+
+test('a group that the user named Uncategorized is one group with the items that have none', () => {
+    const items = [item('a', { label: 'Uncategorized' }), item('b', { label: '2026' }), item('c')];
+    expect(groupByLabel(items).map(([label, grouped]) => [label, grouped.map(({ id }) => id)])).toEqual([['Uncategorized', ['a', 'c']], ['2026', ['b']]]);
+});

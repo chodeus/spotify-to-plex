@@ -25,6 +25,7 @@ vi.mock('@spotify-to-plex/plex-config/functions/getSettings', () => ({ getSettin
 vi.mock('@spotify-to-plex/plex-helpers/utils/ensurePlexConnection', () => ({ ensurePlexConnection: vi.fn(async () => { connection.checked = true }) }));
 vi.mock('@spotify-to-plex/music-search/functions/getMusicSearchConfig', () => ({ getMusicSearchConfig: async () => ({ searchApproaches: [{ id: 'normal' }] }) }));
 vi.mock('@spotify-to-plex/http-client/AxiosRequest', () => ({ AxiosRequest: { get: vi.fn() } }));
+vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
 vi.mock('../utils/loadSpotifyData', () => ({ loadSpotifyData }));
 vi.mock('../utils/getCachedPlexTracks', () => ({ getCachedPlexTracks: async () => ({ result: [], add: vi.fn(), markChecked: vi.fn(), recheck: [], standIns: new Map() }) }));
 vi.mock('../utils/matchByIsrc', () => ({ matchByIsrc: async (_config: unknown, results: unknown) => results }));
@@ -211,6 +212,16 @@ describe('syncPlaylists with an Apple Music playlist', () => {
         { itemKind: 'trackLockup', items: [{ title: 'Housewife', artistName: 'Tate McRae', contentDescriptor: { kind: 'song', identifiers: { storeAdamID: '6822497774' } } }] }
     ] } }] })}</script>` });
 
+    // What the Playlists page reads of the files this job writes
+    async function lastSyncs() {
+        const { default: handler } = await import('../../../web/pages/api/saved-items/last-sync');
+        let answer: unknown;
+        const res = { status: () => res, json: (body: unknown) => { answer = body }, setHeader: () => res, end: () => res };
+        await handler({ method: 'GET', url: '/api/saved-items/last-sync', headers: {}, query: {} } as never, res as never);
+
+        return answer;
+    }
+
     it('syncs the listed tracks of a longer playlist and logs how many the page lists, until it lists them all', async () => {
         const appleMusic = vi.spyOn(axios, 'get').mockResolvedValue(page({ nextIntent: { $kind: 'PlaylistPaginationIntent' } }));
         enrol({ id: APPLE, interval: '0', uri: `applemusic:playlist:us:${APPLE}` });
@@ -218,11 +229,19 @@ describe('syncPlaylists with an Apple Music playlist', () => {
 
         await syncPlaylists(false);
         expect(logged()).toEqual([{ error: undefined, firstTracks: 1 }]);
+        expect(readState()[APPLE].first_tracks).toBe(1);
         expect(JSON.parse(read('missing_tracks_slskd.json'))).toMatchObject([{ spotify_id: '6822497774', track_name: 'Housewife' }]);
+
+        appleMusic.mockRejectedValue(new Error('no answer'));
+        const synced = readState()[APPLE].synced_at;
+        expect(await lastSyncs()).toEqual({ [APPLE]: { synced_at: synced, first_tracks: 1 } });
+        await syncPlaylists(false);
+        expect(await lastSyncs()).toEqual({ [APPLE]: { synced_at: synced, first_tracks: 1, error: expect.stringContaining('Apple Music could not be read') } });
 
         appleMusic.mockResolvedValue(page());
         await syncPlaylists(false);
         expect(logged()).toEqual([{ error: undefined, firstTracks: undefined }]);
+        expect(readState()[APPLE].first_tracks).toBeUndefined();
         appleMusic.mockRestore();
     });
 

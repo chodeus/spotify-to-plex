@@ -163,7 +163,7 @@ async function runPlaylists(force: boolean) {
                 if (plexTarget !== 'playlist')
                     await putPlexCollection(await plexSettingsForUser(), id, items.map(({ key }) => key), plexTitle, data.image)
 
-                syncState.record(id, await missingListsFor(missingTracks))
+                syncState.record(id, await missingListsFor(missingTracks), external?.first_tracks)
 
                 /////////////////////////////
                 // Store logs
