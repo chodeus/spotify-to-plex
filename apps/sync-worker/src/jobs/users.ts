@@ -1,14 +1,14 @@
-/* eslint-disable max-depth */
 import { getAccessToken } from "@spotify-to-plex/shared-utils/spotify/getAccessToken";
 import { refreshAccessTokens } from "@spotify-to-plex/shared-utils/spotify/refreshAccessTokens";
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
-import { RecentPlayedContext } from "@spotify-to-plex/shared-types/spotify/RecentPlayedContext";
 import { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 import { SpotifyCredentials } from "@spotify-to-plex/shared-types/spotify/SpotifyCredentials";
+import { SpotifyUser } from "@spotify-to-plex/shared-types/spotify/SpotifyUser";
 import { SpotifyApi } from "@spotify/web-api-ts-sdk";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { savedItemsHelpers } from "../helpers/savedItemsHelpers";
+import { getNestedSyncLogsForType } from "../utils/getNestedSyncLogsForType";
 import { loadSpotifyData } from "../utils/loadSpotifyData";
 import { startSyncType } from "../utils/startSyncType";
 import { completeSyncType } from "../utils/completeSyncType";
@@ -38,6 +38,40 @@ function hasConnectedUser(credentialsPath: string) {
     }
 }
 
+/** Adds the playlists and albums that the account played lately. Gives the reason when some could not be read; throws when the account could not. */
+async function addRecentlyPlayed({ id, label }: SpotifyUser, savedItems: ReturnType<typeof savedItemsHelpers>) {
+    const accessToken = await getAccessToken(id);
+    if (!accessToken)
+        throw new Error('Spotify could not be reached, or it no longer accepts this account. If this stays, connect the account again on the Sources page.');
+
+    const api = SpotifyApi.withAccessToken(`${process.env.SPOTIFY_API_CLIENT_ID}`, accessToken);
+    const { items } = await api.player.getRecentlyPlayedTracks(49);
+    // A track played from an artist page or the liked songs has another context, one from a search none
+    const uris = new Set(items.flatMap(({ context }) => context && /^spotify:(?:album|playlist):/.test(context.uri) ? [context.uri] : []));
+    const unread: string[] = [];
+
+    for (const uri of uris) {
+        if (savedItems.items.some(item => item.uri === uri))
+            continue;
+
+        try {
+            const data = await loadSpotifyData(uri, id, true);
+            if (!data)
+                throw new Error('Spotify gave no data.');
+
+            savedItems.add({ type: data.type as SavedItem['type'], uri, id: data.id, title: data.title, image: data.image, sync: true, sync_interval: '0', label, user: id });
+        } catch (e: unknown) {
+            const reason = e instanceof Error ? e.message : String(e);
+            console.error(`Could not add ${uri}, played by ${id}: ${reason}`);
+            unread.push(reason);
+        }
+    }
+
+    savedItems.save();
+
+    return unread.length === 0 ? undefined : `${unread.length} of the playlists and albums played could not be added. ${unread[0]}`;
+}
+
 async function runUsers() {
     const credentialsPath = join(getStorageDir(), 'spotify.json')
     // Not a failure: a throw here stops "Sync All" before the syncs that need no Spotify user
@@ -57,80 +91,37 @@ async function runUsers() {
         const credentials: SpotifyCredentials[] = JSON.parse(readFileSync(credentialsPath, 'utf8'))
 
         const savedItems = savedItemsHelpers()
+        const { putLog, logError, logComplete } = getNestedSyncLogsForType('users');
+        const failed: string[] = [];
 
         for (let i = 0; i < credentials.length; i++) {
-        // Update progress
             updateSyncTypeProgress('users', i + 1, credentials.length);
 
+            const user = credentials[i]?.user;
+            // Never unasked: one track played from a shared link is enough to add its playlist
+            if (!user?.sync || !user.recentContext)
+                continue;
+
+            const log = putLog(user.id, user.name);
             try {
-                const credential = credentials[i];
-                if (!credential?.user)
-                    continue;
-
-                const { user } = credential;
-                if (!user.sync)
-                    continue;
-
-                // The settings dialog offers this as a switch of its own and reads
-                // it back as off when unset, but nothing here ever asked. Adding a
-                // playlist to the sync list is not something to do unrequested:
-                // one track played from a shared link was enough to enrol it
-                if (!user.recentContext)
-                    continue;
-
-                const accessToken = await getAccessToken(user.id)
-                if (!accessToken)
-                    continue;
-
-                const api = SpotifyApi.withAccessToken(`${process.env.SPOTIFY_API_CLIENT_ID}`, accessToken)
-
-                // Get the last 50 tracks.
-                const recentPlayedContexts: RecentPlayedContext[] = []
-                const result = await api.player.getRecentlyPlayedTracks(49)
-
-                for (let j = 0; j < result.items.length; j++) {
-                    const element = result.items[j];
-                
-                    if (element?.context && !recentPlayedContexts.some(item => item.uri == element.context.uri)){
-                        recentPlayedContexts.push(element.context)
-                    }
-                }
-
-                const { label, id: userId } = user;
-
-                for (let i = 0; i < recentPlayedContexts.length; i++) {
-                    const context = recentPlayedContexts[i];
-                    if (!context?.uri || savedItems.items.some(item => item.uri == context.uri))
-                        continue;
-
-                    const data = await loadSpotifyData(context.uri, userId, true)
-                    if (!data)
-                        continue;
-
-                    const { type, id: resultId, title: name, image } = data;
-                    const savedItem: SavedItem = {
-                        type: type as SavedItem['type'],
-                        uri: context.uri,
-                        id: resultId,
-                        title: name,
-                        image,
-                        sync: true,
-                        sync_interval: "0",
-                        label,
-                        user: userId
-                    }
-                    savedItems.add(savedItem);
-                }
-
-                // Store saved item
-                savedItems.save()
-            } catch (e) {
-                console.log(e)
+                const unread = await addRecentlyPlayed(user, savedItems);
+                if (unread)
+                    logError(log, unread);
+                else
+                    logComplete(log);
+            } catch (e: unknown) {
+                const reason = e instanceof Error ? e.message : String(e);
+                console.error(`Could not sync the Spotify account ${user.name}: ${reason}`);
+                logError(log, reason);
+                failed.push(`${user.name}: ${reason}`);
             }
         }
 
-        // Mark sync as complete
-        completeSyncType('users');
+        // No throw: that would stop "Sync all" before the syncs that need no Spotify account
+        if (failed.length > 0)
+            errorSyncType('users', failed.join(' '));
+        else
+            completeSyncType('users');
     } catch (e: unknown) {
         const message = e instanceof Error ? e.message : 'Unknown error';
         errorSyncType('users', message);

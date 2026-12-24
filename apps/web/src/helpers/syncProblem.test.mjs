@@ -29,12 +29,16 @@ test('a playlist sync that failed as a whole is said even when no playlist has a
     assert.equal(syncProblem(run('playlists', 5, 'error'), null, [saved('a')]), 'Sync failed: Playlists');
 });
 
-test('another step that failed is said until the playlists sync again', () => {
+const HOUR = 60 * 60 * 1000;
+
+test('another step that failed is said until the playlists sync in a later run', () => {
     for (const [type, name] of [['users', 'Spotify accounts'], ['albums', 'Albums'], ['lidarr', 'Lidarr'], ['slskd', 'SLSKD'], ['mqtt', 'Home Assistant']]) {
         const failed = run(type, 8, 'error');
         assert.equal(syncProblem(failed, null, []), `Sync failed: ${name}`);
         assert.equal(syncProblem({ ...synced, ...failed }, null, []), `Sync failed: ${name}`);
-        assert.equal(syncProblem({ ...run('playlists', 9), ...failed }, null, []), undefined);
+        // The nightly run syncs the accounts first: their error is not old when the playlists of that run start
+        assert.equal(syncProblem({ ...run('playlists', 8 + HOUR), ...failed }, null, []), `Sync failed: ${name}`);
+        assert.equal(syncProblem({ ...run('playlists', 8 + 22 * HOUR), ...failed }, null, []), undefined);
     }
 });
 
