@@ -80,6 +80,7 @@ const theme = createTheme({
                 root: {
                     textTransform: 'none',
                     fontWeight: 500,
+                    whiteSpace: 'nowrap',
                 }
             }
         },

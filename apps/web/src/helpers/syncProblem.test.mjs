@@ -26,14 +26,18 @@ test('an item removed or taken off automatic sync since is not counted', () => {
 });
 
 test('a playlist sync that failed as a whole is said even when no playlist has an error', () => {
-    assert.equal(syncProblem(run('playlists', 5, 'error'), null, [saved('a')]), 'Part of the last sync failed');
+    assert.equal(syncProblem(run('playlists', 5, 'error'), null, [saved('a')]), 'Sync failed: Playlists');
 });
 
 test('another step that failed is said until the playlists sync again', () => {
-    for (const type of ['users', 'albums', 'lidarr', 'slskd', 'mqtt']) {
+    for (const [type, name] of [['users', 'Spotify accounts'], ['albums', 'Albums'], ['lidarr', 'Lidarr'], ['slskd', 'SLSKD'], ['mqtt', 'Home Assistant']]) {
         const failed = run(type, 8, 'error');
-        assert.equal(syncProblem(failed, null, []), 'Part of the last sync failed');
-        assert.equal(syncProblem({ ...synced, ...failed }, null, []), 'Part of the last sync failed');
+        assert.equal(syncProblem(failed, null, []), `Sync failed: ${name}`);
+        assert.equal(syncProblem({ ...synced, ...failed }, null, []), `Sync failed: ${name}`);
         assert.equal(syncProblem({ ...run('playlists', 9), ...failed }, null, []), undefined);
     }
+});
+
+test('of several failed steps the first is named and the others are counted', () => {
+    assert.equal(syncProblem({ ...synced, ...run('albums', 8, 'error'), ...run('users', 9, 'error') }, null, []), 'Sync failed: Albums and 1 more');
 });

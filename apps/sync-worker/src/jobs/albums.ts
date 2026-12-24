@@ -27,11 +27,12 @@ export async function syncAlbums(force = process.argv.slice(2).includes("force")
 async function runAlbums(force: boolean) {
     // Start sync type logging
     startSyncType('albums');
-    clearSyncTypeLogs('albums');
 
     try {
 
         const { toSyncAlbums } = getSavedAlbums()
+        // One that is not due keeps its last entry: an error stands until it syncs
+        clearSyncTypeLogs('albums', toSyncAlbums.map(({ id }) => id));
         if (hasNothingEnrolled(toSyncAlbums, 'albums', 'albums')) {
             // Nothing enrolled means nothing missing. Clear this job's own
             // outputs, or a deleted album sits in the Lidarr queue forever -
@@ -65,7 +66,7 @@ async function runAlbums(force: boolean) {
             if (isNaN(days))
                 days = 0;
 
-            // The run's logs are cleared above, so the last sync time comes from the stored state
+            // From the stored state: the log also holds failed syncs
             const nextSync = force ? undefined : syncState.notDueUntil(id, days)
             if (nextSync) {
                 console.log(`Next sync on: ${nextSync.toDateString()}`)

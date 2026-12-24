@@ -137,11 +137,11 @@ const MatchFiltersPage: NextPage = () => {
                 <CardContent>
                     <Box>
                         {/* Header */}
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 3 }}>
                             <Typography variant="h6">
                                 Match Filters Configuration
                             </Typography>
-                            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
                                 <ToggleButtonGroup value={viewMode} exclusive onChange={handleViewModeChange} size="small">
                                     <ToggleButton value="ui">UI</ToggleButton>
                                     <ToggleButton value="json">JSON</ToggleButton>

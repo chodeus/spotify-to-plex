@@ -10,6 +10,7 @@ export function getNestedSyncLogsForType(syncType: SyncType) {
 
         if (itemLog) {
             // Restart log
+            itemLog.title = title;
             itemLog.start = Date.now();
             itemLog.end = undefined;
             itemLog.error = undefined;

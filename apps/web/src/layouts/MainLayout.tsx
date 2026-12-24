@@ -13,7 +13,7 @@ type MainLayoutProps = {
     readonly title: string
     readonly intro?: ReactNode
     readonly heading?: boolean
-    /** False before Plex is connected: no page but the first start works yet */
+    /** False on the first start: before Plex is connected no other page works */
     readonly bar?: boolean
 }
 
