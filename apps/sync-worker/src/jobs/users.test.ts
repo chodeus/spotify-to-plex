@@ -85,8 +85,8 @@ it('logs on the account what it played and could not be added, and adds the rest
     expect(saved()).toEqual([`spotify:album:${ALBUM}`]);
 });
 
-it('asks nothing of an account without "Recently played"', async () => {
-    connect({ ...account('dean'), user: { id: 'dean', name: 'dean name', sync: true } });
+it.each([['without "Recently played"', { sync: true }], ['with its automatic sync off', { sync: false, recentContext: true }]])('asks nothing of an account %s', async (_which, choices) => {
+    connect({ ...account('dean'), user: { id: 'dean', name: 'dean name', ...choices } });
     played = {};
     await syncUsers();
 

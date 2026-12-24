@@ -37,7 +37,7 @@ test('another step that failed is said', () => {
     }
 });
 
-test('the accounts and albums sync before the playlists of a run: their error stays until they sync again', () => {
+test('an error of the accounts or albums stays until they sync again: "Sync now" runs them before the playlists', () => {
     for (const [type, name] of [['users', 'Spotify accounts'], ['albums', 'Albums']])
         assert.equal(syncProblem({ ...synced, ...run(type, 4, 'error') }, null, []), `Sync failed: ${name}`);
 });
