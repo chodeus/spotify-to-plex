@@ -31,7 +31,7 @@ The filters below use the `duration` and `version` fields. The original project 
 
 ### Applying it
 
-Go to **Advanced → Plex Search Settings → Match Filters** and replace the eight rows with these. This is the exact set running on my own library — ~1,000 tracks across 9 playlists:
+Go to **Settings → Matching settings → Match Filters** and replace the eight rows with these. This is the exact set running on my own library — ~1,000 tracks across 9 playlists:
 
 ```json
 [
@@ -64,7 +64,7 @@ Text Processing and Search Approaches are left at their defaults.
 
 ## Analyzing Unmatched Tracks
 
-When a song is not getting matched, you can analyze the track in the Music Search Configuration (in the Advanced tab).
+When a song is not getting matched, you can analyze the track under **Settings → Matching settings → Test Configuration**.
 
 ![Track Analyzer](assets/images/track_analyzer.jpg)
 

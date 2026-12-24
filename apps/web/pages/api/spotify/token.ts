@@ -220,7 +220,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
 
                 writeJsonFileAtomic(credentialsPath, [...existingCredentials.filter(item => item.user.id !== user.id), spotifyCredentials])
 
-                res.redirect('/manage-users');
+                res.redirect('/sources');
             } catch (error) {
                 console.error(`Error exchanging code for token: ${describeHttpError(error)}`);
                 const { title, message, details } = getAuthErrorMessage(error);

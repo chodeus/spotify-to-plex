@@ -1,13 +1,11 @@
 import Logo from "@/components/Logo";
 import ManagePlaylists from "@/components/ManagePlaylists";
 import PlexConnection from "@/components/PlexConnection";
-import SpotifyNavigation from "@/components/SpotifyNavigation";
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import MainLayout from "@/layouts/MainLayout";
-import { Alert, Box, Container, Paper, Typography } from '@mui/material';
+import { Alert, Box } from '@mui/material';
 import axios from "axios";
 import { NextPage } from "next";
-import Head from "next/head";
 import { useRouter } from "next/router";
 import { enqueueSnackbar } from "notistack";
 import { useEffect, useState } from "react";
@@ -54,56 +52,31 @@ const Page: NextPage = () => {
         }
     }, [router, router.isReady]);
 
+    // Nothing else works before Plex is connected and a server picked
+    const firstStart = !loading && !(connected && settings?.uri);
 
     return (
-        <>
-            <Head>
-                <title>
-                    Manage Playlists - Playlists to Plex
-                </title>
-            </Head>
-            <MainLayout maxWidth="700px">
-                <Container>
-                    <Logo />
+        <MainLayout title="Playlists" bar={!firstStart} heading={!firstStart}>
+            {!!loading &&
+                <Box
+                    sx={{
+                        display: "flex",
+                        justifyContent: "center"
+                    }}>
+                    <Alert severity="info">
+                        Checking your connection with Plex
+                    </Alert>
+                </Box>
+            }
 
-                    {!!loading &&
-                        <Box
-                            sx={{
-                                display: "flex",
-                                justifyContent: "center"
-                            }}>
-                            <Alert severity="info" sx={{ ml: 2 }}>
-                                Checking your connection with Plex
-                            </Alert>
-                        </Box>
-                    }
+            {!!firstStart && <>
+                <Logo />
+                <PlexConnection settings={settings} setSettings={setSettings} connected={connected} setConnected={setConnected} />
+            </>}
 
-                    {!connected && !loading &&
-                        <PlexConnection settings={settings} setSettings={setSettings} connected={connected} setConnected={setConnected} />
-                    }
-
-                    {!!connected && !settings?.uri &&
-                        <PlexConnection settings={settings} setSettings={setSettings} connected={connected} setConnected={setConnected} />
-                    }
-
-                    {!!connected && !!settings?.uri && <>
-                        <SpotifyNavigation />
-                        <Paper elevation={0} sx={{ p: 2, mb: 2, bgcolor: 'action.hover' }}>
-                            <Typography variant="h4" sx={{ mt: 2, mb: 0.5 }}>
-                                Manage Playlists & Albums
-                            </Typography>
-                            <Typography variant="body1" sx={{ mb: 1, maxWidth: 500 }}>
-                                Manage the synchronization of your playlists and albums with Plex.
-                            </Typography>
-                        </Paper>
-
-                        <ManagePlaylists />
-                    </>
-                    }
-                </Container>
-            </MainLayout>
-        </>
+            {!loading && !firstStart && <ManagePlaylists />}
+        </MainLayout>
     );
 };
 
-export default Page; 
+export default Page;

@@ -76,7 +76,9 @@ The synchronization scheduler is automatically enabled when you start the contai
 
 ## Manual Synchronization
 
-To manually trigger a sync, send a POST request to one of these API endpoints:
+Click **Sync now** at the top of any page to run every sync that is set up. The **Sync** page can also run just one of them.
+
+From a script, send a POST request to one of these API endpoints:
 
 | Endpoint | Description |
 |----------|-------------|
@@ -96,7 +98,7 @@ curl -X POST http://[IP-ADDRESS]:9030/api/sync/playlists
 
 ## Logs
 
-In the application you can find log entries for each synchronization, including:
+Under **Sync → Logs** you can find log entries for each synchronization, including:
 
 - Duration of each playlist sync
 - Any error messages

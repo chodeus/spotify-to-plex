@@ -1,14 +1,11 @@
-import Logo from "@/components/Logo"
 import MainLayout from "@/layouts/MainLayout"
 import { Download, Restore, Upload } from "@mui/icons-material"
-import { Box, Button, Container, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Tab, Tabs, TextField, Typography } from "@mui/material"
+import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Tab, Tabs, TextField, Typography } from "@mui/material"
 import axios from "axios"
-import Head from "next/head"
 import { useRouter } from "next/router"
 import { enqueueSnackbar } from "notistack"
 import { ReactNode, useCallback, useRef, useState } from "react"
 import { errorBoundary } from "@/helpers/errors/errorBoundary"
-import SpotifyNavigation from "../SpotifyNavigation"
 
 type MusicSearchConfigLayoutProps = {
     readonly children: ReactNode
@@ -17,16 +14,16 @@ type MusicSearchConfigLayoutProps = {
 }
 
 const TAB_CONFIG = [
-    { key: 'how-it-works', label: 'How It Works', path: '/advanced/music-search-config' },
-    { key: 'text-processing', label: 'Text Processing', path: '/advanced/music-search-config/text-processing' },
-    { key: 'match-filters', label: 'Match Filters', path: '/advanced/music-search-config/match-filters' },
-    { key: 'search-approaches', label: 'Search Approaches', path: '/advanced/music-search-config/search-approaches' },
-    { key: 'test', label: 'Test Configuration', path: '/advanced/music-search-config/test' }
+    { key: 'how-it-works', label: 'How It Works', path: '/settings/matching' },
+    { key: 'text-processing', label: 'Text Processing', path: '/settings/matching/text-processing' },
+    { key: 'match-filters', label: 'Match Filters', path: '/settings/matching/match-filters' },
+    { key: 'search-approaches', label: 'Search Approaches', path: '/settings/matching/search-approaches' },
+    { key: 'test', label: 'Test Configuration', path: '/settings/matching/test' }
 ]
 
 const MusicSearchConfigLayout = (props: MusicSearchConfigLayoutProps) => {
 
-    const { children, title = "Music Search Configuration", activeTab } = props
+    const { children, title = "Matching", activeTab } = props
 
     const router = useRouter()
     const [resetting, setResetting] = useState(false)
@@ -148,83 +145,66 @@ const MusicSearchConfigLayout = (props: MusicSearchConfigLayoutProps) => {
     const activeTabIndex = TAB_CONFIG.findIndex(tab => tab.key === activeTab)
 
     return (
-        <>
-            <Head>
-                <title>{`${String(title)} - Playlists to Plex`}</title>
-            </Head>
-            <MainLayout maxWidth="1200px">
-                <Container>
-                    <Logo />
-                    <SpotifyNavigation />
-                    <Paper elevation={0} sx={{ p: 2, bgcolor: "action.hover", mb: 3 }}>
-                        <Typography variant="h4" sx={{ mt: 2, mb: 0.5 }}>
-                            Music Search Configuration
-                        </Typography>
-                        <Typography variant="body1" sx={{ mb: 2, maxWidth: 600 }}>
-                            Configure how the system matches songs between Spotify and Plex. Use the &ldquo;How It Works&rdquo; tab
-                            to understand the system, then configure your settings and test them immediately.
-                        </Typography>
+        <MainLayout title={title} intro={<>Configure how the system matches songs between your playlists and Plex. Use the &ldquo;How It Works&rdquo; tab to understand the system, then configure your settings and test them immediately.</>}>
+            <Paper elevation={0} sx={{ p: 2, bgcolor: "action.hover", mb: 3 }}>
+                <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
+                    <Button loading={resetting} onClick={resetConfiguration} variant="outlined" color="warning" startIcon={<Restore />}>
+                        Reset All to Defaults
+                    </Button>
 
-                        <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-                            <Button loading={resetting} onClick={resetConfiguration} variant="outlined" color="warning" startIcon={<Restore />}>
-                                Reset All to Defaults
-                            </Button>
+                    <Button onClick={exportConfiguration} variant="outlined" startIcon={<Download />}>
+                        Export Configuration
+                    </Button>
 
-                            <Button onClick={exportConfiguration} variant="outlined" startIcon={<Download />}>
-                                Export Configuration
-                            </Button>
+                    <Button onClick={importConfiguration} variant="outlined" startIcon={<Upload />}>
+                        Import Configuration
+                    </Button>
 
-                            <Button onClick={importConfiguration} variant="outlined" startIcon={<Upload />}>
-                                Import Configuration
-                            </Button>
+                    <input ref={fileInputRef} type="file" accept=".json" style={{ display: "none" }} onChange={handleFileImport} />
+                </Box>
+            </Paper>
 
-                            <input ref={fileInputRef} type="file" accept=".json" style={{ display: "none" }} onChange={handleFileImport} />
-                        </Box>
-                    </Paper>
+            <Box>
+                <Tabs value={activeTabIndex >= 0 ? activeTabIndex : 0} onChange={handleTabChange} sx={{ mb: 3 }} variant="scrollable" scrollButtons="auto">
+                    {TAB_CONFIG.map((tab) => (
+                        <Tab key={tab.key} label={tab.label} />
+                    ))}
+                </Tabs>
 
-                    <Box>
-                        <Tabs value={activeTabIndex >= 0 ? activeTabIndex : 0} onChange={handleTabChange} sx={{ mb: 3 }} variant="scrollable" scrollButtons="auto">
-                            {TAB_CONFIG.map((tab) => (
-                                <Tab key={tab.key} label={tab.label} />
-                            ))}
-                        </Tabs>
+                {children}
+            </Box>
 
-                        {children}
-                    </Box>
-
-                    <Dialog open={importDialog} onClose={handleCloseImportDialog} maxWidth="md" fullWidth>
-                        <DialogTitle>
-                            Import Configuration
-                        </DialogTitle>
-                        <DialogContent>
-                            <Typography variant="body2" sx={{ mb: 2 }}>
-                                Review the configuration below before importing. This will overwrite your current settings.
-                            </Typography>
-                            <TextField
-                                fullWidth
-                                multiline
-                                rows={15}
-                                value={importJson}
-                                onChange={handleImportJsonChange}
-                                variant="outlined"
-                                sx={{
-                                    "& .MuiInputBase-input": {
-                                        fontFamily: 'Monaco, Consolas, "Courier New", monospace',
-                                        fontSize: "0.875rem"
-                                    }
-                                }}
-                            />
-                        </DialogContent>
-                        <DialogActions>
-                            <Button onClick={handleCloseImportDialog}>Cancel</Button>
-                            <Button onClick={handleImportConfirm} variant="contained" color="primary">
-                                Import Configuration
-                            </Button>
-                        </DialogActions>
-                    </Dialog>
-                </Container>
-            </MainLayout>
-        </>
+            <Dialog open={importDialog} onClose={handleCloseImportDialog} maxWidth="md" fullWidth>
+                <DialogTitle>
+                    Import Configuration
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" sx={{ mb: 2 }}>
+                        Review the configuration below before importing. This will overwrite your current settings.
+                    </Typography>
+                    <TextField
+                        fullWidth
+                        multiline
+                        rows={15}
+                        value={importJson}
+                        onChange={handleImportJsonChange}
+                        variant="outlined"
+                        sx={{
+                            "& .MuiInputBase-input": {
+                                fontFamily: 'Monaco, Consolas, "Courier New", monospace',
+                                fontSize: "0.875rem"
+                            }
+                        }}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={handleCloseImportDialog}>Cancel</Button>
+                    <Button onClick={handleImportConfirm} variant="contained" color="primary">
+                        Import Configuration
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        </MainLayout>
     )
 }
 

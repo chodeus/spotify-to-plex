@@ -12,6 +12,18 @@ module.exports = {
         ignoreBuildErrors: process.env.NEXT_DOCKER === "1",
     },
     
+    // Addresses from before 2.0. Temporary (307): browsers keep a permanent one, even after its target moves
+    redirects: async () => [
+        { source: '/manage-users', destination: '/sources' },
+        { source: '/advanced', destination: '/settings' },
+        { source: '/advanced/settings', destination: '/settings' },
+        { source: '/advanced/syncing', destination: '/sync' },
+        { source: '/advanced/musicbrainz', destination: '/sync/musicbrainz' },
+        { source: '/advanced/logs', destination: '/sync/logs' },
+        { source: '/advanced/music-search-config', destination: '/settings/matching' },
+        { source: '/advanced/music-search-config/:page', destination: '/settings/matching/:page' }
+    ].map(redirect => ({ ...redirect, permanent: false })),
+
     // Suppress webpack warnings for missing platform-specific SWC binaries
     webpack: (config) => {
         config.infrastructureLogging = {
