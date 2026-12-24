@@ -56,7 +56,7 @@ Three things are going on:
 
 **Row order matters.** Filters are evaluated top-down and the first row returning anything sets the match, so the order decides which *imperfect* match is preferred. The one exception: a later row that finds the exact edit you asked for (same artist, title and version, length within 3%) replaces an earlier imperfect match, so a radio edit that only a `title:contains` row can see still beats the album cut an exact-title row found first. `artist:match AND title:contains` is demoted below the exact-title rows here, because otherwise a search for "Perfect (Exceeder)" happily settles for a track called "Exceeder".
 
-The trade is deliberate: a wrong match is silent and permanent, a missing track flows to Lidarr or slskd and fixes itself once the file arrives. This configuration prefers the miss. Expect playlists to be a little smaller and to fill back in as downloads land. A track that is already in your library under a different title is usually found by the ISRC match instead of waiting on a download.
+The trade is deliberate: a wrong match is silent and permanent, while a missing track can go to Lidarr or slskd and is matched once the file arrives. That happens on its own only when the integration and its automatic sync are both turned on; both are off at first. This configuration prefers the miss. Expect playlists to be a little smaller, and to fill back in as downloads land. A track that is already in your library under a different title is usually found by the ISRC match instead of waiting on a download.
 
 Text Processing and Search Approaches are left at their defaults.
 
