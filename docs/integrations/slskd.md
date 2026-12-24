@@ -64,7 +64,7 @@ environment:
 
 ### Step 2: Configure in App
 
-Navigate to **Advanced → SLSKD Integration** and configure:
+Navigate to **Settings → SLSKD Integration** and configure:
 
 | Setting | Description |
 |---------|-------------|

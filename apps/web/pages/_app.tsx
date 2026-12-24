@@ -14,17 +14,23 @@ const theme = createTheme({
         mode: 'dark',
         primary: {
             main: '#edaf07',
+            contrastText: '#1a1400',
         },
         secondary: {
             main: '#cccccc',
-        }
+        },
+        error: {
+            main: '#f44336',
+            light: '#ff9a8f',
+        },
+        divider: '#333333',
     },
     typography: {
         fontFamily: 'Noto Sans',
         h1: {
-            fontSize: "1.2em",
-            lineHeight: "1.4em",
-            fontWeight: 400
+            fontSize: "2rem",
+            lineHeight: 1.15,
+            fontWeight: 500
         },
         h2: {
             fontSize: "1.15em",
@@ -33,12 +39,12 @@ const theme = createTheme({
         },
         body1: {
             fontSize: '.95em',
-            lineHeight: "1.2em",
-            fontWeight: 200
+            lineHeight: "1.4em",
+            fontWeight: 400
         },
         body2: {
             lineHeight: "1.4em",
-            fontWeight: 200
+            fontWeight: 400
         }
     },
     components: {
@@ -73,7 +79,8 @@ const theme = createTheme({
             styleOverrides: {
                 root: {
                     textTransform: 'none',
-                    fontWeight: 300,
+                    fontWeight: 500,
+                    whiteSpace: 'nowrap',
                 }
             }
         },

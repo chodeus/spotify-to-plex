@@ -22,6 +22,8 @@ const { isSyncRunning } = await import('@spotify-to-plex/shared-utils/utils/sync
 
 let storage: string;
 let temp: string;
+const automatic = (name: 'lidarr' | 'slskd', on = true) =>
+    writeFileSync(join(storage, `${name}.json`), JSON.stringify({ enabled: true, url: 'http://test', auto_sync: on }));
 
 describe('syncAll', () => {
     beforeEach(() => {
@@ -30,6 +32,8 @@ describe('syncAll', () => {
         vi.stubEnv('STORAGE_DIR', storage);
         // The lock lives in the temp directory: a test's own keeps it from meeting a real install's
         vi.stubEnv('TMPDIR', temp);
+        automatic('lidarr');
+        automatic('slskd');
         ran.length = 0;
         usersDone = Promise.resolve();
         vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
@@ -46,6 +50,14 @@ describe('syncAll', () => {
         await expect(syncAll()).resolves.toBe(true);
 
         expect(ran).toEqual(['users', 'albums', 'playlists', 'lidarr', 'mqtt', 'slskd']);
+    });
+
+    it.each(['lidarr', 'slskd'] as const)('leaves %s out when its automatic sync is off', async name => {
+        automatic(name, false);
+
+        await expect(syncAll()).resolves.toBe(true);
+
+        expect(ran).toEqual(['users', 'albums', 'playlists', 'lidarr', 'mqtt', 'slskd'].filter(step => step !== name));
     });
 
     // The real users sync, on an install with no Spotify credentials; `usersFile` is what spotify.json holds

@@ -153,11 +153,11 @@ const TextProcessingPage: NextPage = () => {
             <Card>
                 <CardContent>
                     <Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 3 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 3 }}>
                             <Typography variant="h6">
                                 Text Processing Configuration
                             </Typography>
-                            <Box sx={{ display: 'flex', gap: 1 }}>
+                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                                 <Button onClick={handleResetClick} variant="outlined" size="small" startIcon={<Refresh />}>
                                     Reload Saved
                                 </Button>

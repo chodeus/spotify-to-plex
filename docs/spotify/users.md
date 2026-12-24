@@ -6,7 +6,7 @@ nav_order: 3
 
 # Spotify User Integration
 
-In the Users section you have the option to add Spotify users. You do not need this for any manual imports, you only need it when you want to do a bit more with Spotify accounts.
+On the **Sources** page you have the option to add Spotify users. You do not need this for any manual imports, you only need it when you want to do a bit more with Spotify accounts.
 
 ---
 
@@ -25,7 +25,7 @@ When you have a connected user you can:
 
 ## Adding Users
 
-1. Navigate to the Users section in the app
+1. Open **Sources** in the app
 2. Click "Connect Spotify Account"
 3. Log in to your Spotify account when prompted
 4. Authorize the app to access your data

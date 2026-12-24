@@ -30,7 +30,7 @@ Lidarr synchronizes albums, not songs. A playlist can easily contain songs from 
 
 ### Step 2: Configure in App
 
-Navigate to **Advanced → Lidarr Integration** and configure:
+Navigate to **Settings → Lidarr Integration** and configure:
 
 | Setting | Description |
 |---------|-------------|
@@ -54,7 +54,7 @@ When viewing missing tracks for a playlist, you'll see a "Send to Lidarr" button
 
 ### Albums not in MusicBrainz
 
-Lidarr can only add an album MusicBrainz has an entry for. **Advanced → Not in MusicBrainz** lists the missing albums it could not add, each with a link to import it into MusicBrainz with Harmony. After an import, allow 2-3 hours for Lidarr's metadata server to pick it up; the next sync, or a retry on that page, sends it.
+Lidarr can only add an album MusicBrainz has an entry for. **Sync → Not in MusicBrainz** lists the missing albums it could not add, each with a link to import it into MusicBrainz with Harmony. After an import, allow 2-3 hours for Lidarr's metadata server to pick it up; the next sync, or a retry on that page, sends it.
 
 ### Automatic Sync
 
@@ -71,8 +71,8 @@ curl -X POST http://[IP-ADDRESS]:9030/api/sync/lidarr
 
 If Lidarr has a plugin that adds a slskd indexer and download client, Lidarr can fetch the albums this integration sends from Soulseek. Lidarr downloads whole albums and imports them against MusicBrainz, so use this setup instead of the [SLSKD integration](slskd) in Playlists to Plex.
 
-1. In Playlists to Plex, go to **Advanced → Lidarr Integration** and turn on **Enable Lidarr Integration** and **Enable Automatic Synchronization**.
-2. In **Advanced → SLSKD Integration**, turn off **Enable Automatic Synchronization**. Turn off **Enable SLSKD Integration** too, unless you use its manual search and the plugin only picks up the downloads Lidarr starts (see the warning below).
+1. In Playlists to Plex, go to **Settings → Lidarr Integration** and turn on **Enable Lidarr Integration** and **Enable Automatic Synchronization**.
+2. In **Settings → SLSKD Integration**, turn off **Enable Automatic Synchronization**. Turn off **Enable SLSKD Integration** too, unless you use its manual search and the plugin only picks up the downloads Lidarr starts (see the warning below).
 3. In Lidarr, go to **Settings → Indexers**, edit the plugin's slskd indexer, and turn on **Enable Automatic Search**. When Playlists to Plex sends an album, it asks Lidarr to search for it, and Lidarr only runs that search on indexers with automatic search on.
 
 {: .warning }

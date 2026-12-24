@@ -27,7 +27,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             const checked: string[] = type === 'all' ? ['all', ...ALL_TYPES] : [type]
             const running = checked.filter(name => isSyncRunning(name))
             if (running.length > 0) {
-                const names = running.map(name => (name === 'all' ? '"all"' : name)).join(', ')
+                const names = running.includes('all') ? 'full' : running.join(', ')
 
                 return res.status(409).json({ error: `Already running: the ${names} sync. Wait for it to finish, then start it again.` })
             }

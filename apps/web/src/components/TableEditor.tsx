@@ -74,7 +74,7 @@ const TableEditor: React.FC<TableEditorProps> = ({
                     <TableHead>
                         <TableRow>
                             <TableCell>Filter Expression</TableCell>
-                            <TableCell width="60px" align="center">Actions</TableCell>
+                            <TableCell width="60px" align="center" sx={{ whiteSpace: 'nowrap' }}>Actions</TableCell>
                         </TableRow>
                     </TableHead>
                     <TableBody>

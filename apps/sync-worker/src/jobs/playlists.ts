@@ -37,11 +37,12 @@ export async function syncPlaylists(force = process.argv.slice(2).includes("forc
 async function runPlaylists(force: boolean) {
     // Start sync type logging
     startSyncType('playlists');
-    clearSyncTypeLogs('playlists');
 
     try {
 
         const { toSyncPlaylists } = getSavedPlaylists()
+        // One that is not due keeps its last entry: an error stands until it syncs
+        clearSyncTypeLogs('playlists', toSyncPlaylists.map(({ id }) => id));
         if (hasNothingEnrolled(toSyncPlaylists, 'playlists', 'playlists')) {
             // Same reason as the albums job: stale missing-track files would
             // keep feeding the Lidarr and slskd queues after the last playlist
@@ -78,7 +79,7 @@ async function runPlaylists(force: boolean) {
             if (isNaN(days))
                 days = 0;
 
-            // The run's logs are cleared above, so the last sync time comes from the stored state
+            // From the stored state: the log also holds failed syncs
             const nextSync = force ? undefined : syncState.notDueUntil(id, days)
             if (nextSync) {
                 console.log(`Next sync on: ${nextSync.toString()}`)

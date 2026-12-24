@@ -97,7 +97,7 @@ export default function PlexTrack(props: Props) {
     const onNotPerfectMatchClick = useCallback(() => {
         handToAnalyzer(track);
         // Navigate to test page in new tab
-        const url = `/advanced/music-search-config/test`;
+        const url = `/settings/matching/test`;
         window.open(url, '_blank');
     }, [track])
 

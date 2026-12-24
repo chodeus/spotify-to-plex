@@ -132,6 +132,35 @@ describe('syncPlaylists missing lists', () => {
     });
 });
 
+describe('syncPlaylists log', () => {
+    const logged = () => JSON.parse(read('sync_log.json')).playlists.map(({ id, error }: { id: string; error?: string }) => ({ id, error }));
+
+    it('names a playlist renamed since its last sync by its new name', async () => {
+        await syncPlaylists(true);
+        writeFileSync(join(dir, 'spotify_saved_items.json'), read('spotify_saved_items.json').replace('"title":"p1"', '"title":"Renamed"'));
+        await syncPlaylists(true);
+
+        expect(JSON.parse(read('sync_log.json')).playlists.map((log: { title: string }) => log.title)).toEqual(['Renamed']);
+    });
+
+    it('keeps the error of a playlist that is not due until it syncs, and drops the entry of one no longer enrolled', async () => {
+        enrol({ id: 'p1', interval: '7' }, { id: 'p2', interval: '7' });
+        await syncPlaylists(true);
+        loadSpotifyData.mockResolvedValue(null);
+        await syncPlaylists(true);
+        const error = 'Spotify data could not be loaded';
+        expect(logged()).toEqual([{ id: 'p1', error }, { id: 'p2', error }]);
+
+        enrol({ id: 'p1', interval: '7' });
+        await syncPlaylists(false);
+        expect(logged()).toEqual([{ id: 'p1', error }]);
+
+        loadSpotifyData.mockImplementation(async (uri: string) => spotifyData(uri));
+        await syncPlaylists(true);
+        expect(logged()).toEqual([{ id: 'p1', error: undefined }]);
+    });
+});
+
 describe('syncPlaylists connection check', () => {
     it('writes nothing to Plex when the connection check stops the sync', async () => {
         vi.mocked(putPlexPlaylist).mockClear();

@@ -147,6 +147,16 @@ describe('syncAlbums missing lists', () => {
 });
 
 describe('syncAlbums intervals', () => {
+    it('keeps the error of an album that is not due until it syncs', async () => {
+        enrol({ id: 'a1', interval: '7' });
+        await syncAlbums(true);
+        loadSpotifyData.mockResolvedValue(null);
+        await syncAlbums(true);
+        await syncAlbums(false);
+
+        expect(JSON.parse(read('sync_log.json')).albums).toMatchObject([{ id: 'a1', error: expect.any(String) }]);
+    });
+
     it('skips an album synced within its interval and keeps it on the lists', async () => {
         enrol({ id: 'a1', interval: '7' }, { id: 'a2', interval: '0' });
         saveState({ a1: stored(['a1old'], Date.now() - DAY) });
