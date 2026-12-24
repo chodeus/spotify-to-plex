@@ -23,9 +23,7 @@ export default function ManagePlaylists() {
     const [items, setItems] = useState<SavedItem[]>([])
     const [failed, setFailed] = useState(false)
 
-    ///////////////////////////////
     // Load data
-    ///////////////////////////////
     const loadSavedItems = useCallback((onError?: () => void) => errorBoundary(async () => {
         const result = await axios.get<SavedItem[]>(`/api/saved-items`)
         setItems(result.data)
@@ -47,9 +45,7 @@ export default function ManagePlaylists() {
             .sort((a, b) => a.localeCompare(b))
     }, [items])
 
-    //////////////////////////////////
     // The items of one source, or all
-    //////////////////////////////////
     const { data: lastSyncs } = usePolled<LastSyncs>('/api/saved-items/last-sync');
     const [picked, setPicked] = useState<CardSource>();
     const sources = useMemo(() => sourceCounts(items), [items]);
@@ -65,18 +61,14 @@ export default function ManagePlaylists() {
 
     const visibleIds = useMemo(() => groups.flatMap(([, groupItems]) => groupItems.map(item => item.id)), [groups]);
 
-    //////////////////////////////////
     // Selecting several; undefined while none are being selected
-    //////////////////////////////////
     const [selecting, setSelecting] = useState<SelectionState>();
     const selectedItems = useMemo(() => items.filter(item => selecting?.selection.has(item.id)), [items, selecting]);
     const onStartSelecting = useCallback(() => setSelecting(emptySelection), []);
     const onStopSelecting = useCallback(() => setSelecting(undefined), []);
     const onSelect = useCallback((id: string, shiftKey: boolean) => setSelecting(state => state && nextSelection(state, { id, shiftKey, orderedIds: visibleIds })), [visibleIds]);
 
-    //////////////////////////////////
     // Settings, of one or of the selected items
-    //////////////////////////////////
     const [settingsFor, setSettingsFor] = useState<SavedItem[]>([]);
     const onSettings = useCallback((item: SavedItem) => setSettingsFor([item]), []);
     const onSelectedSettings = useCallback(() => setSettingsFor(selectedItems), [selectedItems]);
