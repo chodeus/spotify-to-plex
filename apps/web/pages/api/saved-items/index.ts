@@ -4,6 +4,7 @@ import { loadExternalPlaylist } from '@spotify-to-plex/shared-utils/sources/load
 import { isAppleMusicLink, toSourceUri } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 import { getStorageDir } from '@spotify-to-plex/shared-utils/utils/getStorageDir';
 import { BLANK_TITLE } from '@/helpers/plex/playlistWriteError';
+import { DEFAULT_SYNC_DAYS, intervalProblem } from '@/helpers/itemSettings';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { PLEX_TARGETS } from '@spotify-to-plex/shared-types/spotify/PlexTargets';
 import type { SpotifyCredentials } from '@spotify-to-plex/shared-types/spotify/SpotifyCredentials';
@@ -79,7 +80,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
     .post(
         async (req, res) => {
             try {
-                const { search, user_id, label, sync, sync_interval } = req.body;
+                const { search, user_id, label, sync } = req.body;
                 const query = typeof search === 'string' ? search.trim() : '';
                 if (!query)
                     return res.status(400).json({ error: "Search query missing" })
@@ -170,8 +171,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 // A Plex item is only shown on dashboards: no job syncs it to Plex
                 if (sync === true && savedItem.type !== 'plex-media') {
                     savedItem.sync = true;
-                    if (typeof sync_interval === 'string')
-                        savedItem.sync_interval = sync_interval;
+                    savedItem.sync_interval = DEFAULT_SYNC_DAYS;
                 }
 
                 const savedItemsPath = join(getStorageDir(), 'spotify_saved_items.json')
@@ -240,11 +240,14 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     return res.status(400).json({ error: `Item not found` })
 
                 // Each on its own: a bulk edit of one must not reset the other on every selected item
-                if (typeof sync === 'boolean')
-                    saveItem.sync = sync
-
                 if (typeof sync_interval === 'string')
                     saveItem.sync_interval = sync_interval
+                // Without an interval the worker syncs an item in every run, which one already in sync keeps
+                else if (sync === true && !saveItem.sync)
+                    saveItem.sync_interval ??= DEFAULT_SYNC_DAYS
+
+                if (typeof sync === 'boolean')
+                    saveItem.sync = sync
 
                 if (typeof label === 'string')
                     saveItem.label = label;
@@ -268,12 +271,16 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
     )
 
 // Faults in the edit itself, refused before any saved item is read
-function invalidUpdate({ ids, title, plex_target }: NextApiRequest['body']) {
+function invalidUpdate({ ids, title, plex_target, sync_interval }: NextApiRequest['body']) {
     if (!Array.isArray(ids))
         return `Mutliple ids expected as an array`;
 
     if (plex_target !== undefined && !PLEX_TARGETS.includes(plex_target))
         return `plex_target must be one of: ${PLEX_TARGETS.join(', ')}`;
+
+    const badInterval = typeof sync_interval === 'string' ? intervalProblem(sync_interval) : undefined;
+    if (badInterval)
+        return badInterval;
 
     // Plex would name the playlist or collection with nothing readable
     return typeof title === 'string' && !title.trim() ? BLANK_TITLE : undefined;

@@ -12,8 +12,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { clearListSelection, useListSelection } from "@/hooks/useListSelection";
 import AddPlaylist from "./AddPlaylist";
+import ItemSettingsDialog from "./ItemSettingsDialog";
 import ManagePlaylistItem from "./ManagePlaylistItem";
-import PlaylistItemSettings from "./PlaylistSyncSettings";
 
 export default function ManagePlaylists() {
     const [loading, setLoading] = useState(true)
@@ -90,13 +90,14 @@ export default function ManagePlaylists() {
     const onEditSettingsClick = useCallback(() => {
         setEditMultipleItems(items.filter(item => selectedItems.has(item.id)))
     }, [items, selectedItems])
-    const onCloseMultipleEditItem = useCallback((reload?: boolean) => {
+    const onCloseMultipleEditItem = useCallback(() => {
         setEditMultipleItems([])
         clearListSelection()
-
-        if (reload)
-            reloadSavedItems()
-    }, [reloadSavedItems])
+    }, [])
+    const onItemsSaved = useCallback(() => {
+        onCloseMultipleEditItem()
+        reloadSavedItems()
+    }, [onCloseMultipleEditItem, reloadSavedItems])
 
     if (failed)
         return (
@@ -146,7 +147,7 @@ export default function ManagePlaylists() {
                 </>
             }
 
-            {!!(editMultipleItems.length > 0) && <PlaylistItemSettings items={editMultipleItems} labels={labels} onClose={onCloseMultipleEditItem} />}
+            {!!(editMultipleItems.length > 0) && <ItemSettingsDialog items={editMultipleItems} labels={labels} onClose={onCloseMultipleEditItem} onSaved={onItemsSaved} />}
         </>
     );
 }

@@ -46,4 +46,4 @@ With Tidal credentials configured, you can match missing songs with Tidal to fin
 Publish your categorized playlists and albums to Home Assistant via MQTT. This enables smart home scenarios like "play a random jazz playlist".
 
 {: .note }
-This is a specialized feature for home automation. It requires you to assign categories (labels) to your saved items.
+This is a specialized feature for home automation. It requires you to give your saved items a group.
