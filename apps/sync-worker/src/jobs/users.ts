@@ -8,6 +8,7 @@ import { SpotifyApi } from "@spotify/web-api-ts-sdk";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { savedItemsHelpers } from "../helpers/savedItemsHelpers";
+import { forgetSyncType } from "../utils/forgetSyncType";
 import { getNestedSyncLogsForType } from "../utils/getNestedSyncLogsForType";
 import { loadSpotifyData } from "../utils/loadSpotifyData";
 import { startSyncType } from "../utils/startSyncType";
@@ -77,6 +78,8 @@ async function runUsers() {
     // Not a failure: a throw here stops "Sync All" before the syncs that need no Spotify user
     if (!hasConnectedUser(credentialsPath)) {
         console.log('No Spotify user is connected; nothing to sync for users')
+        // The top bar would go on naming the error of an account that was removed since
+        forgetSyncType('users');
 
         return;
     }

@@ -93,3 +93,16 @@ it('asks nothing of an account without "Recently played"', async () => {
     expect(run()).toMatchObject({ status: 'success' });
     expect(accounts()).toEqual([]);
 });
+
+it('forgets the error of an account that was removed since, and keeps the other logs', async () => {
+    connect(account('refused'));
+    played = {};
+    await syncUsers();
+    expect(run()).toMatchObject({ status: 'error' });
+    writeFileSync(join(dir, 'sync_type_log.json'), JSON.stringify({ ...read('sync_type_log.json'), albums: { type: 'albums', start: 1, status: 'success' } }));
+
+    connect();
+    await syncUsers();
+    expect(read('sync_type_log.json')).toEqual({ albums: { type: 'albums', start: 1, status: 'success' } });
+    expect(accounts()).toEqual([]);
+});
