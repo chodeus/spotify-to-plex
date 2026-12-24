@@ -47,7 +47,7 @@ For better security, restrict the `cidr` field to your specific network range (e
 
 ---
 
-## Setup in Spotify to Plex
+## Setup in Playlists to Plex
 
 ### Step 1: Add Environment Variable
 

@@ -94,7 +94,7 @@ function renderAuthErrorPage(title: string, message: string, details: Record<str
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>${escapeHtml(title)} - Spotify to Plex</title>
+    <title>${escapeHtml(title)} - Playlists to Plex</title>
     <style>
         body { margin:0; padding:40px 20px; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif; background:#f5f5f5; color:#333; }
         .card { max-width:600px; margin:0 auto; background:#fff; border-radius:8px; padding:32px; box-shadow:0 1px 3px rgba(0,0,0,0.1); }

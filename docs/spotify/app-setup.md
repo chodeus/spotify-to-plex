@@ -23,7 +23,7 @@ The Spotify account you create the app with needs an active **Premium** subscrip
 2. Log in with your Spotify account (this account needs Premium, see above)
 3. Click "Create App"
 4. Fill in the required fields:
-   - **App Name**: Choose any name (e.g., "Spotify to Plex")
+   - **App Name**: Choose any name (e.g., "Playlists to Plex")
    - **App Description**: A brief description (can be anything)
    - **Redirect URI**: `https://chodeus.github.io/spotify-to-plex/callback.html`
 
@@ -57,4 +57,4 @@ The redirect URI in your Spotify app **must exactly match** the `SPOTIFY_API_RED
 
 ## Next Steps
 
-After creating your Spotify app, you can start using Spotify to Plex. For details about how the redirect flow works or alternative configurations, see [Authentication](authentication).
+After creating your Spotify app, you can start using Playlists to Plex. For details about how the redirect flow works or alternative configurations, see [Authentication](authentication).

@@ -18,7 +18,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
             try {
                 const result = await plexTvClient.post<PostPinResponse>("https://plex.tv/api/v2/pins", stringify({
                     strong: true,
-                    "X-Plex-Product": "Spotify to Plex",
+                    "X-Plex-Product": "Playlists to Plex",
                     "X-Plex-Client-Identifier": process.env.PLEX_APP_ID,
                 }))
 
@@ -29,7 +29,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                         forwardUrl: `${req.body.callback}?plex=1`,
                         context: {
                             device: {
-                                product: 'Spotify to Plex',
+                                product: 'Playlists to Plex',
                             },
                         },
                     })}`;

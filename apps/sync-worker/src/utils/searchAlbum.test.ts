@@ -12,7 +12,7 @@ const { searchAlbum } = await import('@spotify-to-plex/plex-music-search/functio
 const albumMock = searchForAlbum as unknown as Mock;
 const tracksMock = getAlbumTracks as unknown as Mock;
 
-// The duration-guarded row the fork's README recommends
+// A duration-guarded row, as docs/matching.md recommends
 const config = {
     uri: 'http://plex.test:32400',
     token: 'token',

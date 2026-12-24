@@ -6,7 +6,7 @@ nav_order: 2
 
 # Spotify Authentication
 
-This guide explains how to configure Spotify OAuth authentication for Spotify to Plex.
+This guide explains how to configure Spotify OAuth authentication for Playlists to Plex.
 
 ---
 

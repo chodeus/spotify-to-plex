@@ -27,21 +27,6 @@ export type MQTTEntity = {
   friendly_name: string;
 };
 
-export type HomeAssistantDiscoveryConfig = {
-  name: string;
-  unique_id: string;
-  state_topic: string;
-  value_template: string;
-  json_attributes_topic: string;
-  icon: string;
-  device: {
-    identifiers: string[];
-    name: string;
-    manufacturer: string;
-    model: string;
-  };
-};
-
 export type MQTTPublishOptions = {
   qos: 0 | 1 | 2;
   retain: boolean;

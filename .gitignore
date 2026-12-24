@@ -1,169 +1,61 @@
 # Dependencies
 node_modules/
-**/node_modules/
-/.pnp
-.pnp.js
 .pnpm-store/
+__pycache__
 
 # Build outputs
-settings
-storage
-analysis
-
 dist/
-**/dist/
 build/
-**/build/
 .next/
-**/.next/
 out/
-**/out/
-.specs/
-
-CLAUDE.md
-
-# TypeScript build artifacts
 *.tsbuildinfo
-**/*.tsbuildinfo
 *.d.ts.map
-**/*.d.ts.map
 *.js.map
-**/*.js.map
 *.jsx.map
-**/*.jsx.map
 
-# Package build outputs (these are generated and should not be committed)
+# Compiled files next to their source
 packages/**/*.d.ts
 packages/**/*.js
-!packages/**/tsconfig.json
-!packages/**/package.json
-
-# Prevent generated JS/JSX files next to source files
+packages/**/*.jsx
 apps/**/src/**/*.js
 apps/**/src/**/*.jsx
-packages/**/src/**/*.js
-packages/**/src/**/*.jsx
 
-# Package manager files (we use pnpm)
+# Lock files of other package managers
 package-lock.json
-**/package-lock.json
 yarn.lock
-**/yarn.lock
-# Keep pnpm-lock.yaml
-!pnpm-lock.yaml
 
-# Turbo
-.turbo/
-**/.turbo/
-
-# Testing
-/coverage
-**/coverage/
-.nyc_output
-post.txt
-
-# Next.js specific
-.next/
-/.next/
-/out/
 # Written by next dev
 apps/web/AGENTS.md
 
-# Production
-/build
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-.DS_Store
-*.pem
-
-# Environment variables
+# Local settings and data
+/settings/
+/storage/
+/packages/shared-utils/settings/
+config.json
+docker-compose.yml
+.config
 .env
 .env.*
 !.env.example
 !.env.*.example
-.config
-config.json
+*.pem
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
 
-# Logs
+# Tests and logs
+coverage/
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-# Vercel
-.vercel
-
-# ESLint
-.eslintrc.json
-
-
-# Vibe Remote files and initiated folders
-.claude-flow-initialized
-.roomodes
-#CLAUDE.md
-.claude-flow
+# Editors, tools and systems
+.vscode/
+.idea/
 .claude
-memory
-.roo
-
-
-__pycache__
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-docker-compose.yml
-
-
-
-
-
-
-# Removed Windows wrapper files per user request
-hive-mind-prompt-*.txt
-
-# Claude Flow generated files
-.claude/settings.local.json
 .mcp.json
-claude-flow.config.json
-.swarm/
-.hive-mind/
-.claude-flow/
-memory/
-coordination/
-memory/claude-flow-data.json
-memory/sessions/*
-!memory/sessions/README.md
-memory/agents/*
-!memory/agents/README.md
-coordination/memory_bank/*
-coordination/subtasks/*
-coordination/orchestration/*
-*.db
-*.db-journal
-*.db-wal
-*.sqlite
-*.sqlite-journal
-*.sqlite-wal
-claude-flow
-# Removed Windows wrapper files per user request
-hive-mind-prompt-*.txt
+CLAUDE.md
+*.swp
+*.swo
+*~
+.DS_Store

@@ -8,7 +8,7 @@ search_exclude: true
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Spotify to Plex - Auth Redirect</title>
+    <title>Playlists to Plex - Auth Redirect</title>
     <style>
         * {
             box-sizing: border-box;
@@ -85,11 +85,11 @@ search_exclude: true
     </style>
 </head>
 <body>
-    <p style="margin-bottom: 20px;"><img src="assets/images/logo.png" width="90" alt="Spotify to Plex"></p>
+    <p style="margin-bottom: 20px;"><img src="assets/images/logo.png" width="90" alt="Playlists to Plex"></p>
     <div id="content">
         <h2>Redirecting...</h2>
         <div class="spinner"></div>
-        <p>Sending you back to your Spotify-to-Plex instance.</p>
+        <p>Sending you back to your Playlists to Plex instance.</p>
     </div>
 
     <script>
@@ -106,7 +106,7 @@ search_exclude: true
                 content.innerHTML = `
                     <h2 class="error"></h2>
                     <p class="detail"></p>
-                    <p class="subtle">Close this window and try again from your Spotify-to-Plex instance.</p>
+                    <p class="subtle">Close this window and try again from your Playlists to Plex instance.</p>
                 `;
                 // textContent, never innerHTML - both come from the query string
                 content.querySelector('h2').textContent = title;
@@ -119,7 +119,7 @@ search_exclude: true
                     <p>Could not redirect automatically. Copy this code back to your application:</p>
                     <div class="code-block"></div>
                     <button onclick="copyCode()">📋 Copy Code</button>
-                    <p class="subtle">Paste this code in your Spotify-to-Plex instance to complete setup.</p>
+                    <p class="subtle">Paste this code in your Playlists to Plex instance to complete setup.</p>
                 `;
                 // textContent, never innerHTML - code comes from the query string
                 content.querySelector('.code-block').textContent = code;
@@ -156,7 +156,7 @@ search_exclude: true
                     <p>The sign-in code will be sent to:</p>
                     <div class="code-block"></div>
                     <button>Continue</button>
-                    <p class="subtle">Continue only if this is your own Spotify-to-Plex. If you did not start a sign-in, close this window.</p>
+                    <p class="subtle">Continue only if this is your own Playlists to Plex. If you did not start a sign-in, close this window.</p>
                 `;
                 // textContent, never innerHTML - the address comes from the query string
                 content.querySelector('.code-block').textContent = url.origin;
@@ -167,9 +167,9 @@ search_exclude: true
 
             function showLanding() {
                 content.innerHTML = `
-                    <h2>Spotify to Plex</h2>
-                    <p>This page handles OAuth redirects for Spotify-to-Plex.</p>
-                    <p>To authenticate, start the login flow from your local Spotify-to-Plex instance.</p>
+                    <h2>Playlists to Plex</h2>
+                    <p>This page handles OAuth redirects for Playlists to Plex.</p>
+                    <p>To authenticate, start the login flow from your local Playlists to Plex instance.</p>
                     <p class="subtle">
                         <a href="https://github.com/chodeus/spotify-to-plex" target="_blank">View on GitHub</a>
                     </p>

@@ -5,7 +5,7 @@ nav_order: 2
 
 # Installation
 
-Install the Spotify-to-Plex app using a Docker container. Once up and running you will find the instance at `http://[ipaddress]:9030`. You can change the port number by setting the `PORT` environment variable.
+Install the Playlists to Plex app using a Docker container. Once up and running you will find the instance at `http://[ipaddress]:9030`. You can change the port number by setting the `PORT` environment variable.
 
 ---
 
@@ -19,7 +19,7 @@ Before you begin, you'll need:
 openssl rand -hex 32
 ```
 
-### 2. Spotify API Credentials
+### 2. Spotify API Credentials (not needed for ListenBrainz or Apple Music playlists)
 
 Get them from the [Spotify Developer site](https://developer.spotify.com/). See the [Spotify App Configuration](spotify/app-setup) guide for detailed instructions.
 
@@ -71,11 +71,23 @@ All data is stored in `/app/config` - make sure to mount this as a volume for pe
 ### Optional Environment Variables
 
 ```sh
+    -e TZ=Europe/Amsterdam \
+    -e PUID=99 \
+    -e PGID=100 \
+    -e UMASK=002 \
     -e TIDAL_API_CLIENT_ID=YOUR_TIDAL_CLIENT_ID \
     -e TIDAL_API_CLIENT_SECRET=YOUR_TIDAL_CLIENT_SECRET \
     -e LIDARR_API_KEY=YOUR_LIDARR_API_KEY \
     -e SLSKD_API_KEY=YOUR_SLSKD_API_KEY \
 ```
+
+`TZ` is the timezone of the sync times. Without it they are in UTC.
+
+The container starts as root and runs the app as `PUID`:`PGID` (default `99:100`, Unraid's nobody:users). On start it hands config files owned by someone else to that user, and it stops with a message when that user cannot write to the config directory. `UMASK` (default `002`) sets the permissions of the files the app writes.
+
+The `MQTT_*` settings are on the [MQTT / Home Assistant](integrations/mqtt) page.
+
+`PLEX_APP_ID` is how this app names itself to Plex. The image sets it, and it is not a secret. Use a value of your own only to see your install as its own entry in Plex's authorised devices, and set it before your first login: changing it later signs you out of Plex.
 
 ---
 
@@ -114,7 +126,7 @@ Add optional integrations as needed:
 
 ## Unraid Installation
 
-Install from the Community Applications (CA) store by searching for "spotify-to-plex".
+Install from the Community Applications (CA) store by searching for "spotify-to-plex". Check that **Repository** says `ghcr.io/chodeus/spotify-to-plex:latest` before you apply it: another image is the original project's.
 
 {: .important }
 The Unraid template from CA does **not** include the Lidarr and SLSKD environment variables by default. You must add these manually if you want to use those integrations.
@@ -122,7 +134,7 @@ The Unraid template from CA does **not** include the Lidarr and SLSKD environmen
 ### Adding Environment Variables in Unraid
 
 1. Go to the Docker tab in Unraid
-2. Click on the Spotify-to-Plex container
+2. Click on the `spotify-to-plex` container
 3. Select **Edit**
 4. Click **+ Add another Path, Port, Variable, Label or Device**
 5. Configure as follows:

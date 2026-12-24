@@ -7,7 +7,7 @@
         "music",
         "search"
     ],
-    "license": "MIT",
+    "license": "Apache-2.0",
     "exports": {
         "./*": {
             "types": "./dist/*.d.ts",
@@ -36,7 +36,6 @@
     "dependencies": {
         "@spotify-to-plex/http-client": "workspace:*",
         "@spotify-to-plex/music-search": "workspace:*",
-        "@spotify-to-plex/shared-types": "workspace:*",
         "@spotify-to-plex/shared-utils": "workspace:*"
     },
     "devDependencies": {

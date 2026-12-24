@@ -6,7 +6,7 @@ has_children: true
 
 # Integrations
 
-Spotify to Plex supports several integrations to help you download missing tracks and find alternatives.
+Playlists to Plex supports several integrations to help you download missing tracks and find alternatives.
 
 ---
 

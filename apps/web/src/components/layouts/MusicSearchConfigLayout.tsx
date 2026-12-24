@@ -150,7 +150,7 @@ const MusicSearchConfigLayout = (props: MusicSearchConfigLayoutProps) => {
     return (
         <>
             <Head>
-                <title>{`${String(title)} - Spotify to Plex`}</title>
+                <title>{`${String(title)} - Playlists to Plex`}</title>
             </Head>
             <MainLayout maxWidth="1200px">
                 <Container>

@@ -6,13 +6,13 @@ has_children: true
 
 # Spotify Setup
 
-This section covers everything you need to configure Spotify integration with Spotify to Plex.
+This section covers everything you need to configure Spotify integration with Playlists to Plex.
 
 ---
 
 ## Overview
 
-To use Spotify to Plex, you need:
+To sync from Spotify, you need:
 
 1. **Spotify API Credentials** - Required for accessing playlist data
 2. **Authentication** - Connect your Spotify account for user-specific features

@@ -4,11 +4,11 @@ layout: home
 nav_order: 1
 ---
 
-# Spotify to Plex
+# Playlists to Plex
 
-A web application to sync your Spotify playlists with [Plex](https://plex.tv/). Automatically match songs, download missing tracks, and keep your music library in perfect sync.
+A web application to sync your Spotify, ListenBrainz and Apple Music playlists with [Plex](https://plex.tv/). Automatically match songs, download missing tracks, and keep your music library in perfect sync.
 
-![Spotify to Plex Overview](assets/images/app_overview.jpg)
+![Playlists to Plex Overview](assets/images/app_overview.jpg)
 
 ---
 
@@ -20,6 +20,9 @@ Synchronize **any** Spotify playlist with Plex, including:
 - Liked songs and albums
 - Personal, private, and collaborative playlists
 - Recently played tracks and Daylist
+
+### ListenBrainz and Apple Music
+Add a public playlist by its link, with no account and no credentials.
 
 ### Extensive Track Matching
 Advanced matching algorithms that find your songs across different formats:
@@ -50,9 +53,9 @@ Set it and forget it with automatic playlist syncing:
 
 ---
 
-## Why Spotify to Plex?
+## Why Playlists to Plex?
 
-This project started because I'm using Home Assistant together with Plex and Sonos. During the week I'm listening to Spotify but in the evenings and weekends Plex is more often used. Using this application I can automatically synchronize my Spotify songs with my Plex setup.
+Jaap den Hertog started [this project](https://github.com/jjdenhertog/spotify-to-plex) to keep the songs from Spotify in step with a Plex, Sonos and Home Assistant setup. This version adds more playlist sources and stricter matching.
 
 **What makes this different:**
 - Web interface with detailed match information

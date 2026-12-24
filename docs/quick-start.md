@@ -5,7 +5,7 @@ nav_order: 3
 
 # Quick Start
 
-Get up and running with Spotify to Plex in just a few steps.
+Get up and running with Playlists to Plex in just a few steps.
 
 ---
 
@@ -15,7 +15,7 @@ Get up and running with Spotify to Plex in just a few steps.
 
 2. **Connect to Plex** using your Plex credentials
 
-3. **Add a playlist** by pasting a Spotify playlist URL
+3. **Add a playlist** by pasting its Spotify, ListenBrainz or Apple Music link
 
 4. **Let it match** - the app will automatically find matching songs in your Plex library
 

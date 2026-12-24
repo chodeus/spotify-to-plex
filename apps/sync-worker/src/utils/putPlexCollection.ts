@@ -87,7 +87,7 @@ async function putSectionCollection(settings: PlexConnection, target: Target, se
         throw new Error(`Another synced playlist already has a collection named "${clash.title}": give one of them another title to sync both as collections`);
 
     if (clash)
-        throw new Error(`Plex already has a collection named "${clash.title}" that spotify-to-plex has no record of: rename or delete it in Plex to sync this playlist as a collection`);
+        throw new Error(`Plex already has a collection named "${clash.title}" that Playlists to Plex has no record of: rename or delete it in Plex to sync this playlist as a collection`);
 
     const collectionId = own?.ratingKey ?? await createCollection(settings, id, sectionId, title, keys[0]);
     if (own && own.title !== title)

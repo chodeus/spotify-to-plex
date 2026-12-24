@@ -7,7 +7,7 @@
   "packages": {
     ".": {
       "release-type": "simple",
-      "package-name": "spotify-to-plex",
+      "package-name": "playlists-to-plex",
       "extra-files": [
         { "type": "json", "path": "package.json", "jsonpath": "$.version" }
       ],
