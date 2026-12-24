@@ -45,7 +45,7 @@ export default function AddPlaylist(props: Props) {
             if (firstTracks === undefined)
                 enqueueSnackbar(`Added ${title}`);
             else
-                setNote({ severity: 'warning', title: `“${title}” was added with its first ${firstTracks} tracks`, text: `Apple Music's free public page does not list the rest, so only those ${firstTracks} can go to Plex.` });
+                setNote({ severity: 'warning', title: `“${title}” was added, but not all of it`, text: `Apple Music's free public page lists only the first ${firstTracks} tracks, so the rest cannot go to Plex.` });
         }, (error: unknown) => {
             setAdding(false);
             setNote({ severity: 'error', title: 'Nothing was added', text: getErrorMessage(error) });
