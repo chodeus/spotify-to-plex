@@ -60,12 +60,6 @@ export function useUnmappedAlbums() {
         (action === 'check' ? check(album) : hide(album)).finally(() => setBusy(others => ({ ...others, [id]: undefined })));
     }, [check, hide]);
 
-    const reload = useCallback(() => {
-        setResults({});
-
-        return load();
-    }, [load]);
-
     // A sync that checked the album since makes the result here an old one
     const resultOf = ({ spotify_album_id, last_checked }: UnmappedAlbum) => {
         const result = results[spotify_album_id];
@@ -73,5 +67,5 @@ export function useUnmappedAlbums() {
         return result?.checked === last_checked ? result.message : undefined;
     };
 
-    return { list, failed, reload, busy, act, resultOf };
+    return { list, failed, reload: load, busy, act, resultOf };
 }
