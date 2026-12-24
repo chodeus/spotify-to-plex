@@ -1,69 +1,40 @@
-# Node modules and dependencies
+# Dependencies and build outputs
 node_modules
 **/node_modules
 .pnpm-store
-.claude
-.claude-flow
-.github
-.hive-mind
-.swarm
-.vscode
-analysis
-coordination
-docs
-memory
-storage
-CLAUDE.md
-claude-flow
-.mcp.json
-
-# Build outputs and temp files
 dist
 **/dist
 build
 **/build
 .next
 **/.next
-*.log
+coverage
+**/*.log
 
-# Git and version control
+# Not part of the image
 .git
+.github
 .gitignore
-
-# Development and IDE files
 .vscode
 .idea
-*.swp
-*.swo
 .DS_Store
-
-# Environment files (should be passed as Docker env vars)
-.env
-.env.local
-.env.production
-.env*.local
-
-# Test files
-*.test.js
-*.test.ts
-*.spec.js
-*.spec.ts
-coverage
-.nyc_output
-
-# Docker files (don't copy into context)
+.claude
+.mcp.json
+CLAUDE.md
+docs
+settings
+storage
+packages/shared-utils/settings
 Dockerfile
 docker-compose*.yml
 .dockerignore
+**/*.test.*
+**/*.spec.*
 
-# Config directory (will be mounted as volume) - BUT keep TypeScript configs
+# Passed to the container, never built in
+**/.env
+**/.env.*
+
+# Mounted at run time, but the shared TypeScript settings are needed to build
 config/*
 !config/typescript/
-
-# Claude/AI assistant files
-.swarm
-CLAUDE.md
-claude-code
-
-# Documentation (keeping markdown files IN the image for reference)
-# docs/

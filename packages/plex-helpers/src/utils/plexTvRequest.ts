@@ -2,7 +2,7 @@
 export function plexTvRequest(token: string) {
     return {
         params: {
-            "X-Plex-Product": "Spotify to Plex",
+            "X-Plex-Product": "Playlists to Plex",
             "X-Plex-Client-Identifier": process.env.PLEX_APP_ID,
         },
         headers: { "X-Plex-Token": token },

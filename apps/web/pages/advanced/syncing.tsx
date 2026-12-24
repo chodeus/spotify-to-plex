@@ -12,7 +12,7 @@ const Page: NextPage = () => {
         <>
             <Head>
                 <title>
-                    Manual Sync - Spotify to Plex
+                    Manual Sync - Playlists to Plex
                 </title>
             </Head>
             <MainLayout maxWidth="900px">

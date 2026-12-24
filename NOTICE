@@ -1,0 +1,10 @@
+Playlists to Plex
+https://github.com/chodeus/spotify-to-plex
+
+This is a modified version of spotify-to-plex by Jaap den Hertog and its contributors:
+https://github.com/jjdenhertog/spotify-to-plex
+
+Both are licensed under the Apache License, Version 2.0. A copy is in the LICENSE file.
+
+Files of the original have been changed, added and removed in this version. The git history of
+https://github.com/chodeus/spotify-to-plex says which, when and by whom.

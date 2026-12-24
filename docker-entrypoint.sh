@@ -10,7 +10,7 @@ export PORT="${PORT:-9030}"
 # supervisord reads it as octal for every program and refuses to start on an empty value
 export UMASK="${UMASK:-002}"
 
-echo "🎵 Spotify-to-Plex Starting..."
+echo "🎵 Playlists to Plex is starting..."
 echo "=============================="
 
 if [ "$(id -u)" != 0 ]; then

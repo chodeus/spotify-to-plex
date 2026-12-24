@@ -38,7 +38,6 @@ const config = [
             '*.config.{js,mjs,cjs,ts}',
             '*.min.js',
             'coverage/**',
-            '.turbo/**',
             'packages/*/dist/**',
             'apps/*/dist/**',
             'apps/*/.next/**',

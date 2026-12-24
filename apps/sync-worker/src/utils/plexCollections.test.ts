@@ -151,7 +151,7 @@ describe('playlist sync into a Plex collection', () => {
         expect([...plex.collections.keys()]).toEqual(['800']);
         expect(membersOf('800')).toEqual(keys(7));
         expect([...plex.playlists.values()]).toEqual([['/library/metadata/1', '/library/metadata/2', '/library/metadata/3']]);
-        expect(errorOf('p1')).toBe('Something went wrong while syncing: Plex already has a collection named "MIX" that spotify-to-plex has no record of: rename or delete it in Plex to sync this playlist as a collection');
+        expect(errorOf('p1')).toBe('Something went wrong while syncing: Plex already has a collection named "MIX" that Playlists to Plex has no record of: rename or delete it in Plex to sync this playlist as a collection');
     });
 
     it('names the other synced playlist when it already has a collection with this title', async () => {
@@ -279,7 +279,7 @@ describe('playlist sync into a Plex collection', () => {
 
         await sync();
 
-        expect(errorOf('p1')).toBe('Something went wrong while syncing: Plex already has a collection named "Mix" that spotify-to-plex has no record of: rename or delete it in Plex to sync this playlist as a collection');
+        expect(errorOf('p1')).toBe('Something went wrong while syncing: Plex already has a collection named "Mix" that Playlists to Plex has no record of: rename or delete it in Plex to sync this playlist as a collection');
         expect([...plex.collections]).toEqual([['800', { title: 'Mix', section: 7 }], ['900', { title: 'Mix', section: 6 }]]);
         expect(membersOf('800')).toEqual(keys(1));
         expect(membersOf('900')).toEqual(keys(2, 3));

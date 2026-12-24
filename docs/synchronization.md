@@ -5,7 +5,7 @@ nav_order: 6
 
 # Synchronization
 
-You can use Spotify to Plex to automatically synchronize your playlists with Plex. Enable automatic syncing for your playlists and set the interval in days.
+You can use Playlists to Plex to automatically synchronize your playlists with Plex. Enable automatic syncing for your playlists and set the interval in days.
 
 ![Sync Playlist](assets/images/sync_playlist.jpg)
 

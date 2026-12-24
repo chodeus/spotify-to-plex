@@ -19,7 +19,7 @@ Imagine you want to ask your smart home: *"Play a jazz playlist"*
 
 With this integration you can:
 
-1. Label several playlists with the category "Jazz" in Spotify to Plex
+1. Label several playlists with the category "Jazz" in Playlists to Plex
 2. These playlists are published to Home Assistant as sensors
 3. A "Music Categories" sensor lists all your categories (Jazz, Rock, Classical, etc.)
 4. Your Home Assistant automation can pick a random playlist from the Jazz category and start playback
@@ -30,7 +30,7 @@ With this integration you can:
 
 1. A running MQTT broker (e.g., Mosquitto)
 2. Home Assistant with MQTT integration configured
-3. Playlists/albums with assigned labels (categories) in Spotify to Plex
+3. Playlists/albums with assigned labels (categories) in Playlists to Plex
 
 ---
 
@@ -67,7 +67,7 @@ environment:
 
 ### Step 2: Assign Categories to Your Items
 
-In the Spotify to Plex web interface:
+In the Playlists to Plex web interface:
 
 1. Go to **Saved Items**
 2. Select one or more playlists/albums
@@ -103,6 +103,9 @@ For each labeled item, a sensor is created with these attributes:
 | `media_content_id` | Plex library path (e.g., `/library/metadata/12345`) |
 | `thumb` | Artwork URL |
 | `icon` | MDI icon based on type |
+
+{: .note }
+Home Assistant puts the app's name in front of a new sensor's entity ID: `sensor.playlists_to_plex_...`. Sensors from before the app was renamed keep their `sensor.spotify_to_plex_...` IDs, and only their display name changes. In automations, select sensors by the `category` attribute, as in the example below, and not by the start of the ID.
 
 ### Categories Sensor
 
@@ -194,4 +197,4 @@ The sync automatically removes entities that are no longer present:
 - If you remove a label from an item, its MQTT entity is deleted
 - If you delete a saved item, its MQTT entity is deleted
 
-This keeps your Home Assistant clean and in sync with your Spotify to Plex configuration.
+This keeps your Home Assistant clean and in sync with your Playlists to Plex configuration.

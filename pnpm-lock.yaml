@@ -208,9 +208,6 @@ importers:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
       '@types/react':
         specifier: ^19.3.4
         version: 19.3.4
@@ -490,9 +487,6 @@ importers:
       '@spotify-to-plex/music-search':
         specifier: workspace:*
         version: link:../music-search
-      '@spotify-to-plex/shared-types':
-        specifier: workspace:*
-        version: link:../shared-types
       '@spotify-to-plex/shared-utils':
         specifier: workspace:*
         version: link:../shared-utils
@@ -561,22 +555,13 @@ importers:
       '@spotify-to-plex/music-search':
         specifier: workspace:*
         version: link:../music-search
-      '@spotify-to-plex/shared-types':
-        specifier: workspace:*
-        version: link:../shared-types
       axios:
         specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3)
-      qs:
-        specifier: ^6.17.2
-        version: 6.17.2
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
-      '@types/qs':
-        specifier: ^6.15.1
-        version: 6.15.1
       typescript:
         specifier: ~6.0.3
         version: 6.0.3
@@ -592,9 +577,6 @@ importers:
       '@spotify-to-plex/music-search':
         specifier: workspace:*
         version: link:../music-search
-      '@spotify-to-plex/shared-types':
-        specifier: workspace:*
-        version: link:../shared-types
       axios:
         specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3)

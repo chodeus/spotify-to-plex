@@ -18,9 +18,9 @@ export default function Logo() {
                         maxWidth: 400,
                         margin: "0 auto"
                     }}>
-                    <img src="/img/logo.png" alt="Logo" width={80} height={80} />
+                    <img src="/img/logo.png" alt="" width={80} height={80} />
                 </Box>
-                <Typography sx={{ mb: 2 }} variant="body2">Spotify to Plex</Typography>
+                <Typography sx={{ mb: 2 }} variant="body2">Playlists to Plex</Typography>
             </Link>
         </Box>
     );

@@ -101,7 +101,7 @@ services:
 ```
 
 {: .important }
-Bind `/app/config` to the **same volume** as Spotify to Plex for seamless integration.
+Bind `/app/config` to the **same volume** as Playlists to Plex for seamless integration.
 
 {: .warning }
 **Disclaimer**: Requires a Tidal HiFi subscription. For private use only. See the [full disclaimer](https://github.com/jjdenhertog/spotify-to-plex-tidal-downloader#disclaimer).

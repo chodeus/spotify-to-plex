@@ -25,7 +25,7 @@ const Page: NextPage = () => {
     const menuItems = [
         {
             title: 'Plex Search Settings',
-            description: 'Configure matching settings for Spotify to Plex search',
+            description: 'Configure how tracks are matched with your Plex library',
             icon: <Tune sx={{ fontSize: 40 }} />,
             path: '/advanced/music-search-config'
         },
@@ -58,7 +58,7 @@ const Page: NextPage = () => {
     return (
         <>
             <Head>
-                <title>Spotify to Plex</title>
+                <title>Playlists to Plex</title>
             </Head>
             <MainLayout maxWidth="700px">
                 <Container>
