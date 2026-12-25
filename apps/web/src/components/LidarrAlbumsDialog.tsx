@@ -48,7 +48,7 @@ export default function LidarrAlbumsDialog({ albums, onClose }: Props) {
                     Pick the albums that Lidarr should download.
                 </Typography>
                 <Box component="ul" sx={{ m: 0, p: 0, listStyle: 'none', borderTop: 1, borderColor: 'divider' }}>
-                    {albums.map(album => <AlbumRow key={`${album.artist_name}|${album.album_name}`} album={album} />)}
+                    {albums.map(album => <AlbumRow key={`${album.spotify_album_id}|${album.artist_name}|${album.album_name}`} album={album} />)}
                 </Box>
             </DialogContent>
         </Dialog>

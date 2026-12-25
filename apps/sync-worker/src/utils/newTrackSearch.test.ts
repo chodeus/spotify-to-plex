@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-// plex-music-search has no test runner; the worker's vitest aliases reach its source
+// The worker's vitest aliases reach plex-music-search's source
 vi.mock('@spotify-to-plex/plex-music-search/utils/searching/searchForTrack', () => ({ searchForTrack: vi.fn() }));
 
 const { searchForTrack } = await import('@spotify-to-plex/plex-music-search/utils/searching/searchForTrack');

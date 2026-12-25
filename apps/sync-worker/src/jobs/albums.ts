@@ -14,6 +14,7 @@ import { loadSpotifyData } from "../utils/loadSpotifyData";
 import { getSettings } from "@spotify-to-plex/plex-config/functions/getSettings";
 import { emptyMissingLists, missingAlbumListsFor, writeMissingLists } from "../utils/missingLists";
 import { ALBUMS_STATE_FILE, clearSyncState, openSyncState } from "../utils/syncState";
+import { RateLimitExceededError } from "@spotify-to-plex/shared-utils/spotify/RateLimitExceededError";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 import { ensurePlexConnection } from "@spotify-to-plex/plex-helpers/utils/ensurePlexConnection";
 import { withoutHandMatched } from "../utils/handMatches";
@@ -23,6 +24,20 @@ import { withoutHandMatched } from "../utils/handMatches";
 export async function syncAlbums(force = process.argv.slice(2).includes("force")) {
     // A second start while a run is going - two clicks, or by hand during the scheduled run - ends at once
     return runExclusive('albums', () => runAlbums(force));
+}
+
+/** Loads one album after the other. After one that Spotify limits, the next asks once: waiting for each would hold up the whole sync. */
+function albumLoader() {
+    let limited = false;
+
+    return (uri: string, user?: string) => loadSpotifyData(uri, user, false, !limited).then(data => {
+        limited = false;
+
+        return data;
+    }, (error: unknown) => {
+        limited = error instanceof RateLimitExceededError;
+        throw error;
+    });
 }
 
 async function runAlbums(force: boolean) {
@@ -53,6 +68,7 @@ async function runAlbums(force: boolean) {
             throw new Error("No plex connection found")
 
         const syncState = openSyncState(ALBUMS_STATE_FILE)
+        const loadAlbum = albumLoader()
 
         for (let i = 0; i < toSyncAlbums.length; i++) {
             const item = toSyncAlbums[i];
@@ -82,9 +98,12 @@ async function runAlbums(force: boolean) {
             //////////////////////////////////
             // Load Spotify Data
             //////////////////////////////////
-            const data = await loadSpotifyData(uri, user)
+            let reason = `Spotify data could not be loaded`
+            const data = await loadAlbum(uri, user).catch((e: unknown) => {
+                reason = e instanceof Error ? e.message : String(e)
+            })
             if (!data) {
-                logError(itemLog, `Spotify data could not be loaded`)
+                logError(itemLog, reason)
                 continue;
             }
 

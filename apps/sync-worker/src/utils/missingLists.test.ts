@@ -143,6 +143,12 @@ describe('mergeMissingLists', () => {
         expect(merged.lidarr).toStrictEqual([{ ...album('One', SPOTIFY_ID), musicbrainz_release_id: RELEASE_MBID }, album('Two', OTHER_SPOTIFY_ID)]);
     });
 
+    it("lists each of two Spotify albums that share their names, and gives a ListenBrainz playlist's release to the first", () => {
+        const merged = mergeMissingLists([SPOTIFY_ID, RELEASE_MBID, OTHER_SPOTIFY_ID, SPOTIFY_ID].map(id => lists({ lidarr: [album('Artist', id)] })));
+
+        expect(merged.lidarr).toStrictEqual([{ ...album('Artist', SPOTIFY_ID), musicbrainz_release_id: RELEASE_MBID }, album('Artist', OTHER_SPOTIFY_ID)]);
+    });
+
     it('lists an album under its Spotify id alone when an Apple Music playlist lists it first', () => {
         expect(mergeMissingLists([APPLE_ALBUM, SPOTIFY_ID].map(id => lists({ lidarr: [album('One', id)] }))).lidarr).toStrictEqual([album('One', SPOTIFY_ID)]);
     });

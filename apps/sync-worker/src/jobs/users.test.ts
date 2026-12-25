@@ -81,7 +81,7 @@ it('logs on the account what it played and could not be added, and adds the rest
     await syncUsers();
 
     expect(run()).toMatchObject({ status: 'success' });
-    expect(accounts()).toEqual([{ id: 'dean', title: 'dean name', error: '1 of the playlists and albums played could not be added. Spotify gave no data.' }]);
+    expect(accounts()).toEqual([{ id: 'dean', title: 'dean name', error: '1 of the playlists and albums played could not be added. Spotify has no album at this link. It may have been removed.' }]);
     expect(saved()).toEqual([`spotify:album:${ALBUM}`]);
 });
 

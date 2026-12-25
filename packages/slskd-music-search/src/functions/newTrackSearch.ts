@@ -185,7 +185,7 @@ async function performApproachSearch(approach: SlskdMusicSearchApproach, searchP
 
         const slskdTracks = musicSearchResult
             .map((item: Track) => {
-                const searchResult = searchResults.find(track => track.filename === item.id);
+                const searchResult = searchResults.find(track => track.id === item.id);
                 if (!searchResult)
                     return null;
 

@@ -76,6 +76,17 @@ it('sends each known album to Lidarr once, under its album artist', () => {
     ]);
 });
 
+it('sends two albums of one name each, and a compilation once', () => {
+    const [weezer, pinkerton] = ['a', 'b'].map(id => ({ ...song, id, artists: ['Weezer'], album: 'Weezer', album_id: id.padEnd(22, '0') }));
+    const compilation = ['First', 'Second'].map(artist => ({ ...song, id: artist, artists: [artist], album: 'Road Songs', album_id: '1440935467' }));
+
+    expect(albumsOf([weezer!, pinkerton!, ...compilation])).toEqual([
+        { artist_name: 'Weezer', album_name: 'Weezer', spotify_album_id: weezer!.album_id },
+        { artist_name: 'Weezer', album_name: 'Weezer', spotify_album_id: pinkerton!.album_id },
+        { artist_name: 'First', album_name: 'Road Songs', spotify_album_id: '1440935467' }
+    ]);
+});
+
 it('sorts the songs by what Tidal said, and asks once for a song that is there twice', () => {
     const songs = ['linked', 'lacking', 'new', 'new', 'linked'].map(id => ({ ...song, id }));
     const { linked, notThere, notAsked } = sortByTidal(songs, new Map([['linked', ['1']], ['lacking', []]]));

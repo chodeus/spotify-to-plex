@@ -1,6 +1,8 @@
-import Editor, { type OnMount, type OnValidate } from '@monaco-editor/react';
+import { parsed } from '@/helpers/parsedJson';
+import Editor, { loader, type OnMount, type OnValidate } from '@monaco-editor/react';
 import { Paper } from '@mui/material';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import PlainJsonEditor from './PlainJsonEditor';
 
 const OPTIONS = {
     ariaLabel: 'Settings as JSON',
@@ -13,15 +15,7 @@ const OPTIONS = {
     formatOnType: true
 };
 
-function parsed(text: string) {
-    try {
-        return JSON.parse(text);
-    } catch {
-        // Not JSON yet
-    }
-}
-
-type Props = {
+export type JsonEditorProps = {
     readonly value: unknown
     /** Gets nothing while the text is not JSON */
     readonly onChange: (value: any) => void
@@ -30,7 +24,13 @@ type Props = {
 }
 
 /** Edits a value as JSON text. */
-export default function MonacoJsonEditor({ value, onChange, onMistake }: Props) {
+export default function MonacoJsonEditor({ value, onChange, onMistake }: JsonEditorProps) {
+    // It comes from a CDN, which a server without internet access cannot reach
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        loader.init().catch(() => setFailed(true));
+    }, []);
+
     const editorRef = useRef<Parameters<OnMount>[0] | undefined>(undefined);
     const json = useMemo(() => JSON.stringify(value, null, 2), [value]);
 
@@ -50,7 +50,7 @@ export default function MonacoJsonEditor({ value, onChange, onMistake }: Props) 
     }, []);
 
     const onTextChange = useCallback((text = '') => {
-        emitted.current = parsed(text);
+        emitted.current = parsed(text).value;
         onChange(emitted.current);
     }, [onChange]);
 
@@ -63,9 +63,12 @@ export default function MonacoJsonEditor({ value, onChange, onMistake }: Props) 
     // outside (a load or a reload) replaces the text, never the one this editor emitted
     useEffect(() => {
         const editor = editorRef.current;
-        if (editor && value !== emitted.current && JSON.stringify(parsed(editor.getValue())) !== JSON.stringify(value))
+        if (editor && value !== emitted.current && JSON.stringify(parsed(editor.getValue()).value) !== JSON.stringify(value))
             editor.setValue(json);
     }, [value, json]);
+
+    if (failed)
+        return <PlainJsonEditor value={value} onChange={onChange} onMistake={onMistake} />;
 
     return (
         <Paper variant="outlined" sx={{ overflow: 'hidden' }}>

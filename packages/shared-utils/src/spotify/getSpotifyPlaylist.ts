@@ -120,6 +120,6 @@ export async function getSpotifyPlaylist(api: SpotifyApi, id: string, simplified
 }
 
 // The SDK's response validator throws a plain Error, with the status only in its message
-function isNotFound(error: unknown) {
+export function isNotFound(error: unknown) {
     return error instanceof Error && /^Unrecognised response code: 404\b/.test(error.message);
 }

@@ -190,7 +190,7 @@ export async function searchForTrack(
 
             // Create track result with Plex-compatible format
             const track: SlskdTrack = {
-                id: file.filename, // Use filename as unique identifier
+                id: `${file.username}/${file.filename}`, // Two users may share a file under one path
                 title: extractedTitle,
                 artist: {
                     id: extractedArtist.toLowerCase().replace(/\s+/g, '-'),
