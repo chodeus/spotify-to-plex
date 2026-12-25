@@ -11,12 +11,13 @@ function numbersIn(title: string) {
     return numbers.sort().join(' ');
 }
 
-const similar = (a: string, b: string, threshold: number) => compareTitles(a, b).similarity >= threshold;
+const THRESHOLD = 0.8;
+const similar = (a: string, b: string) => compareTitles(a, b).similarity >= THRESHOLD;
 
 /** Whether a MusicBrainz release group is the album, judging artist and album each on their own. */
-export function validateMusicBrainzMatch(artistName: string, albumName: string, mbArtistNames: string[], mbAlbumName: string, mbSecondaryTypes: string[] = [], threshold: number = 0.8) {
+export function validateMusicBrainzMatch(artistName: string, albumName: string, mbArtistNames: string[], mbAlbumName: string, mbSecondaryTypes: string[] = []) {
     // Any credited name will do: collaborators come in any order, and a renamed act is credited under either name
-    const artistMatches = mbArtistNames.some(name => similar(artistName, name, threshold));
+    const artistMatches = mbArtistNames.some(name => similar(artistName, name));
     const album = albumEdition(albumName);
     const mbAlbum = albumBaseTitle(mbAlbumName);
 
@@ -27,5 +28,5 @@ export function validateMusicBrainzMatch(artistName: string, albumName: string, 
     // The same title with "&" for "and" scores under the threshold once "&" is dropped; "+" and "=" both fold to nothing
     const sameTitle = hasWords(album.base) && hasWords(mbAlbum) && sameBaseTitle(album.base, mbAlbum);
 
-    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && (sameTitle || similar(album.base, mbAlbum, threshold));
+    return artistMatches && numbersIn(album.base) === numbersIn(mbAlbum) && (sameTitle || similar(album.base, mbAlbum));
 }
