@@ -13,6 +13,8 @@ export type UnmappedAlbum = {
     stage?: UnmappedStage;
     /** When a check first found it in MusicBrainz. */
     found_in_musicbrainz?: number;
+    /** lidarr only: since when only Lidarr's metadata lacks it. Absent in lists written before this existed. */
+    waiting_since?: number;
     /** release_status only: the MusicBrainz releases to set a status on. */
     releases_without_status?: string[];
     /** shared_album only: the release Lidarr's album holds, and the MusicBrainz group both are in. */
