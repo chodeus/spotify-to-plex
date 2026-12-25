@@ -105,6 +105,8 @@ curl -X POST http://[IP-ADDRESS]:9030/api/sync/playlists
 - The result of up to 100 albums for Lidarr and 100 songs for SLSKD, errors first
 - The lists of missing music, ready to copy
 
+To hear about a problem without opening the app, set up [Discord notifications](integrations/discord).
+
 ---
 
 ## Syncing Albums

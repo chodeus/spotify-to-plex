@@ -24,12 +24,17 @@ function markCutShort(runs: SyncTypeLogCollection | null, parts: SyncType[]) {
 }
 
 /** Keeps what was told of a run that failed as a whole: it did not get to its items, so none of them is known to be solved. */
-async function remember(parts: SyncType[], problems: Problem[]) {
+async function remember(parts: SyncType[], problems: Problem[], untold: Problem[] = []) {
     const keys = problems.map(({ key }) => key);
     const complete = parts.filter(part => !keys.includes(`${part}:run`));
     // Read again: the run of another part may have saved its own since
     const told = await readJSON<string[]>(TOLD_FILE) ?? [];
-    await writeJSON(TOLD_FILE, [...new Set([...told.filter(key => !isOf(complete, key)), ...keys])]);
+    const known = new Set([...told.filter(key => !isOf(complete, key)), ...keys]);
+
+    for (const { key } of untold)
+        known.delete(key);
+
+    await writeJSON(TOLD_FILE, [...known]);
 }
 
 async function tell(webhook: string, problems: Problem[]) {
@@ -67,10 +72,12 @@ export async function notify(justRan: SyncType[]) {
     const parts = justRan.filter(part => !isSyncRunning(part));
     const problems = openProblems({ runs: markCutShort(runs, parts), items, savedItems: savedItems ?? [], lidarr, slskd }).filter(({ key }) => isOf(parts, key));
     const fresh = problems.filter(({ key }) => !told?.includes(key));
-    if (fresh.length > 0)
-        await tell(webhook, fresh);
+    // Before the message: what is solved is forgotten also when Discord does not get it
+    await remember(parts, problems, fresh);
+    if (fresh.length === 0)
+        return;
 
-    // Only after the message went out: what Discord did not get is told after the next run
+    await tell(webhook, fresh);
     await remember(parts, problems);
 }
 

@@ -15,7 +15,8 @@ const PAGES = [
     { title: 'Match filters', path: '/settings/matching/match-filters', sub: true },
     { title: 'Test a song', path: '/settings/matching/test', sub: true },
     { title: 'Lidarr', path: '/settings/lidarr' },
-    { title: 'SLSKD', path: '/settings/slskd' }
+    { title: 'SLSKD', path: '/settings/slskd' },
+    { title: 'Notifications', path: '/settings/notifications' }
 ] as const;
 
 // Beside the page on a wide screen; on a phone a list that takes its place

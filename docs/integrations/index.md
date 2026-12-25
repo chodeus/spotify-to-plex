@@ -18,6 +18,7 @@ Playlists to Plex supports several integrations to help you download missing tra
 | [SLSKD](slskd) | P2P downloads from Soulseek network |
 | [Tidal](tidal) | Find and match tracks on Tidal |
 | [MQTT / Home Assistant](mqtt) | Publish categorized playlists to Home Assistant |
+| [Discord notifications](discord) | A message when something did not sync |
 
 ---
 

@@ -23,15 +23,28 @@ export function discordText(text: string, longest: number) {
     return line;
 }
 
+const isUnknown = (error: unknown) => axios.isAxiosError(error) && [401, 404].includes(error.response?.status ?? 0);
+
+/** False when Discord answers that it has no such webhook; true also when it does not answer. */
+export async function knowsWebhook(webhook: string) {
+    try {
+        await axios.get(webhook, { timeout: 5000, maxRedirects: 0 });
+    } catch (error) {
+        return !isUnknown(error);
+    }
+
+    return true;
+}
+
 /** Posts one message. An error it throws never holds the address, which is a secret. */
 export async function sendDiscord(webhook: string, title: string, lines: string[]) {
     try {
         await axios.post(webhook, { embeds: [{ title, description: lines.join('\n') }], allowed_mentions: { parse: [] } }, { timeout: 10_000, maxRedirects: 0 });
     } catch (error) {
-        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-        if (status === 401 || status === 404)
+        if (isUnknown(error))
             throw new Error('Discord does not know this webhook. It may have been deleted there.');
 
+        const status = axios.isAxiosError(error) ? error.response?.status : undefined;
         throw new Error(status ? `Discord refused the message (error ${status}).` : 'Discord could not be reached.');
     }
 }

@@ -71,6 +71,18 @@ it('tells it after the next run when Discord did not get it', async () => {
     expect(await told()).toHaveLength(2);
 });
 
+it('forgets a solved problem, and keeps a new one to tell, when Discord did not get the message', async () => {
+    synced({ Dad: GONE });
+    expect(await told()).toHaveLength(2);
+    synced({ Dad: undefined, Gym: 'Plex refused it.' });
+    post.mockRejectedValueOnce(new Error('down'));
+    await expect(notify(MAIN)).rejects.toThrow('Discord could not be reached.');
+
+    synced({ Dad: GONE, Gym: 'Plex refused it.' });
+    expect(await told()).toEqual(['2 new sync problems', expect.stringContaining('Dad'), expect.stringContaining('Gym')]);
+    expect(await told()).toBeUndefined();
+});
+
 it('tells a failed run, and what could not be sent, once, and only after the run of that part', async () => {
     synced({});
     runs('lidarr');
