@@ -53,7 +53,7 @@ describe('validateMusicBrainzMatch', () => {
         expect(validateMusicBrainzMatch('Кино', '45', ['Кино'], '45')).toBe(true);
     });
 
-    it('does not let two names that both normalise to nothing match each other', () => {
+    it('refuses another name when it is as short, only signs or in another script', () => {
         expect(validateMusicBrainzMatch('Кино', '45', ['Аквариум'], '45')).toBe(false);
         expect(validateMusicBrainzMatch('Beyoncé', '4', ['Beyoncé'], '5')).toBe(false);
         expect(validateMusicBrainzMatch('Artist', '4', ['Artist'], '第4集')).toBe(false);
