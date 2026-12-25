@@ -6,7 +6,7 @@ import { join } from 'node:path';
 vi.mock('./findMissingTidalTracks', () => ({ findMissingTidalTracks: async (tracks: { id: string }[]) => tracks.map(track => ({ id: track.id, tidal_id: `tidal-${track.id}` })) }));
 vi.mock('./findMissingTidalAlbums', () => ({ findMissingTidalAlbums: async () => ['tidal-album'] }));
 
-const { mergeMissingLists, missingAlbumListsFor, missingListsFor, writeMissingLists } = await import('./missingLists');
+const { mergeMissingLists, missingAlbumListsFor, missingListsFor, underLastAlbum, writeMissingLists } = await import('./missingLists');
 
 const [SPOTIFY_ID, OTHER_SPOTIFY_ID] = ['4uLU6hMCjMI75M1A2tKUQC', '7BXKgh6qHpnNCx3Vkxj8jN'];
 const [RECORDING_MBID, RELEASE_MBID] = ['e97f805a-ab48-4c52-855e-07049142113d', '386221ed-e25e-41cc-9e22-b9f7cac1626c'];
@@ -49,6 +49,32 @@ describe('missingListsFor', () => {
         expect(result.spotify).toEqual(['b']);
         expect(result.lidarr).toEqual([album('Album')]);
         expect(result.slskd).toEqual([slskd('b', 'Song', 'unknown')]);
+    });
+});
+
+describe('underLastAlbum', () => {
+    const limited = track(`spotify:track:${SPOTIFY_ID}`, { album: 'Scraped', album_id: 'unknown' });
+    const lastWith = (albumId?: string) => [
+        lists({ slskd: [slskd(OTHER_SPOTIFY_ID, 'Song', OTHER_SPOTIFY_ID)], lidarr: [album('Other', OTHER_SPOTIFY_ID)] }),
+        lists({ slskd: [slskd(SPOTIFY_ID, 'Song', 'unknown')] }),
+        lists({ slskd: [{ ...slskd(SPOTIFY_ID), spotify_album_id: albumId }], lidarr: albumId ? [{ ...album('Listed', albumId), artist_name: 'Band' }] : [] })
+    ];
+
+    it('puts a track with no known album under the album of its last listing in any playlist', () => {
+        const albumId = '6s84u2TUpR3wdUv4NgKA2j';
+
+        expect(underLastAlbum(limited, lastWith(albumId))).toEqual({ ...limited, album: 'Listed', album_id: albumId, album_artist: 'Band' });
+    });
+
+    it('leaves a track whose album is known as it is, whatever its last listing says', () => {
+        const known = track(SPOTIFY_ID, { album_id: OTHER_SPOTIFY_ID });
+
+        expect(underLastAlbum(known, lastWith('6s84u2TUpR3wdUv4NgKA2j'))).toBe(known);
+    });
+
+    // Apple Music and ListenBrainz give "unknown" for a song they name no album for, so an earlier one does not come back
+    it.each([['no album id', undefined], ['"unknown"', 'unknown'], ['an Apple Music album', APPLE_ALBUM], ['a MusicBrainz release', RELEASE_MBID]])('leaves a track last listed with %s as it is', (_label, albumId) => {
+        expect(underLastAlbum(limited, lastWith(albumId))).toBe(limited);
     });
 });
 

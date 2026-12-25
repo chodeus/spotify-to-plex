@@ -21,6 +21,8 @@ export function openSyncState(file: string) {
 
     return {
         notDueUntil: (id: string, days: number) => notDueUntil(stored[id], days),
+        /** What each stored sync listed as missing. */
+        lastLists: () => Object.values(stored).map(({ missing }) => missing),
         /** The ids of the missing tracks the stored syncs list. */
         // From slskd: its entries are tracks for either job, while spotify holds album ids for the albums job
         missingTrackIds: () => new Set(Object.values(stored).flatMap(({ missing }) => missing.slskd.map(track => track.spotify_id))),

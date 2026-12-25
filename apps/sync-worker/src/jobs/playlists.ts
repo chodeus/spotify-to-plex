@@ -21,7 +21,7 @@ import { plexSettingsForUser, withPlexConnection } from "@spotify-to-plex/plex-h
 import { findPlaylist } from "@spotify-to-plex/plex-helpers/playlist/findPlaylist";
 import { getSettings } from "@spotify-to-plex/plex-config/functions/getSettings";
 import { findMissingTracks } from "../utils/findMissingTracks";
-import { emptyMissingLists, missingListsFor, writeMissingLists } from "../utils/missingLists";
+import { emptyMissingLists, missingListsFor, underLastAlbum, writeMissingLists } from "../utils/missingLists";
 import { PLAYLISTS_STATE_FILE, clearSyncState, openSyncState } from "../utils/syncState";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 import { ensurePlexConnection } from "@spotify-to-plex/plex-helpers/utils/ensurePlexConnection";
@@ -65,6 +65,7 @@ async function runPlaylists(force: boolean) {
 
         const syncState = openSyncState(PLAYLISTS_STATE_FILE)
         const lastMissing = syncState.missingTrackIds()
+        const lastLists = syncState.lastLists()
 
         for (let i = 0; i < toSyncPlaylists.length; i++) {
             const item = toSyncPlaylists[i];
@@ -155,7 +156,7 @@ async function runPlaylists(force: boolean) {
                 if (unsearched.length > 0)
                     console.log(`Plex or MusicBrainz did not answer for ${unsearched.length} tracks; they keep their status from the last sync`)
 
-                const missingTracks = findMissingTracks(searched, result, lastMissing, standIns)
+                const missingTracks = findMissingTracks(searched, result, lastMissing, standIns).map(track => underLastAlbum(track, lastLists))
                 if (missingTracks.length > 0)
                     console.log(`Missing ${missingTracks.length} tracks`)
 
