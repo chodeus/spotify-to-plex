@@ -1,187 +1,51 @@
 import { generateError } from '@/helpers/errors/generateError';
-import { getStorageDir } from '@spotify-to-plex/shared-utils/utils/getStorageDir';
-import { SyncTypeLogCollection, SyncLogCollection } from '@spotify-to-plex/shared-types/common/sync';
-import { readFileSync, existsSync, unlinkSync } from 'node:fs';
+import { runningParts } from '@/helpers/runningParts';
+import { STEP_NAMES } from '@/helpers/syncProblem';
+import { deleteJSON, readJSON } from '@spotify-to-plex/plex-config/utils/fileUtils';
+import type { SyncLogCollection, SyncType } from '@spotify-to-plex/shared-types/common/sync';
+import type { LidarrSyncLog } from '@spotify-to-plex/shared-types/lidarr/LidarrSyncLog';
+import type { SlskdSyncLog } from '@spotify-to-plex/shared-types/slskd/SlskdSyncLog';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
-import { join } from 'node:path';
+
+/** The first lines of a log, and how many it has. */
+type First<T> = { rows: T[]; total: number };
 
 export type GetLogsResponse = {
-    sync_type_log: SyncTypeLogCollection;
-    sync_log: SyncLogCollection;
-    lidarr_sync_log: Record<string, any>;
-    slskd_sync_log: Record<string, any>;
-    missing_files: {
-        missing_tracks_spotify: string;
-        missing_tracks_tidal: string;
-        missing_albums_spotify: string;
-        missing_albums_tidal: string;
-        missing_tracks_lidarr: string;
-        missing_albums_lidarr: string;
-        missing_tracks_slskd: string;
-        missing_albums_slskd: string;
-    };
+    /** The parts whose items may still be on their way. */
+    running: SyncType[];
+    items: SyncLogCollection;
+    lidarr: First<LidarrSyncLog>;
+    slskd: First<SlskdSyncLog>;
+};
+
+const LOG_FILES = ['sync_type_log.json', 'sync_log.json', 'lidarr_sync_log.json', 'slskd_sync_log.json'];
+const SHOWN = 100;
+
+/** Errors first, since the overview counts them, then the newest. */
+async function firstRows<T extends { start: number; status: string }>(fileName: string): Promise<First<T>> {
+    const rows = Object.values(await readJSON<Record<string, T>>(fileName) ?? {})
+        .sort((a, b) => Number(b.status === 'error') - Number(a.status === 'error') || b.start - a.start);
+
+    return { rows: rows.slice(0, SHOWN), total: rows.length };
 }
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
-    .get(
-        async (_req, res) => {
-            try {
-                const storageDir = getStorageDir();
+    .get(async (_req, res) => {
+        const running = runningParts();
+        const [items, lidarr, slskd] = await Promise.all([readJSON<SyncLogCollection>('sync_log.json'), firstRows<LidarrSyncLog>('lidarr_sync_log.json'), firstRows<SlskdSyncLog>('slskd_sync_log.json')]);
+        const response: GetLogsResponse = { running, items: { users: [], albums: [], playlists: [], lidarr: [], mqtt: [], slskd: [], ...items }, lidarr, slskd };
+        res.status(200).json(response);
+    })
+    .delete(async (_req, res) => {
+        // A run writes its result into the entry that its start made: without that it would read as never run
+        const running = runningParts();
+        if (running.length > 0)
+            return res.status(409).json({ error: `A sync is running (${running.map(type => STEP_NAMES[type]).join(', ')}). Clear the logs when it is done.` });
 
-                // Read sync_type_log.json with fallback
-                let syncTypeLog: SyncTypeLogCollection = {
-                    users: undefined,
-                    albums: undefined,
-                    playlists: undefined,
-                    lidarr: undefined,
-                    mqtt: undefined,
-                    slskd: undefined
-                };
-                const syncTypeLogPath = join(storageDir, 'sync_type_log.json');
-                if (existsSync(syncTypeLogPath)) {
-                    try {
-                        const content = readFileSync(syncTypeLogPath, 'utf8');
-                        syncTypeLog = JSON.parse(content);
-                    } catch (error) {
-                        console.error('Error parsing sync_type_log.json:', error);
-                    }
-                }
-
-                // Read sync_log.json with fallback
-                let syncLog: SyncLogCollection = {
-                    users: [],
-                    albums: [],
-                    playlists: [],
-                    lidarr: [],
-                    mqtt: [],
-                    slskd: []
-                };
-                const syncLogPath = join(storageDir, 'sync_log.json');
-                if (existsSync(syncLogPath)) {
-                    try {
-                        const content = readFileSync(syncLogPath, 'utf8');
-                        syncLog = JSON.parse(content);
-                    } catch (error) {
-                        console.error('Error parsing sync_log.json:', error);
-                    }
-                }
-
-                // Read lidarr_sync_log.json with fallback
-                let lidarrSyncLog = {};
-                const lidarrSyncLogPath = join(storageDir, 'lidarr_sync_log.json');
-                if (existsSync(lidarrSyncLogPath)) {
-                    try {
-                        const content = readFileSync(lidarrSyncLogPath, 'utf8');
-                        lidarrSyncLog = JSON.parse(content);
-                    } catch (error) {
-                        console.error('Error parsing lidarr_sync_log.json:', error);
-                    }
-                }
-
-                // Read slskd_sync_log.json with fallback
-                let slskdSyncLog = {};
-                const slskdSyncLogPath = join(storageDir, 'slskd_sync_log.json');
-                if (existsSync(slskdSyncLogPath)) {
-                    try {
-                        const content = readFileSync(slskdSyncLogPath, 'utf8');
-                        slskdSyncLog = JSON.parse(content);
-                    } catch (error) {
-                        console.error('Error parsing slskd_sync_log.json:', error);
-                    }
-                }
-
-                // Read all missing files
-                const readMissingFile = (filename: string) => {
-                    const filePath = join(storageDir, filename);
-                    if (existsSync(filePath)) {
-                        try {
-                            return readFileSync(filePath, 'utf8');
-                        } catch (error) {
-                            console.error(`Error reading ${filename}:`, error);
-
-                            return '';
-                        }
-                    }
-
-                    return '';
-                };
-
-                const readMissingJsonFile = (filename: string) => {
-                    const filePath = join(storageDir, filename);
-                    if (existsSync(filePath)) {
-                        try {
-                            const content = readFileSync(filePath, 'utf8');
-
-                            return JSON.stringify(JSON.parse(content), null, 2);
-                        } catch (error) {
-                            console.error(`Error reading ${filename}:`, error);
-
-                            return '';
-                        }
-                    }
-
-                    return '';
-                };
-
-                const response: GetLogsResponse = {
-                    sync_type_log: syncTypeLog,
-                    sync_log: syncLog,
-                    lidarr_sync_log: lidarrSyncLog,
-                    slskd_sync_log: slskdSyncLog,
-                    missing_files: {
-                        missing_tracks_spotify: readMissingFile('missing_tracks_spotify.txt'),
-                        missing_tracks_tidal: readMissingFile('missing_tracks_tidal.txt'),
-                        missing_albums_spotify: readMissingFile('missing_albums_spotify.txt'),
-                        missing_albums_tidal: readMissingFile('missing_albums_tidal.txt'),
-                        missing_tracks_lidarr: readMissingJsonFile('missing_tracks_lidarr.json'),
-                        missing_albums_lidarr: readMissingJsonFile('missing_albums_lidarr.json'),
-                        missing_tracks_slskd: readMissingJsonFile('missing_tracks_slskd.json'),
-                        missing_albums_slskd: readMissingJsonFile('missing_albums_slskd.json'),
-                    }
-                };
-
-                res.status(200).json(response);
-            } catch (error) {
-                console.error('Error fetching logs:', error);
-                res.status(500).json({ error: 'Failed to fetch logs' });
-            }
-        })
-    .delete(
-        async (_req, res) => {
-            try {
-                const storageDir = getStorageDir();
-                const syncTypeLogPath = join(storageDir, 'sync_type_log.json');
-                const syncLogPath = join(storageDir, 'sync_log.json');
-                const lidarrSyncLogPath = join(storageDir, 'lidarr_sync_log.json');
-                const slskdSyncLogPath = join(storageDir, 'slskd_sync_log.json');
-
-                // Delete sync_type_log.json if it exists
-                if (existsSync(syncTypeLogPath)) {
-                    unlinkSync(syncTypeLogPath);
-                }
-
-                // Delete sync_log.json if it exists
-                if (existsSync(syncLogPath)) {
-                    unlinkSync(syncLogPath);
-                }
-
-                // Delete lidarr_sync_log.json if it exists
-                if (existsSync(lidarrSyncLogPath)) {
-                    unlinkSync(lidarrSyncLogPath);
-                }
-
-                // Delete slskd_sync_log.json if it exists
-                if (existsSync(slskdSyncLogPath)) {
-                    unlinkSync(slskdSyncLogPath);
-                }
-
-                res.status(200).json({ message: 'Logs cleared successfully' });
-            } catch (error) {
-                console.error('Error clearing logs:', error);
-                res.status(500).json({ error: 'Failed to clear logs' });
-            }
-        })
+        await Promise.all(LOG_FILES.map(fileName => deleteJSON(fileName)));
+        res.status(200).json({ message: 'Logs cleared' });
+    });
 
 export default router.handler({
     onError: (err: unknown, req: NextApiRequest, res: NextApiResponse) => {

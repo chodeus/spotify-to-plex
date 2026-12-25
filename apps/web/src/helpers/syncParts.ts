@@ -49,6 +49,9 @@ export function partStatus({ ready, running, run, problem }: SyncPart, now: Date
     return problem ? { kind: 'error', text: capitalised(time), detail: problem } : { kind: 'ok', text: capitalised(time) };
 }
 
+/** What to say of a playlist whose source lists only its first tracks. */
+export const firstTracksOnly = (count: number) => `First ${count} tracks only. Apple's public page does not list the rest.`;
+
 /** The last sync of each item, the failed ones first, then the newest. */
 export function latestResults(items: SavedItem[], lastSyncs: Record<string, LastSync>, now: Date) {
     return items
@@ -59,7 +62,7 @@ export function latestResults(items: SavedItem[], lastSyncs: Record<string, Last
             if (kind === 'off' || !time)
                 return [];
 
-            const cut = kind === 'warning' ? `First ${last?.first_tracks} tracks only. Apple's public page does not list the rest.` : undefined;
+            const cut = last?.first_tracks ? firstTracksOnly(last.first_tracks) : undefined;
             const [day = '', clock] = when(time, now).split(', ');
 
             return [{ item, kind, note: kind === 'error' ? last?.error : cut, time, when: day === 'today' ? clock : capitalised(day) }];

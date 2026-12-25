@@ -1,474 +1,123 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
-import { Alert, Box, Button, Chip, CircularProgress, Paper, Tab, Tabs, TextField, Tooltip, Typography } from "@mui/material";
+import { itemRow, lidarrRow, type LogRowData, partRow, slskdRow } from "@/helpers/logRows";
+import { cardSource } from "@/helpers/playlistCard";
+import { STEP_NAMES } from "@/helpers/syncProblem";
+import { usePolled } from "@/hooks/usePolled";
+import type { GetLogsResponse } from "@/pages/api/logs";
+import type { SyncPartsResponse } from "@/pages/api/sync/parts";
+import type { SyncType } from "@spotify-to-plex/shared-types/common/sync";
+import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
+import { DeleteOutlined } from "@mui/icons-material";
+import { Alert, AlertTitle, Box, Button, CircularProgress, Paper, Typography } from "@mui/material";
 import axios from "axios";
-import { useCallback, useEffect, useState } from "react";
-import { GetLogsResponse } from "../../pages/api/logs";
-import { SyncType } from "@spotify-to-plex/shared-types/common/sync";
-import BMoment from "./BMoment";
-import { OpenInNew } from "@mui/icons-material";
-import { Link } from "@mui/material";
-import { harmonyImportUrl } from "@spotify-to-plex/shared-utils/musicbrainz/importLinks";
+import Link from "next/link";
+import { useRouter } from "next/router";
+import { enqueueSnackbar } from "notistack";
+import { useCallback } from "react";
+import BackLink from "./BackLink";
+import { confirm } from "./ConfirmProvider/ConfirmProvider";
+import LogRow from "./LogRow";
+import MissingLists from "./MissingLists";
 
-type TabPanelProps = {
-    readonly children?: React.ReactNode;
-    readonly index: number;
-    readonly value: number;
-}
+const TYPES = Object.keys(STEP_NAMES) as SyncType[];
+const TABS = [['overview', 'Overview'], ...Object.entries(STEP_NAMES), ['missing', 'Lists of missing music']] as const;
 
-function TabPanel(props: TabPanelProps) {
-    const { children, value, index, ...other } = props;
+/** The lines of one tab, and how many its log has; none before the answer that it needs. */
+function rowsOf(tab: string, logs?: GetLogsResponse, parts?: SyncPartsResponse): { rows?: LogRowData[]; total?: number } {
+    if (tab === 'overview')
+        return { rows: parts && TYPES.map(type => partRow(type, parts[type], new Date())) };
 
-    return (
-        <div
-            role="tabpanel"
-            hidden={value !== index}
-            id={`logs-tabpanel-${index}`}
-            aria-labelledby={`logs-tab-${index}`}
-            {...other}
-        >
-            {value === index && <Box sx={{ p: 3 }}>{children}</Box>}
-        </div>
-    );
-}
+    if (!logs || tab === 'missing')
+        return {};
 
-function formatDuration(ms: number) {
-    const seconds = Math.floor(ms / 1000);
-    const minutes = Math.floor(seconds / 60);
-    const hours = Math.floor(minutes / 60);
-
-    if (hours > 0) {
-        return `${hours}h ${minutes % 60}m`;
-    } else if (minutes > 0) {
-        return `${minutes}m ${seconds % 60}s`;
+    const { running, items, lidarr, slskd } = logs;
+    switch (tab) {
+        case 'lidarr': return { rows: lidarr.rows.map(log => lidarrRow(log)), total: lidarr.total };
+        case 'slskd': return { rows: slskd.rows.map(log => slskdRow(log)), total: slskd.total };
+        default: return { rows: items[tab as SyncType].map(log => itemRow(log, running.includes(tab as SyncType))) };
     }
-
-    return `${seconds}s`;
 }
 
-type LogTimingProps = {
-    readonly start?: number;
-    readonly duration: number | null;
+type LogRowsProps = {
+    readonly tab: string
+    readonly rows: LogRowData[]
+    readonly total: number
+    readonly items?: SavedItem[]
 }
 
-function LogTiming(props: LogTimingProps) {
-    const { start, duration } = props;
+function LogRows({ tab, rows, total, items }: LogRowsProps) {
+    const sourceOf = (id: string) => {
+        const item = tab === 'playlists' || tab === 'albums' ? items?.find(saved => saved.id === id) : undefined;
+        const source = item && cardSource(item);
+
+        return source === 'plex' ? undefined : source;
+    };
+
+    if (rows.length === 0)
+        return <Alert severity="info"><AlertTitle>No logs</AlertTitle>They show here when a sync has something to report.</Alert>;
 
     return (
         <>
-            {start ? <Typography
-                variant="body2"
-                sx={{
-                    color: "text.secondary",
-                    whiteSpace: 'nowrap'
-                }}>
-                <BMoment date={start} format="D MMM HH:mm" />
-            </Typography> : null}
-            {duration !== null && (
-                <Typography
-                    variant="body2"
-                    sx={{
-                        color: "text.secondary",
-                        whiteSpace: 'nowrap',
-                        minWidth: '60px',
-                        textAlign: 'right'
-                    }}>
-                    {formatDuration(duration)}
-                </Typography>
-            )}
+            {total > rows.length && <Typography sx={{ mb: 2.5, color: 'text.secondary' }}>{rows.length} of {total}: errors first, then the latest.</Typography>}
+            <Paper variant="outlined" component="ul" sx={{ m: 0, p: 0, listStyle: 'none', '& > li:first-of-type': { borderTop: 0 } }}>
+                {rows.map(row => <LogRow key={row.id} row={row} source={sourceOf(row.id)} />)}
+            </Paper>
         </>
     );
 }
 
+/** What the last syncs did, in a tab for each part. */
 export default function Logs() {
-    const [loading, setLoading] = useState(true);
-    const [data, setData] = useState<GetLogsResponse | null>(null);
-    const [tabValue, setTabValue] = useState(0);
-    const [clearing, setClearing] = useState(false);
+    const { data: logs, failed: noLogs, reload: reloadLogs } = usePolled<GetLogsResponse>('/api/logs');
+    const { data: parts, failed: noParts, reload: reloadParts } = usePolled<SyncPartsResponse>('/api/sync/parts');
+    const { data: items } = usePolled<SavedItem[]>('/api/saved-items');
+    // In the address, so that a tab can be linked to and the browser's back button works
+    const { show } = useRouter().query;
+    const tab = TABS.find(([name]) => name === show)?.[0] ?? 'overview';
+    const failed = tab === 'overview' ? noParts : noLogs;
+    const { rows, total = 0 } = rowsOf(tab, logs, parts);
 
-    const fetchLogs = useCallback(async () => {
-        setLoading(true);
-        await errorBoundary(async () => {
-            const result = await axios.get<GetLogsResponse>('/api/logs');
-            setData(result.data);
-        });
-        // errorBoundary catches a failed request: this runs after one too
-        setLoading(false);
-    }, []);
-
-    useEffect(() => {
-        fetchLogs();
-    }, [fetchLogs]);
-
-    const handleTabChange = useCallback((_event: React.SyntheticEvent, newValue: number) => {
-        setTabValue(newValue);
-    }, []);
-
-    const handleClearLogs = useCallback(async () => {
-        // eslint-disable-next-line no-alert
-        if (!confirm('Are you sure you want to clear all logs? This action cannot be undone.')) {
-            return;
-        }
-
-        setClearing(true);
-        await errorBoundary(async () => {
+    const onReload = useCallback(() => {
+        reloadLogs();
+        reloadParts();
+    }, [reloadLogs, reloadParts]);
+    const onClear = useCallback(() => {
+        errorBoundary(async () => {
+            await confirm({ title: 'Clear all logs?', content: 'What the last syncs did is no longer shown. Your playlists and the lists of missing music stay.', confirmationText: 'Clear logs' });
             await axios.delete('/api/logs');
-            await fetchLogs();
+            enqueueSnackbar('Logs cleared');
+            onReload();
         });
-        setClearing(false);
-    }, [fetchLogs]);
-
-    const onClearLogsClick = useCallback(() => {
-        errorBoundary(handleClearLogs);
-    }, [handleClearLogs]);
-
-    const getSyncTypeTitle = (type: SyncType) => {
-        const titles: Record<SyncType, string> = {
-            users: 'Users',
-            albums: 'Albums',
-            playlists: 'Playlists',
-            lidarr: 'Lidarr',
-            slskd: 'SLSKD',
-            mqtt: 'MQTT'
-        };
-
-        return titles[type];
-    };
-
-    const renderOverview = () => {
-        if (!data) return null;
-
-        const syncTypes: SyncType[] = ['users', 'albums', 'playlists', 'lidarr', 'slskd', 'mqtt'];
-
-        return (
-            <Box sx={{ mb: 3 }}>
-                <Typography variant="h6" sx={{ mb: 2 }}>Sync Overview</Typography>
-                <Box sx={{ display: 'grid', gap: 2 }}>
-                    {syncTypes.map(type => {
-                        const typeLog = data.sync_type_log[type];
-                        const duration = typeLog?.end && typeLog?.start ? typeLog.end - typeLog.start : null;
-
-                        return (
-                            <Paper key={type} elevation={0} sx={{ p: 2, bgcolor: 'action.hover' }}>
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <Typography variant="body1" sx={{ fontWeight: "medium" }}>
-                                        {getSyncTypeTitle(type)}
-                                    </Typography>
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        {typeLog ? (
-                                            <>
-                                                {duration !== null && (
-                                                    <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                                        {formatDuration(duration)}
-                                                    </Typography>
-                                                )}
-                                                <Chip label={typeLog.status} color={typeLog.status==='success' ? 'success' : typeLog.status==='error' ? 'error' : 'default'} size="small" />
-                                                {typeLog.start ? <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                                    <BMoment date={typeLog.start} format="D MMM HH:mm" />
-                                                </Typography> : null}
-                                            </>
-                                        ) : (
-                                            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-                                                Never run
-                                            </Typography>
-                                        )}
-                                    </Box>
-                                </Box>
-                                {typeLog?.error ? <Typography variant="body2" color="error" sx={{ mt: 1 }}>
-                                    {typeLog.error}
-                                </Typography> : null}
-                            </Paper>
-                        );
-                    })}
-                </Box>
-            </Box>
-        );
-    };
-
-    const renderSyncTypeLogs = (type: SyncType) => {
-        if (!data) return null;
-
-        const logs = data.sync_log[type];
-
-        if (!logs || logs.length === 0) {
-            return (
-                <Alert severity="info">
-                    No {getSyncTypeTitle(type)} sync logs found. Logs will appear here after the first sync.
-                </Alert>
-            );
-        }
-
-        return (
-            <Box>
-                {logs.map((log) => {
-                    const duration = log.end && log.start ? log.end - log.start : null;
-                    const hasError = Boolean(log.error);
-
-                    return (
-                        <Box
-                            key={log.id}
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                py: 0.75,
-                                px: 1.5,
-                                bgcolor: hasError ? 'error.lighter' : 'action.hover',
-                                borderRadius: 1,
-                                mb: 0.5
-                            }}
-                        >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, minWidth: 0 }}>
-                                <Typography variant="body2" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                                    {log.title}
-                                </Typography>
-                                <LogTiming start={log.start} duration={duration} />
-                                {hasError && log.error ? (
-                                    <Tooltip title={log.error} arrow>
-                                        <Chip label="Error" color="error" size="small" sx={{ minWidth: '75px', cursor: 'help' }} />
-                                    </Tooltip>
-                                ) : (
-                                    <Tooltip title={log.first_tracks ? `Only the first ${log.first_tracks} tracks: the source's public page does not list the rest` : ''} arrow>
-                                        <Chip label={log.first_tracks ? `First ${log.first_tracks}` : 'Success'} color={log.first_tracks ? 'warning' : 'success'} size="small" sx={{ minWidth: '75px' }} />
-                                    </Tooltip>
-                                )}
-                            </Box>
-                        </Box>
-                    );
-                })}
-            </Box>
-        );
-    };
-
-    const renderLidarrDetailLogs = () => {
-        if (!data?.lidarr_sync_log || Object.keys(data.lidarr_sync_log).length === 0) {
-            return (
-                <Alert severity="info">
-                    No Lidarr synchronization detail logs found. Logs will appear here after albums are sent to Lidarr.
-                </Alert>
-            );
-        }
-
-        const lidarrEntries = Object.entries(data.lidarr_sync_log)
-            .map(([id, log]: [string, any]) => ({ id, ...log }))
-            .sort((a, b) => (b.start || 0) - (a.start || 0))
-            .slice(0, 100);
-
-        return (
-            <Box>
-                {lidarrEntries.map((log) => {
-                    const duration = log.end && log.start ? log.end - log.start : null;
-                    const hasError = log.status === 'error';
-
-                    return (
-                        <Box
-                            key={log.id}
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                py: 0.75,
-                                px: 1.5,
-                                bgcolor: hasError ? 'error.lighter' : 'action.hover',
-                                borderRadius: 1,
-                                mb: 0.5
-                            }}
-                        >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, minWidth: 0 }}>
-                                <Typography variant="body2" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                                    {log.artist_name} - {log.album_name}
-                                </Typography>
-                                {/* Not found before MusicBrainz gave a release group: nothing to map it to */}
-                                {log.status === 'not_found' && !log.musicbrainz_album_id && !!harmonyImportUrl(log.spotify_album_id) && (
-                                    <Tooltip title="Import this album into MusicBrainz with Harmony" arrow>
-                                        <Link href={harmonyImportUrl(log.spotify_album_id)} target="_blank" rel="noopener noreferrer" sx={{ display: 'flex' }}>
-                                            <OpenInNew fontSize="small" />
-                                        </Link>
-                                    </Tooltip>
-                                )}
-                                <LogTiming start={log.start} duration={duration} />
-                                {hasError && log.error ? (
-                                    <Tooltip title={log.error} arrow>
-                                        <Chip label={log.status} color="error" size="small" sx={{ minWidth: '85px', cursor: 'help' }} />
-                                    </Tooltip>
-                                ) : (
-                                    <Chip label={log.status} color={log.status==='success' ? 'success' : log.status==='error' ? 'error' : 'warning'} size="small" sx={{ minWidth: '85px' }} />
-                                )}
-                            </Box>
-                        </Box>
-                    );
-                })}
-            </Box>
-        );
-    };
-
-    const renderSlskdDetailLogs = () => {
-        if (!data?.slskd_sync_log || Object.keys(data.slskd_sync_log).length === 0) {
-            return (
-                <Alert severity="info">
-                    No SLSKD synchronization detail logs found. Logs will appear here after tracks are sent to SLSKD.
-                </Alert>
-            );
-        }
-
-        const slskdEntries = Object.entries(data.slskd_sync_log)
-            .map(([id, log]: [string, any]) => ({ id, ...log }))
-            .sort((a, b) => (b.start || 0) - (a.start || 0))
-            .slice(0, 100);
-
-        return (
-            <Box>
-                {slskdEntries.map((log) => {
-                    const duration = log.end && log.start ? log.end - log.start : null;
-                    const hasError = log.status === 'error';
-                    const notFound = log.status === 'not_found';
-                    const isQueued = log.status === 'queued';
-
-                    return (
-                        <Box
-                            key={log.id}
-                            sx={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                py: 0.75,
-                                px: 1.5,
-                                bgcolor: hasError ? 'error.lighter' : 'action.hover',
-                                borderRadius: 1,
-                                mb: 0.5
-                            }}
-                        >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flex: 1, minWidth: 0 }}>
-                                <Typography variant="body2" sx={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
-                                    {log.artist_name} - {log.track_name}
-                                </Typography>
-                                <LogTiming start={log.start} duration={duration} />
-                                {hasError && log.error ? (
-                                    <Tooltip title={log.error} arrow>
-                                        <Chip label={log.status} color="error" size="small" sx={{ minWidth: '85px', cursor: 'help' }} />
-                                    </Tooltip>
-                                ) : (
-                                    <Chip label={log.status} color={log.status==='success' || isQueued ? 'success' : notFound ? 'warning' : 'error'} size="small" sx={{ minWidth: '85px' }} />
-                                )}
-                            </Box>
-                        </Box>
-                    );
-                })}
-            </Box>
-        );
-    };
-
-    const renderOutput = () => {
-        if (!data) return null;
-
-        const outputFiles = [
-            { title: 'Missing Tracks - Spotify', content: data.missing_files.missing_tracks_spotify },
-            { title: 'Missing Tracks - Tidal', content: data.missing_files.missing_tracks_tidal },
-            { title: 'Missing Albums - Spotify', content: data.missing_files.missing_albums_spotify },
-            { title: 'Missing Albums - Tidal', content: data.missing_files.missing_albums_tidal },
-            { title: 'Missing Tracks - Lidarr (JSON)', content: data.missing_files.missing_tracks_lidarr },
-            { title: 'Missing Albums - Lidarr (JSON)', content: data.missing_files.missing_albums_lidarr },
-            { title: 'Missing Tracks - SLSKD (JSON)', content: data.missing_files.missing_tracks_slskd },
-            { title: 'Missing Albums - SLSKD (JSON)', content: data.missing_files.missing_albums_slskd }
-        ];
-
-        return (
-            <Box sx={{ display: 'grid', gap: 3 }}>
-                {outputFiles.map(file => {
-                    const hasContent = file.content && file.content.trim() !== '' && file.content !== '[]';
-
-                    return (
-                        <Box key={file.title}>
-                            <Typography variant="h6" sx={{ mb: 1 }}>{file.title}</Typography>
-                            {hasContent ? (
-                                <TextField
-                                    multiline
-                                    fullWidth
-                                    value={file.content}
-                                    variant="outlined"
-                                    minRows={5}
-                                    maxRows={15}
-                                    sx={{
-                                        '& .MuiOutlinedInput-root': {
-                                            backgroundColor: 'action.hover',
-                                            fontFamily: 'monospace',
-                                            fontSize: '0.85rem'
-                                        }
-                                    }}
-                                />
-                            ) : (
-                                <Alert severity="info">
-                                    No data found for {file.title.toLowerCase()}.
-                                </Alert>
-                            )}
-                        </Box>
-                    );
-                })}
-            </Box>
-        );
-    };
-
-    if (loading) {
-        return (
-            <Paper sx={{ p: 4 }}>
-                <Box sx={{ textAlign: "center" }}>
-                    <CircularProgress />
-                </Box>
-            </Paper>
-        );
-    }
-
-    // Determine which tabs to show based on available logs
-    const tabs: { label: string; type: SyncType | 'overview' | 'output' }[] = [
-        { label: 'Overview', type: 'overview' }
-    ];
-
-    if (data?.sync_log.users && data.sync_log.users.length > 0)
-        tabs.push({ label: 'Users', type: 'users' });
-
-    if (data?.sync_log.albums && data.sync_log.albums.length > 0)
-        tabs.push({ label: 'Albums', type: 'albums' });
-
-    if (data?.sync_log.playlists && data.sync_log.playlists.length > 0)
-        tabs.push({ label: 'Playlists', type: 'playlists' });
-
-    if (data?.lidarr_sync_log && Object.keys(data.lidarr_sync_log).length > 0)
-        tabs.push({ label: 'Lidarr', type: 'lidarr' });
-
-    if (data?.slskd_sync_log && Object.keys(data.slskd_sync_log).length > 0)
-        tabs.push({ label: 'SLSKD', type: 'slskd' });
-
-    if (data?.sync_log.mqtt && data.sync_log.mqtt.length > 0)
-        tabs.push({ label: 'MQTT', type: 'mqtt' });
-
-    tabs.push({ label: 'Output', type: 'output' });
+    }, [onReload]);
 
     return (
-        <Paper sx={{ width: '100%' }}>
-            <Box sx={{ borderBottom: 1, borderColor: 'divider', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Tabs value={tabValue} onChange={handleTabChange} aria-label="logs tabs">
-                    {tabs.map((tab, index) => (
-                        <Tab key={tab.type} label={tab.label} id={`logs-tab-${index}`} />
-                    ))}
-                </Tabs>
-                <Box sx={{ pr: 2 }}>
-                    <Button variant="outlined" color="error" size="small" onClick={onClearLogsClick} disabled={clearing}>
-                        {clearing ? 'Clearing...' : 'Clear Logs'}
-                    </Button>
-                </Box>
+        <>
+            <BackLink href="/sync">Sync</BackLink>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, mb: 1.5 }}>
+                <Typography variant="h1">Logs</Typography>
+                <Button startIcon={<DeleteOutlined />} onClick={onClear}>Clear logs</Button>
             </Box>
-
-            {tabs.map((tab, index) => (
-                <TabPanel key={tab.type} value={tabValue} index={index}>
-                    {tab.type === 'overview' && renderOverview()}
-                    {tab.type === 'users' && renderSyncTypeLogs('users')}
-                    {tab.type === 'albums' && renderSyncTypeLogs('albums')}
-                    {tab.type === 'playlists' && renderSyncTypeLogs('playlists')}
-                    {tab.type === 'lidarr' && renderLidarrDetailLogs()}
-                    {tab.type === 'slskd' && renderSlskdDetailLogs()}
-                    {tab.type === 'mqtt' && renderSyncTypeLogs('mqtt')}
-                    {tab.type === 'output' && renderOutput()}
-                </TabPanel>
-            ))}
-        </Paper>
+            <Box component="nav" aria-label="Logs" sx={{ display: 'flex', flexWrap: { md: 'wrap' }, overflowX: 'auto', mb: 3, borderBottom: 1, borderColor: 'divider' }}>
+                {TABS.map(([name, label]) => (
+                    <Box
+                        component={Link}
+                        key={name}
+                        href={name === 'overview' ? '/sync/logs' : `/sync/logs?show=${name}`}
+                        shallow
+                        scroll={false}
+                        aria-current={name === tab ? 'page' : undefined}
+                        sx={{ flex: 'none', display: 'flex', alignItems: 'center', minHeight: 44, px: 1.75, color: name === tab ? 'primary.main' : 'text.secondary', textDecoration: 'none', borderBottom: 3, borderColor: name === tab ? 'primary.main' : 'transparent' }}
+                    >
+                        {label}
+                    </Box>
+                ))}
+            </Box>
+            {tab === 'missing' && <MissingLists />}
+            {tab !== 'missing' && !!failed && <Alert severity="error" sx={{ mb: 2.5 }} action={<Button color="inherit" size="small" onClick={onReload}>Try again</Button>}>
+                The logs could not be read
+            </Alert>}
+            {tab !== 'missing' && !rows && !failed && <CircularProgress sx={{ display: 'block', mx: 'auto', my: 3 }} />}
+            {!!rows && <LogRows tab={tab} rows={rows} total={total} items={items} />}
+        </>
     );
 }

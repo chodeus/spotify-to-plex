@@ -1,4 +1,5 @@
 import { generateError } from '@/helpers/errors/generateError';
+import { runningParts } from '@/helpers/runningParts';
 import { partProblem, sendProblem } from '@/helpers/syncProblem';
 import { getLidarrSettings } from '@spotify-to-plex/plex-config/functions/getLidarrSettings';
 import { getSlskdSettings } from '@spotify-to-plex/plex-config/functions/getSlskdSettings';
@@ -9,7 +10,6 @@ import type { SlskdSyncLog } from '@spotify-to-plex/shared-types/slskd/SlskdSync
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import type { SpotifyCredentials } from '@spotify-to-plex/shared-types/spotify/SpotifyCredentials';
 import { addsRecentlyPlayed } from '@spotify-to-plex/shared-utils/spotify/addsRecentlyPlayed';
-import { isSyncRunning } from '@spotify-to-plex/shared-utils/utils/syncLock';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
 
@@ -28,8 +28,7 @@ const router = createRouter<NextApiRequest, NextApiResponse<SyncPartsResponse>>(
             slskd: slskd.enabled && !!process.env.SLSKD_API_KEY,
             mqtt: !!process.env.MQTT_BROKER_URL
         };
-        // The lock tells, not the log, where a killed run stays "running". Asked before the log is read: that has the result of a run that ends in between
-        const running = Object.fromEntries(Object.keys(ready).map(type => [type, isSyncRunning(type)]));
+        const running = runningParts();
         const [runs, logs, savedItems, lidarrLog, slskdLog] = await Promise.all([
             readJSON<SyncTypeLogCollection>('sync_type_log.json'),
             readJSON<SyncLogCollection>('sync_log.json'),
@@ -37,7 +36,7 @@ const router = createRouter<NextApiRequest, NextApiResponse<SyncPartsResponse>>(
             readJSON<Record<string, LidarrSyncLog>>('lidarr_sync_log.json'),
             readJSON<Record<string, SlskdSyncLog>>('slskd_sync_log.json')
         ]);
-        const part = (type: SyncType, problem?: string, auto = true): SyncPart => ({ ready: ready[type], auto, running: !!running[type], run: runs?.[type], problem });
+        const part = (type: SyncType, problem?: string, auto = true): SyncPart => ({ ready: ready[type], auto, running: running.includes(type), run: runs?.[type], problem });
         const itemsPart = (type: 'users' | 'albums' | 'playlists' | 'mqtt') => part(type, partProblem(type, logs, savedItems ?? []));
 
         res.status(200).json({

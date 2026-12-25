@@ -1,18 +1,19 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { SyncStatus, SyncTypeLog } from '@spotify-to-plex/shared-types/common/sync';
+import type { SyncTypeLog } from '@spotify-to-plex/shared-types/common/sync';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { runExclusive } from '@spotify-to-plex/shared-utils/utils/syncLock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { latestResults, partAbout, partStatus, SYNC_PARTS } from '../../../web/src/helpers/syncParts';
 
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
+vi.mock('@/helpers/runningParts', async () => import('../../../web/src/helpers/runningParts'));
 vi.mock('@/helpers/syncProblem', async () => import('../../../web/src/helpers/syncProblem'));
 
 const NOW = new Date(2026, 11, 24, 10, 30);
 const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();
-const log = (status: SyncStatus, rest: Partial<SyncTypeLog> = {}): SyncTypeLog => ({ type: 'users', start: at(24, 3, 0), status, ...rest });
+const log = (status: SyncTypeLog['status'], rest: Partial<SyncTypeLog> = {}): SyncTypeLog => ({ type: 'users', start: at(24, 3, 0), status, ...rest });
 const status = (run?: SyncTypeLog, running = false, ready = true) => partStatus({ ready, auto: true, running, run }, NOW);
 
 describe('the status of a part', () => {

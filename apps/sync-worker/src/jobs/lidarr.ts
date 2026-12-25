@@ -219,7 +219,7 @@ async function runLidarr() {
                     updateUnmappedAlbums(list => (unavailable ? list : recordUnmapped(list, album)));
 
                     albumLog.status = unavailable ? 'error' : 'not_found';
-                    albumLog.error = unavailable ? 'MusicBrainz unavailable, retrying next sync' : 'No MusicBrainz mapping found';
+                    albumLog.error = unavailable ? 'MusicBrainz unavailable, retrying next sync' : 'No MusicBrainz entry found';
                     albumLog.end = Date.now();
                     errorCount += unavailable ? 1 : 0;
                     notFoundCount += unavailable ? 0 : 1;
