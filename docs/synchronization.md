@@ -46,7 +46,7 @@ During synchronization, the app performs the same steps you would do manually:
 4. Update the existing playlist (or create a new one)
 
 {: .important }
-The sync does **not** remember any alternative selections you made during manual matching. It will use the default best matches.
+The sync uses the songs you picked or matched by hand on the playlist's page. For every other song it takes the best match.
 
 ---
 

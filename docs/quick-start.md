@@ -17,11 +17,11 @@ Get up and running with Playlists to Plex in just a few steps.
 
 3. **Add a playlist** by pasting its Spotify, ListenBrainz or Apple Music link
 
-4. **Let it match** - the app will automatically find matching songs in your Plex library
+4. **Open the playlist** - the app finds the matching songs in your Plex library
 
-5. **Review matches** - see which songs were found and how they were matched
+5. **Review the matches** - pick the right version when more than one matched, and match a missing song by hand
 
-6. **Create/Update playlist** - sync the matched songs to a Plex playlist
+6. **Click Create in Plex** - or **Update in Plex** later - to send the matched songs to a Plex playlist
 
 ---
 

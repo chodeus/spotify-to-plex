@@ -21,7 +21,7 @@ export async function trackToAnalyze(id: string, fromSpotify: (id: string) => Pr
         return handed;
 
     if (isMusicBrainzId(id) || isAppleMusicId(id))
-        throw new Error('Only a Spotify track can be looked up by its id. A track from another source is analyzed from its playlist page, with the "Song not found" icon on its row.');
+        throw new Error('Only a Spotify track can be looked up by its id. A track from another source is analyzed from its playlist page, with "See why" on its row.');
 
     return fromSpotify(id);
 }
