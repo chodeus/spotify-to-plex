@@ -1,13 +1,10 @@
-import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { cardOrigin, cardSource, cardStatus, type LastSync } from "@/helpers/playlistCard";
+import { removeItem } from "@/helpers/removeItem";
 import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 import { DeleteOutlined, MoreHoriz, QueueMusic, Tune } from "@mui/icons-material";
 import { Box, Checkbox, IconButton, ListItemIcon, Menu, MenuItem, Typography } from "@mui/material";
-import axios from "axios";
 import Link from "next/link";
-import { enqueueSnackbar } from "notistack";
 import { type MouseEvent, useCallback, useState } from "react";
-import { confirm } from "./ConfirmProvider/ConfirmProvider";
 import Cover from "./Cover";
 import SourceLogo from "./SourceLogo";
 import StatusLine from "./StatusLine";
@@ -47,17 +44,8 @@ export default function PlaylistCard(props: Props) {
 
     const onRemoveClick = useCallback(() => {
         setMenu(null);
-        errorBoundary(async () => {
-            await confirm({
-                title: `Remove “${title}”?`,
-                content: `${item.sync ? 'It stops syncing. ' : ''}What is in Plex stays.`,
-                confirmationText: 'Remove'
-            });
-            await axios.delete('/api/saved-items', { params: { id } });
-            enqueueSnackbar(`Removed ${title}`);
-            onRemoved();
-        });
-    }, [id, item.sync, onRemoved, title]);
+        removeItem(item, onRemoved);
+    }, [item, onRemoved]);
 
     const border = status?.kind === 'error' ? '#7a3b36' : 'divider';
 

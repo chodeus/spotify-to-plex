@@ -3,21 +3,21 @@ import { useCallback, useState } from "react";
 import Details from "../Details";
 import DialogHeading from "../DialogHeading";
 
-type Problem = { message: string; stack?: string };
+type Problem = { message: string; details?: string };
 
-export let showError: (message: string, stack?: string) => void;
+export let showError: (message: string, details?: string) => void;
 
 /** The window that says what went wrong, for every showError. */
 export default function ErrorProvider() {
     const [problem, setProblem] = useState<Problem>();
     const onClose = useCallback(() => setProblem(undefined), []);
 
-    showError = (message, stack) => setProblem({ message, stack });
+    showError = (message, details) => setProblem({ message, details });
 
     if (!problem)
         return null;
 
-    const { message, stack } = problem;
+    const { message, details } = problem;
 
     return (
         <Dialog open fullWidth onClose={onClose}>
@@ -28,9 +28,9 @@ export default function ErrorProvider() {
                 <Typography sx={{ mb: 2 }}>
                     {message}
                 </Typography>
-                {!!stack && stack !== message &&
+                {!!details && details !== message &&
                     <Details summary="Technical details">
-                        <Box component="pre" sx={{ m: 0, mt: 1, color: 'text.secondary', fontSize: 14, whiteSpace: 'pre-wrap' }}>{stack}</Box>
+                        <Box component="pre" sx={{ m: 0, mt: 1, color: 'text.secondary', fontSize: 14, whiteSpace: 'pre-wrap' }}>{details}</Box>
                     </Details>
                 }
             </DialogContent>

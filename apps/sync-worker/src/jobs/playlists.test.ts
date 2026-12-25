@@ -312,7 +312,7 @@ describe('syncPlaylists with a ListenBrainz playlist', () => {
         await syncPlaylists(false);
 
         const log = JSON.parse(read('sync_log.json')).playlists.find((item: { id: string }) => item.id === LB);
-        expect(log.error).toBe(`Something went wrong while syncing: ListenBrainz could not be read for playlist ${LB}: HTTP 503`);
+        expect(log.error).toBe(`ListenBrainz could not be read for playlist ${LB}: HTTP 503`);
         expect(vi.mocked(putPlexPlaylist).mock.calls.map(call => call[1])).toEqual(['p1']);
         expect(readState()[LB]).toEqual(last);
         expect(JSON.parse(read('missing_tracks_slskd.json')).map((track: { spotify_id: string }) => track.spotify_id)).toEqual([RECORDING, sp('gone')]);

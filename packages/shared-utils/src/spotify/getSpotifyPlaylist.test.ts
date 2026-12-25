@@ -140,13 +140,13 @@ describe('getSpotifyPlaylist', () => {
         throw new Error(`the SDK accepted status ${status}`);
     }
 
-    it('logs a 404, which Spotify gives its own mixes, as one plain line with no error, and returns null', async () => {
+    it('logs a 404, which Spotify gives its own mixes, as one plain line with no error, and tells it apart', async () => {
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
         const error = vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });
 
         const playlist = await getSpotifyPlaylist(refusingApi(await sdkError(404)), '37i9dQZF1EIfpZraphE7Ba', false);
 
-        expect(playlist).toBeNull();
+        expect(playlist).toBe('not-found');
         expect(error).not.toHaveBeenCalled();
         expect(log).toHaveBeenCalledExactlyOnceWith('Playlist 37i9dQZF1EIfpZraphE7Ba is not available through the Spotify API (404); falling back to SpotifyScraper if it is configured');
     });

@@ -66,7 +66,7 @@ async function addRecentlyPlayed({ id, label }: SpotifyUser, savedItems: ReturnT
         } catch (e: unknown) {
             const reason = e instanceof Error ? e.message : String(e);
             console.error(`Could not add ${uri}, played by ${id}: ${reason}`);
-            unread.push(reason);
+            unread.push(`${uri.replace(/^spotify:(album|playlist):/, 'https://open.spotify.com/$1/')}: ${reason}`);
         }
     }
 

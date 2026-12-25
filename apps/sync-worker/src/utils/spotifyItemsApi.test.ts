@@ -6,8 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The web app has no test runner, so its real /api/spotify/items/[id] handler runs here. Faked: Spotify, and the requests to ListenBrainz
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
-vi.mock('@spotify-to-plex/shared-utils/spotify/getAccessToken', () => ({ getAccessToken: async () => { /* no user's token */ } }));
-vi.mock('@spotify-to-plex/shared-utils/spotify/getSpotifyData', () => ({ getSpotifyData: async () => null }));
+vi.mock('@spotify-to-plex/shared-utils/spotify/getAccessToken', () => ({ getAccessToken: vi.fn() }));
+vi.mock('@spotify-to-plex/shared-utils/spotify/getSpotifyData', () => ({ getSpotifyData: vi.fn(async () => null) }));
+
+const { getAccessToken } = await import('@spotify-to-plex/shared-utils/spotify/getAccessToken');
+const { getSpotifyData } = await import('@spotify-to-plex/shared-utils/spotify/getSpotifyData');
 
 const LB = '7f3d1c2a-9b4e-4c1d-8a6f-2e5b9c0d4a71';
 const RECORDING = '863dd3b3-c525-427c-a0fb-faa75b1dde37';
@@ -24,7 +27,7 @@ const ownRelease = { data: { [RECORDING]: { release: { mbid: RELEASE, album_arti
 let dir: string;
 let listenBrainz: ReturnType<typeof vi.spyOn<typeof axios, 'get'>>;
 let metadata: ReturnType<typeof vi.spyOn<typeof axios, 'post'>>;
-const save = (...items: { id: string; uri: string }[]) => {
+const save = (...items: { id: string; uri: string; user?: string }[]) => {
     writeFileSync(join(dir, 'spotify_saved_items.json'), JSON.stringify(items.map(item => ({ type: 'spotify-playlist', title: 'Road Mix', image: '', ...item }))));
 };
 const spotifyCredentials = (value: string) => {
@@ -89,5 +92,19 @@ describe('GET /api/spotify/items/[id]', () => {
 
         save({ id: 'p1', uri: 'spotify:playlist:p1' });
         expect(await load('not-saved')).toEqual({ status: 400, body: { error: 'Item not found' } });
+    });
+
+    it.each([
+        ['names the account when it can no longer be used', 'removed', undefined, /^The Spotify account that this was added from could not be used\. .* The reason$/],
+        ['gives the reason alone when the account works', 'dean', { access_token: 'token' }, /^The reason$/],
+        ['gives the reason alone when it was added without an account', undefined, undefined, /^The reason$/]
+    ])('says why a playlist did not load: %s', async (_case, user, token, error) => {
+        spotifyCredentials('set');
+        vi.spyOn(console, 'log').mockReturnValue(undefined);
+        vi.mocked(getAccessToken).mockResolvedValueOnce(token as never);
+        vi.mocked(getSpotifyData).mockRejectedValueOnce(new Error('The reason'));
+        save({ id: 'p1', uri: 'spotify:playlist:p1', user });
+
+        expect(await load('p1')).toEqual({ status: 400, body: { error: expect.stringMatching(error) } });
     });
 });

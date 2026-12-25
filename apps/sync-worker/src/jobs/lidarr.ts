@@ -163,8 +163,7 @@ async function runLidarr() {
             // Update progress
             updateSyncTypeProgress('lidarr', i + 1, albums.length);
 
-            const albumKey = `${album.artist_name}|${album.album_name}`;
-            const logId = `${Date.now()}-${albumKey}`;
+            const logId = `${Date.now()}-${i}`;
 
             const albumLog: LidarrSyncLog = {
                 id: logId,
