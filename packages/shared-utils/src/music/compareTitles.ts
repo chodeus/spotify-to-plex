@@ -1,5 +1,6 @@
 import stringSimilarity from 'string-similarity-js';
 import { createSearchString } from './createSearchString';
+import { hasWords } from './foldedWords';
 import { numbersDiffer } from './titleNumbers';
 
 const OTHER_SCRIPT = /(?!\p{Script=Latin})\p{L}/u;
@@ -31,13 +32,15 @@ export function compareTitles(a?: string, b?: string, twoWayContain: boolean = f
     if (!a || !b)
         return { match: false, contains: false, similarity: 0 }
 
-    const [searchA, searchB] = searchStrings([withoutReading(a), withoutReading(b)]);
+    const otherNumber = numbersDiffer(a, b);
+    // A bracket may hold the volume: "Collection (第一集)" is not "Collection (第二集)"
+    const [searchA, searchB] = searchStrings(otherNumber ? [a, b] : [withoutReading(a), withoutReading(b)]);
 
     const sensitivity = MARKS_COUNT.test(searchA) ? "accent" : "base";
     const match = searchA.localeCompare(searchB, "en", { sensitivity, ignorePunctuation: false }) === 0;
 
-    // One character apart, and another song: "Movement 1" and "Movement 2"
-    if (!match && numbersDiffer(a, b))
+    // One character apart, and another name: "Movement 1" and "Movement 2", or "!!!" and "!!!!"
+    if (!match && (otherNumber || ![searchA, searchB].every(hasWords)))
         return { match, contains: false, similarity: 0 };
 
     // One letter has no pairs to score, so "7" beside "7" would get 0

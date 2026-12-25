@@ -13,6 +13,8 @@ describe('compareTitles', () => {
         ['桜流し', '!!!'],
         ['桜流し', 'Sakura Nagashi'],
         ['=', '+'],
+        ['!!!', '!!!!'],
+        ['?????', '??????'],
         ['MØ', 'M'],
         ['ハート', 'バード'],
         ['バス', 'パス'],
@@ -21,6 +23,8 @@ describe('compareTitles', () => {
         ['ขาว', 'ข้าว'],
         ['Symphony: Movement 1', 'Symphony: Movement 2'],
         ['Paper Lanterns 1', 'Paper Lanterns 10'],
+        ['Symphony No. 1: I', 'Symphony No. 1: II'],
+        ['Collection (第一集)', 'Collection (第二集)'],
         ['交響曲第5番 ハ短調 第1楽章', '交響曲第5番 ハ短調 第2楽章'],
         ['Симфония № 5, часть 1', 'Симфония № 5, часть 2']
     ])('tells %s from %s', (a, b) => {
@@ -63,7 +67,8 @@ describe('compareTitles', () => {
         ['First Love (初恋)', 'First Love'],
         ['BTS (방탄소년단)', 'BTS (防弾少年団)'],
         ['BTS (방탄소년단)', '防弾少年団 (BTS)'],
-        ['X (엑스)', 'X']
+        ['X (엑스)', 'X'],
+        ['Yo Hitoto (一青窈)', '一青窈 (Yo Hitoto)']
     ])('finds %s by its Latin name', (a, b) => {
         expect(same(a, b).match).toBe(true);
     });

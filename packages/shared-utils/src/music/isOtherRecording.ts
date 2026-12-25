@@ -3,7 +3,7 @@ import { foldedWords } from './foldedWords';
 
 const folded = (title: string) => foldedWords(albumBaseTitle(title).replace(/&/g, ' and '));
 
-const joined = (title: string) => folded(title.replace(/(?<=\p{L})['`´ʼ‘’](?=\p{L})/gu, ''));
+const joined = (title: string) => folded(title.replace(/(?<=\p{L}\p{M}*)['`´ʼ‘’](?=\p{L})/gu, ''));
 
 /** Whether two album titles match once edition labels, case, accents and punctuation are set aside, "&" read as "and". */
 export function sameBaseTitle(a: string, b: string) {

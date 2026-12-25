@@ -46,8 +46,7 @@ describe('validateMusicBrainzMatch', () => {
         expect(validateMusicBrainzMatch('Eagles', 'Hell Freezes Over (Live)', ['Eagles'], 'Hell Freezes Over', ['Compilation'])).toBe(false);
     });
 
-    // Nothing is left to score once normalised, so only the same name matches
-    it('matches names too short or too far from Latin letters to score', () => {
+    it('matches the same name when it is one letter, a sign or in another script', () => {
         expect(validateMusicBrainzMatch('Beyoncé', '4', ['Beyoncé'], '4')).toBe(true);
         expect(validateMusicBrainzMatch('Ed Sheeran', '+', ['Ed Sheeran'], '+')).toBe(true);
         expect(validateMusicBrainzMatch('MØ', 'No Mythologies to Follow', ['MØ'], 'No Mythologies to Follow')).toBe(true);
@@ -58,6 +57,7 @@ describe('validateMusicBrainzMatch', () => {
         expect(validateMusicBrainzMatch('Кино', '45', ['Аквариум'], '45')).toBe(false);
         expect(validateMusicBrainzMatch('Beyoncé', '4', ['Beyoncé'], '5')).toBe(false);
         expect(validateMusicBrainzMatch('Artist', '4', ['Artist'], '第4集')).toBe(false);
+        expect(validateMusicBrainzMatch('!!!', 'Album', ['!!!!'], 'Album')).toBe(false);
         expect(validateMusicBrainzMatch('Artist', 'ライブ', ['Artist'], 'ライフ')).toBe(false);
     });
 

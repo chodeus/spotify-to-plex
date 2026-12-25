@@ -28,7 +28,8 @@ describe('isOtherRecording', () => {
         ['Beyonce', 'Beyoncé'],
         ['Rock & Roll', 'Rock and Roll'],
         ['Three Dollar Bill, Y’all $', 'Three Dollar Bill, Yall$'],
-        ["Rock'n'Roll", "Rock 'n' Roll"]
+        ["Rock'n'Roll", "Rock 'n' Roll"],
+        ['Beyonce\u0301’s', 'Beyoncés']
     ])('"%s" in the group "%s" is the same recording', (release, group) => {
         expect(isOtherRecording(release, group)).toBe(false);
     });

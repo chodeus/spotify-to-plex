@@ -1,5 +1,6 @@
 import { albumBaseTitle, albumEdition } from '../music/albumBaseTitle';
 import { compareTitles } from '../music/compareTitles';
+import { hasWords } from '../music/foldedWords';
 import { sameBaseTitle } from '../music/isOtherRecording';
 import { titleNumbers } from '../music/titleNumbers';
 
@@ -9,8 +10,6 @@ function numbersIn(title: string) {
 
     return numbers.sort().join(' ');
 }
-
-const hasWords = (title: string) => /[\p{L}\p{N}]/u.test(title);
 
 const similar = (a: string, b: string, threshold: number) => compareTitles(a, b).similarity >= threshold;
 

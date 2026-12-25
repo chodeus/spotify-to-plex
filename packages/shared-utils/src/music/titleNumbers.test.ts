@@ -13,7 +13,10 @@ describe('titleNumbers', () => {
         ['Том второй', '2'],
         ['Песня №2', '2'],
         ['10,000 Days', '10000'],
-        ['第十二集', '十二'],
+        ['第十集', '10'],
+        ['第十二集', '12'],
+        ['第二十一集', '21'],
+        ['一九八四', '一九八四'],
         ['サウンドトラック 下巻', '下'],
         ['베스트 하', '하']
     ])('reads %s', (title, number) => {
@@ -32,7 +35,8 @@ describe('numbersDiffer', () => {
         ['第1楽章', '第2楽章'],
         ['第十集', '第十一集'],
         ['Часть первая', 'Часть вторая'],
-        ['Symphony No. 5: I', 'Symphony No. 5: II']
+        ['Symphony No. 5: I', 'Symphony No. 5: II'],
+        ['Symphony No. 1: I', 'Symphony No. 1: II']
     ])('tells %s from %s', (a, b) => {
         expect(numbersDiffer(a, b)).toBe(true);
     });
@@ -41,6 +45,8 @@ describe('numbersDiffer', () => {
     it.each([
         ['Another Song', 'Another Song, Pt. 2'],
         ['Song 2', '03 Song 2'],
+        ['Song 2', '02 Song 2'],
+        ['第十二集', '第12集'],
         ['Song (2009 Remaster)', 'Song (2015 Remaster)'],
         ['Movement 1', 'Movement I'],
         ['Vì Em', 'Vi Em']
