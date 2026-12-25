@@ -4,4 +4,5 @@ export type TidalMusicSearchApproach = {
     filtered?: boolean;
     trim?: boolean;
     ignoreQuotes?: boolean;
+    removeQuotes?: boolean;
 };

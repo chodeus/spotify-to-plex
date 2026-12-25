@@ -258,6 +258,7 @@ export async function searchForTrack(
             }
         }
 
-        return [];
+        // Not an empty list: that would say that nobody shares the track
+        throw error;
     }
 }

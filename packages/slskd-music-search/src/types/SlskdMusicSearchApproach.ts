@@ -3,4 +3,5 @@ export type SlskdMusicSearchApproach = {
     filtered?: boolean;
     trim?: boolean;
     ignoreQuotes?: boolean;
+    removeQuotes?: boolean;
 };

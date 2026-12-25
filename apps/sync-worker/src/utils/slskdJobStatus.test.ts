@@ -1,3 +1,4 @@
+import axios from 'axios';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ let dir: string;
 const syncStatus = () => JSON.parse(readFileSync(join(dir, 'sync_type_log.json'), 'utf8')).slskd;
 const settings = (url = 'http://slskd.test') => writeFileSync(join(dir, 'slskd.json'), JSON.stringify({ enabled: true, url, allowed_extensions: ['flac'], search_timeout: 5, max_results: 30, download_attempts: 3, auto_sync: true }));
 
-// Every way a started job can end before it searches settles its status (a disabled one never starts)
+// A disabled job never starts, so it has no status to settle
 describe('syncSlskd status', () => {
     beforeEach(() => {
         dir = mkdtempSync(join(tmpdir(), 'slskd-status-'));
@@ -57,5 +58,17 @@ describe('syncSlskd status', () => {
         await expect(syncSlskd()).rejects.toThrow('Failed to parse missing_tracks_slskd.json');
 
         expect(syncStatus()).toMatchObject({ status: 'error', error: 'Failed to parse missing_tracks_slskd.json' });
+    });
+
+    it('logs a song that slskd did not search for as an error, not as not found', async () => {
+        settings();
+        writeFileSync(join(dir, 'missing_tracks_slskd.json'), JSON.stringify([{ artist_name: 'Some Band', track_name: 'Some Song', album_name: 'Some Album' }]));
+        vi.spyOn(console, 'error').mockImplementation(() => { /* expected */ });
+        vi.spyOn(axios, 'create').mockReturnValue({ post: vi.fn().mockRejectedValue(new Error('slskd is down')) } as never);
+
+        await syncSlskd();
+
+        const [log] = Object.values(JSON.parse(readFileSync(join(dir, 'slskd_sync_log.json'), 'utf8')));
+        expect(log).toMatchObject({ status: 'error', error: 'SLSKD did not answer every search' });
     });
 });

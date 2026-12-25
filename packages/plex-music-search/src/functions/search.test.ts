@@ -187,6 +187,16 @@ describe('search', () => {
         expect(response?.failed).toBeUndefined();
     });
 
+    it('tells in an analysis that an approach errored, though another one found the song', async () => {
+        searchForTrackMock.mockImplementation((_uri: string, _token: string, _artist: string, track: string) =>
+            (track == 'paper lanterns' ? Promise.reject(new Error('Plex answered 500')) : Promise.resolve([ALBUM_MIX])));
+
+        const response = await analyze(configWith(GUARDED), wanted('Paper Lanterns - Radio Edit', 210));
+
+        expect(response.queries?.map(query => query.approach)).toEqual(['normal']);
+        expect(response.failed).toBe(true);
+    });
+
     it('reports a failed search when every approach errored', async () => {
         searchForTrackMock.mockRejectedValue(new Error('Plex unreachable'));
 

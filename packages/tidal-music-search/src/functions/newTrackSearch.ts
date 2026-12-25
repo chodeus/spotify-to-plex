@@ -1,5 +1,5 @@
-/* eslint-disable max-depth */
 import { search as musicSearch } from "@spotify-to-plex/music-search/functions/search";
+import { failedMark } from "@spotify-to-plex/music-search/utils/failedMark";
 import { filterOutWords } from "@spotify-to-plex/music-search/utils/filterOutWords";
 import { Track } from "@spotify-to-plex/music-search/types/Track";
 import { TidalMusicSearchApproach } from "../types/TidalMusicSearchApproach";
@@ -21,6 +21,8 @@ export async function newTrackSearch(approaches: TidalMusicSearchApproach[], sea
 
     const allQueries: SearchQuery[] = [];
     let finalResult: TidalTrack[] = [];
+    // A query Tidal did not answer might have found the track, so an empty result then says nothing
+    let errored = false;
 
     try {
         // NEW: Loop through approaches first, then artists
@@ -35,25 +37,27 @@ export async function newTrackSearch(approaches: TidalMusicSearchApproach[], sea
                     continue;
 
                 const searchResult = await tryApproachWithArtist(approach, { id, artist, title, album, artists, originalTitle: title }, analyze);
-                if (searchResult) {
-                    allQueries.push(...searchResult.queries);
+                if (!searchResult) {
+                    errored = true;
+                    continue;
+                }
 
-                    if (searchResult.result.length == 0)
-                        continue;
+                allQueries.push(...searchResult.queries);
 
-                    finalResult = searchResult.result;
+                if (searchResult.result.length == 0)
+                    continue;
 
-                    if (!analyze) {
-                        return {
-                            id,
-                            artist: artists[0] || '',
-                            title,
-                            album: album || "",
-                            queries: allQueries,
-                            result: finalResult
-                        };
-                    }
+                finalResult = searchResult.result;
 
+                if (!analyze) {
+                    return {
+                        id,
+                        artist: artists[0] || '',
+                        title,
+                        album: album || "",
+                        queries: allQueries,
+                        result: finalResult
+                    };
                 }
             }
         }
@@ -64,7 +68,8 @@ export async function newTrackSearch(approaches: TidalMusicSearchApproach[], sea
             title,
             album: album || "",
             queries: allQueries,
-            result: finalResult
+            result: finalResult,
+            ...failedMark(errored, finalResult, analyze)
         };
 
     } catch (_e) {
@@ -94,7 +99,9 @@ async function performApproachSearch(approach: TidalMusicSearchApproach, searchP
     const queries: SearchQuery[] = [];
     let searchResult: TidalTrack[] = [];
 
-    const { id: approachId, trim, filtered, ignoreQuotes: removeQuotes } = approach;
+    const { id: approachId, trim, filtered, ignoreQuotes } = approach;
+    // ignoreQuotes is the older name of removeQuotes, which wins
+    const { removeQuotes = ignoreQuotes } = approach;
 
     // Apply text processing
     const searchArtist = filterOutWords(artist.toLowerCase(), config.musicSearchConfig!.textProcessing, filtered, trim, removeQuotes);

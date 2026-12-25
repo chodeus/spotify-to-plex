@@ -18,7 +18,8 @@ export type PlexTrack = {
     };
     title: string;
     image: string;
-    src: string;
+    /** The shared file; only an SLSKD result has one */
+    src?: string;
     duration_ms?: number;
 
     matching?: Track["matching"]

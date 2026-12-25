@@ -8,6 +8,9 @@ export type SearchResponse = {
     albumId?: string;
     queries?: SearchQuery[]
     result: TidalTrack[];
+    // A Tidal request failed and nothing was found, so the empty result does not mean that Tidal lacks the track
+    // In an analysis: a request failed, whatever the others found
+    failed?: boolean;
 };
 
 export type SearchQuery = {

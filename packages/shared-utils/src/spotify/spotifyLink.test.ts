@@ -28,7 +28,7 @@ describe('spotifyLinkParts', () => {
         expect(spotifyLinkParts(`spotify:track:${ID}`)).toEqual({ kind: 'track', id: ID });
     });
 
-    // The Test Configuration field can open holding the last id, and a paste can then land beside it
+    // The field of Test a song can open holding the last id, and a paste can then land beside it
     it('reads a link or uri that sits inside other text', () => {
         expect(spotifyLinkParts(`${OTHER_ID}https://open.spotify.com/track/${ID}?si=abc123`)).toEqual({ kind: 'track', id: ID });
         expect(spotifyLinkParts(`${OTHER_ID}spotify:track:${ID}`)).toEqual({ kind: 'track', id: ID });

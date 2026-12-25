@@ -92,14 +92,15 @@ export async function waitForSearch(credentials: SlskdCredentials, searchId: str
         const status = await getSearchStatus(credentials, searchId, retryConfig);
         const stateStr = status.state || '';
 
-        if (stateStr.includes('Completed'))
-            return getSearchResponses(credentials, searchId, retryConfig);
-
+        // slskd ends these as "Completed, Errored" and "Completed, Cancelled"
         if (stateStr.includes('Errored'))
             throw new Error(`Search ${searchId} failed with state: ${stateStr}`);
 
         if (stateStr.includes('Cancelled'))
             throw new Error(`Search ${searchId} was cancelled`);
+
+        if (stateStr.includes('Completed'))
+            return getSearchResponses(credentials, searchId, retryConfig);
 
         const delay = currentInterval;
         await new Promise(resolve => { setTimeout(resolve, delay) });

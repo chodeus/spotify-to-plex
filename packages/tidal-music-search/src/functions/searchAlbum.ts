@@ -1,5 +1,6 @@
 import { search as musicSearch } from "@spotify-to-plex/music-search/functions/search";
 import { Track } from "@spotify-to-plex/music-search/types/Track";
+import { failedMark } from "@spotify-to-plex/music-search/utils/failedMark";
 import { TidalMusicSearchConfig } from "../types/TidalMusicSearchConfig";
 import { TidalMusicSearchTrack } from "../types/TidalMusicSearchTrack";
 import { searchForAlbum } from "../utils/searchForAlbum";
@@ -62,6 +63,9 @@ export async function searchAlbum(config: TidalMusicSearchConfig, tracks: TidalM
         return [];
     };
 
+    // An artist Tidal did not answer for might have had the album, so an empty result then says nothing
+    let errored = false;
+
     for (let j = 0; j < artists.length; j++) {
         const artist = artists[j];
         if (!artist)
@@ -73,7 +77,7 @@ export async function searchAlbum(config: TidalMusicSearchConfig, tracks: TidalM
                 // We go for the first hit
                 const [foundAlbum] = foundAlbums;
                 if (foundAlbum) {
-                    const albumTracks = await getAlbumTracks(foundAlbum.id);
+                    const { results: albumTracks, complete } = await getAlbumTracks(foundAlbum.id);
 
                     return tracks.map(item => {
                         const result = getMusicSearchResult(item, searchResultToTracks(albumTracks));
@@ -87,13 +91,15 @@ export async function searchAlbum(config: TidalMusicSearchConfig, tracks: TidalM
                             artist: artists[0] || "",
                             album: foundAlbum.title || "",
                             albumId: foundAlbum.id,
-                            result: tidalTracks
+                            result: tidalTracks,
+                            ...failedMark(!complete, tidalTracks)
                         };
                     });
                 }
             }
         } catch (_e) {
             // Continue to next artist
+            errored = true;
         }
     }
 
@@ -102,6 +108,7 @@ export async function searchAlbum(config: TidalMusicSearchConfig, tracks: TidalM
         title: item.title,
         artist: item.artists[0] || "",
         album: item.album || "",
-        result: []
+        result: [],
+        ...(errored ? { failed: true } : {})
     }));
 }

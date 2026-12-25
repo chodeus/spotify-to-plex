@@ -10,6 +10,7 @@ export type SearchResponse = {
     result: PlexTrack[];
     matched_by?: 'isrc';
     // A Plex or MusicBrainz request failed and nothing was found, so the empty result says nothing about the library
+    // In an analysis: a request failed, whatever the others found
     failed?: boolean;
 };
 

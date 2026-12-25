@@ -1,4 +1,5 @@
 import { search as musicSearch } from "@spotify-to-plex/music-search/functions/search";
+import { failedMark } from "@spotify-to-plex/music-search/utils/failedMark";
 import { filterOutWords } from "@spotify-to-plex/music-search/utils/filterOutWords";
 import { isWantedEdit } from "@spotify-to-plex/music-search/utils/isWantedEdit";
 import { Track } from "@spotify-to-plex/music-search/types/Track";
@@ -29,62 +30,47 @@ export async function newTrackSearch(approaches: PlexMusicSearchApproach[], sear
     const wanted = { title, artist: artists[0] || '', artists, duration_ms };
 
     try {
-        // NEW: Loop through approaches first, then artists
-        for (const approach of approaches) {
-            // For each approach, try all artist variations
-            for (const artist of artistVariations) {
+        // Every artist variation of an approach, before the next approach
+        const searches = approaches.flatMap(approach => artistVariations.filter(Boolean).map(artist => ({ approach, artist })));
 
-                if (!artist)
-                    continue;
-
-                const searchResult = await tryApproachWithArtist(approach, { id, artist, title, album, duration_ms, artists, originalTitle: title }, analyze);
-                if (!searchResult) {
-                    errored = true;
-                    continue;
-                }
-
-                allQueries.push(...searchResult.queries);
-
-                const [best] = searchResult.result;
-                if (!best)
-                    continue;
-
-                if (firstResult.length == 0)
-                    firstResult = searchResult.result;
-
-                // A looser approach can still turn up the radio edit when a stricter one found only the extended mix.
-                // Without Spotify's length there is no edit to wait for, so the first result stands
-                const settled = !duration_ms || isWantedEdit(wanted, { title: best.title, artist: best.artist.title, duration_ms: best.duration_ms });
-                if (finalResult.length > 0 || !settled)
-                    continue;
-
-                finalResult = searchResult.result;
-
-                if (!analyze) {
-                    return {
-                        id,
-                        artist: artists[0] || '',
-                        title,
-                        album: album || "",
-                        duration_ms,
-                        queries: allQueries,
-                        result: finalResult
-                    };
-                }
+        for (const { approach, artist } of searches) {
+            const searchResult = await tryApproachWithArtist(approach, { id, artist, title, album, duration_ms, artists, originalTitle: title }, analyze);
+            if (!searchResult) {
+                errored = true;
+                continue;
             }
+
+            allQueries.push(...searchResult.queries);
+
+            const [best] = searchResult.result;
+            if (!best)
+                continue;
+
+            if (firstResult.length == 0)
+                firstResult = searchResult.result;
+
+            // A looser approach can still turn up the radio edit when a stricter one found only the extended mix.
+            // Without Spotify's length there is no edit to wait for, so the first result stands
+            const settled = !duration_ms || isWantedEdit(wanted, { title: best.title, artist: best.artist.title, duration_ms: best.duration_ms });
+            if (finalResult.length > 0 || !settled)
+                continue;
+
+            finalResult = searchResult.result;
+            if (!analyze)
+                break;
         }
 
         const result = finalResult.length > 0 ? finalResult : firstResult;
 
         return {
             id,
-            artist: artists[0] || '',
+            artist: wanted.artist,
             title,
             album: album || "",
             duration_ms,
             queries: allQueries,
             result,
-            ...(errored && result.length == 0 ? { failed: true } : {})
+            ...failedMark(errored, result, analyze)
         };
 
     } catch (_e) {

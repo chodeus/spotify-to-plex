@@ -1,135 +1,96 @@
-import { Alert, Box, Button, Card, CardContent, Divider, TextField, Typography } from "@mui/material"
-import { NextPage } from "next"
-import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout"
-import TrackAnalyzer from "@/components/TrackAnalyzer"
-import { useState, useRef, ElementRef, useEffect, useCallback } from "react"
-import { errorBoundary } from "@/helpers/errors/errorBoundary"
-import axios from "axios"
-import { spotifyTrackIdInText } from "@spotify-to-plex/shared-utils/spotify/spotifyLink"
-import { ANALYZER_TRACK_ID_KEY } from "@/helpers/analyzerHandoff"
+import SettingsLayout from "@/components/layouts/SettingsLayout";
+import TrackAnalyzer from "@/components/TrackAnalyzer";
+import { ANALYZER_TRACK_ID_KEY, trackToAnalyze } from "@/helpers/analyzerHandoff";
+import { errorBoundary } from "@/helpers/errors/errorBoundary";
+import type { GetSpotifyTrackByIdResponse } from "@/pages/api/spotify/tracks/[id]";
+import { spotifyTrackIdInText } from "@spotify-to-plex/shared-utils/spotify/spotifyLink";
+import { Alert, AlertTitle, Box, Button, CircularProgress, Divider, Link as MuiLink, TextField, Typography } from "@mui/material";
+import axios from "axios";
+import type { NextPage } from "next";
+import { type ChangeEvent, type ComponentProps, type SubmitEvent, useCallback, useEffect, useState } from "react";
 
-// Text that names no track is taken as the id itself
-const extractSpotifyId = (input: string) => spotifyTrackIdInText(input) ?? input.trim();
+const README = 'https://github.com/chodeus/spotify-to-plex/blob/main/docs/installation.md';
+const PLACES = { plex: 'Plex', tidal: 'Tidal', slskd: 'SLSKD' };
+type Place = keyof typeof PLACES;
+const PLACE_IDS = Object.keys(PLACES) as Place[];
 
-const TestConfigPage: NextPage = () => {
-    const [spotifyId, setSpotifyId] = useState('');
+async function isMissing(place: Place) {
+    const { data } = await axios.get<{ ok: boolean }>(`/api/${place}/valid`);
 
-    const trackAnalyzerRef = useRef<ElementRef<typeof TrackAnalyzer>>(null);
-
-    const [loading, setLoading] = useState(true)
-    const [canUseTidal, setCanUseTidal] = useState(false)
-    const [canUseSlskd, setCanUseSlskd] = useState(false)
-    useEffect(() => {
-
-        errorBoundary(async () => {
-            // Check Tidal availability
-            const tidalValidResult = await axios.get<{ ok: boolean }>('/api/tidal/valid')
-            if (tidalValidResult.data.ok) {
-                setCanUseTidal(true)
-            }
-
-            // Check SLSKD availability
-            const slskdValidResult = await axios.get<{ ok: boolean }>('/api/slskd/valid')
-            if (slskdValidResult.data.ok) {
-                setCanUseSlskd(true)
-            }
-
-            setLoading(false)
-        }, () => {
-            setLoading(false)
-        })
-
-    }, [])
-
-
-    useEffect(() => {
-        const savedId = localStorage.getItem(ANALYZER_TRACK_ID_KEY);
-        if (savedId) {
-            setSpotifyId(savedId);
-        }
-    }, []);
-
-    // Save Spotify ID to localStorage whenever it changes
-    const handleIdChange = (value: string) => {
-        setSpotifyId(value);
-        if (value.trim()) {
-            localStorage.setItem(ANALYZER_TRACK_ID_KEY, value.trim());
-        } else {
-            localStorage.removeItem(ANALYZER_TRACK_ID_KEY);
-        }
-    };
-
-    const handleAnalyzePlex = useCallback(() => {
-        if (!spotifyId.trim()) return;
-
-        trackAnalyzerRef.current?.analyze(spotifyId.trim(), 'plex');
-    }, [spotifyId]);
-
-    const handleAnalyzeTidal = useCallback(() => {
-        if (!spotifyId.trim()) return;
-
-        trackAnalyzerRef.current?.analyze(spotifyId.trim(), 'tidal');
-    }, [spotifyId]);
-
-    const handleAnalyzeSlskd = useCallback(() => {
-        if (!spotifyId.trim()) return;
-
-        trackAnalyzerRef.current?.analyze(spotifyId.trim(), 'slskd');
-    }, [spotifyId]);
-
-    const handleInputChange = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-        const { value } = event.target;
-        const trackId = extractSpotifyId(value);
-        handleIdChange(trackId);
-    }, []);
-
-    return (
-        <MusicSearchConfigLayout activeTab="test" title="Test Configuration">
-            <Card>
-                <CardContent>
-                    <Box sx={{ p: 3 }}>
-                        <Typography variant="h5" sx={{ mb: 3 }}>
-                            Track Analysis Testing
-                        </Typography>
-
-                        <Typography variant="body2" sx={{ mb: 3, color: 'text.secondary' }}>
-                            Enter a Spotify track ID, URL, or URI to analyze how it matches with your Plex library using your current search configuration.
-                        </Typography>
-
-                        <TextField fullWidth value={spotifyId} onChange={handleInputChange} placeholder="e.g., 4uLU6hMCjMI75M1A2tKUQC or https://open.spotify.com/track/..." />
-                        <Box
-                            sx={{
-                                pt: 1,
-                                display: 'flex',
-                                gap: 1,
-                                flexWrap: 'wrap'
-                            }}>
-                            <Button variant="contained" onClick={handleAnalyzePlex} disabled={!spotifyId.trim()}>
-                                Analyze Track in Plex
-                            </Button>
-                            <Button disabled={!spotifyId.trim() || !canUseTidal} variant="contained" onClick={handleAnalyzeTidal}>
-                                Analyze Track in Tidal
-                            </Button>
-                            <Button disabled={!spotifyId.trim() || !canUseSlskd} variant="contained" onClick={handleAnalyzeSlskd}>
-                                Analyze Track in SLSKD
-                            </Button>
-                        </Box>
-                        {!loading && (!canUseTidal || !canUseSlskd) ? (
-                            <Alert severity="info" sx={{ mt: 2 }}>
-                                {canUseTidal || canUseSlskd ? null : 'You have not configured Tidal or SLSKD credentials.'}
-                                {!canUseTidal && canUseSlskd ? 'Tidal credentials not configured.' : null}
-                                {canUseTidal && !canUseSlskd ? 'SLSKD credentials not configured.' : null}
-                                {' '}Visit the project documentation for configuration instructions.
-                            </Alert>
-                        ) : null}
-
-                        <Divider sx={{ my: 2 }} />
-                        <TrackAnalyzer ref={trackAnalyzerRef} />
-                    </Box>
-                </CardContent>
-            </Card>
-        </MusicSearchConfigLayout>
-    );
+    return data.ok ? [] : place;
 }
 
-export default TestConfigPage
+async function spotifyTrack(id: string) {
+    const { data } = await axios.get<GetSpotifyTrackByIdResponse>(`/api/spotify/tracks/${encodeURIComponent(id)}`);
+
+    return data;
+}
+
+const TestPage: NextPage = () => {
+    const [text, setText] = useState('');
+    const [missing, setMissing] = useState<Place[]>([]);
+    const [testing, setTesting] = useState<Place>();
+    const [result, setResult] = useState<ComponentProps<typeof TrackAnalyzer>>();
+
+    useEffect(() => {
+        setText(localStorage.getItem(ANALYZER_TRACK_ID_KEY) ?? '');
+        errorBoundary(async () => {
+            const missing = await Promise.all([isMissing('tidal'), isMissing('slskd')]);
+            setMissing(missing.flat());
+        });
+    }, []);
+
+    const onTextChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
+        // The id takes the place of its link: a link pasted after it is then the only one in the field
+        const text = spotifyTrackIdInText(e.target.value) ?? e.target.value;
+        setText(text);
+        localStorage.setItem(ANALYZER_TRACK_ID_KEY, text.trim());
+    }, []);
+
+    const onSubmit = useCallback((e: SubmitEvent<HTMLFormElement>) => {
+        e.preventDefault();
+        // The button that was pressed; Enter presses the first one
+        const place = (e.nativeEvent.submitter as HTMLButtonElement).value as Place;
+        setTesting(place);
+        setResult(undefined);
+        errorBoundary(async () => {
+            const track = await trackToAnalyze(text.trim(), spotifyTrack);
+            const { data: response } = await axios.post(`/api/${place}/analyze`, { item: track });
+            setResult({ track, place: PLACES[place], response });
+            setTesting(undefined);
+        }, () => setTesting(undefined));
+    }, [text]);
+
+    return (
+        <SettingsLayout page="Test a song" about="Shows how one song matches with your saved settings.">
+            <Box component="form" onSubmit={onSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+                <TextField label="Spotify link or song ID" value={text} onChange={onTextChange} slotProps={{ inputLabel: { shrink: true }, htmlInput: { required: true, pattern: String.raw`.*\S.*`, spellCheck: false } }} />
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                    {PLACE_IDS.map(place => (
+                        <Button key={place} type="submit" name="place" value={place} variant={place === 'plex' ? 'contained' : 'outlined'} disabled={!!testing || missing.includes(place)}>
+                            Test in {PLACES[place]}
+                        </Button>
+                    ))}
+                </Box>
+            </Box>
+            {missing.map(place => (
+                <Alert key={place} severity="info" sx={{ mt: 2 }}>
+                    <AlertTitle>{PLACES[place]} is not set up</AlertTitle>
+                    Add your {PLACES[place]} credentials to test there. <MuiLink href={README} target="_blank" rel="noreferrer">
+                        The installation guide on GitHub shows how.
+                    </MuiLink>
+                </Alert>
+            ))}
+            {!!(testing ?? result) && <Divider sx={{ my: 2.75 }} />}
+            {!!testing &&
+                <Box role="status" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, color: 'text.secondary' }}>
+                    <CircularProgress size={22} />
+                    <Typography>Searching in {PLACES[testing]}</Typography>
+                </Box>
+            }
+            {!!result && <TrackAnalyzer {...result} />}
+        </SettingsLayout>
+    );
+};
+
+export default TestPage;
