@@ -1,187 +1,22 @@
-import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout"
-import MonacoJsonEditor, { MonacoJsonEditorHandle } from "@/components/MonacoJsonEditor"
-import { errorBoundary } from "@/helpers/errors/errorBoundary"
-import { Refresh, Save } from "@mui/icons-material"
-import { Box, Button, Card, CardContent, Typography } from "@mui/material"
-import axios from "axios"
-import { NextPage } from "next"
-import { enqueueSnackbar } from "notistack"
-import { useCallback, useEffect, useRef, useState } from "react"
+import MonacoJsonEditor from "@/components/MonacoJsonEditor";
+import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout";
+import { useConfigEditor } from "@/hooks/useConfigEditor";
+import type { TextProcessingConfig } from "@spotify-to-plex/music-search/types/TextProcessingConfig";
+import { validateTextProcessing } from "@spotify-to-plex/music-search/validation/validateTextProcessing";
+import type { NextPage } from "next";
+import { useState } from "react";
 
 const TextProcessingPage: NextPage = () => {
-
-    const [jsonData, setJsonData] = useState<any>(null);
-    const [loading, setLoading] = useState(true);
-    const [validationError, setValidationError] = useState<string>('');
-    const editorRef = useRef<MonacoJsonEditorHandle>(null);
-
-    const loadConfig = useCallback(async () => {
-        await errorBoundary(async () => {
-            setLoading(true);
-            const response = await axios.get('/api/plex/music-search-config/text-processing');
-            setJsonData(response.data);
-            setLoading(false);
-        }, () => {
-            setLoading(false);
-        });
-    }, []);
-
-    useEffect(() => {
-        loadConfig();
-    }, [loadConfig]);
-
-    const validateConfig = (data: any) => {
-        if (!data || typeof data !== 'object')
-            return 'Configuration must be an object';
-
-        if (!Array.isArray(data.filterOutWords))
-            return 'filterOutWords must be an array of strings';
-
-        if (!Array.isArray(data.filterOutQuotes))
-            return 'filterOutQuotes must be an array of strings';
-
-        if (!Array.isArray(data.cutOffSeparators))
-            return 'cutOffSeparators must be an array of strings';
-
-        // Validate array contents
-        const { filterOutWords, filterOutQuotes, cutOffSeparators } = data;
-        if (!filterOutWords.every((word: any) => typeof word === 'string'))
-            return 'All items in filterOutWords must be strings';
-
-        if (!filterOutQuotes.every((quote: any) => typeof quote === 'string'))
-            return 'All items in filterOutQuotes must be strings';
-
-        if (!cutOffSeparators.every((sep: any) => typeof sep === 'string'))
-            return 'All items in cutOffSeparators must be strings';
-
-        return null; // Valid
-    };
-
-    const handleSave = useCallback(async () => {
-        // Get current content directly from Monaco editor
-        const currentData = editorRef.current?.getCurrentValue();
-
-        if (!currentData) {
-            enqueueSnackbar('No valid JSON data to save', { variant: 'error' });
-
-            return;
-        }
-
-        // Do validation only on save
-        const validationErrorMsg = validateConfig(currentData);
-        if (validationErrorMsg) {
-            setValidationError(validationErrorMsg);
-            enqueueSnackbar(`Validation Error: ${validationErrorMsg}`, { variant: 'error' });
-
-            return;
-        }
-
-        setValidationError('');
-
-        try {
-            // Save both configurations
-
-            await axios.post('/api/plex/music-search-config/text-processing', currentData);
-
-            enqueueSnackbar('Text processing configuration saved successfully', { variant: 'success' });
-
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'Failed to save';
-            enqueueSnackbar(`Failed to save: ${message}`, { variant: 'error' });
-        }
-    }, []);
-
-
-    const handleReset = useCallback(async () => {
-        // eslint-disable-next-line no-alert
-        if (confirm('Discard unsaved changes and reload the saved text processing settings?')) {
-            await loadConfig();
-            setValidationError('');
-        }
-    }, [loadConfig]);
-
-    const handleChange = useCallback((newValue: any) => {
-        setJsonData(newValue);
-        setValidationError(''); // Clear validation error when user types
-    }, []);
-
-    // Wrapper functions to handle promises properly for onClick
-    const handleSaveClick = useCallback(() => {
-        errorBoundary(handleSave);
-    }, [handleSave]);
-
-    const handleResetClick = useCallback(() => {
-        errorBoundary(handleReset);
-    }, [handleReset]);
-
-    if (loading) {
-        return (
-            <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography>
-                    Loading text processing configuration...
-                </Typography>
-            </Box>
-        );
-    }
-
-    // JSON Schema for text processing
-    const textProcessingSchema = {
-        type: 'object',
-        properties: {
-            filterOutWords: {
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Words to remove from track titles'
-            },
-            filterOutQuotes: {
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Quote characters to remove from track titles'
-            },
-            cutOffSeparators: {
-                type: 'array',
-                items: { type: 'string' },
-                description: 'Separators that indicate where to cut off text'
-            }
-        },
-        required: ['filterOutWords', 'filterOutQuotes', 'cutOffSeparators'],
-        additionalProperties: false
-    };
+    const { value, change, ...editor } = useConfigEditor<TextProcessingConfig>('text-processing');
+    const [mistake, setMistake] = useState('');
+    const incomplete = validateTextProcessing(value) ? undefined : 'It needs the lists filterOutWords, filterOutQuotes and cutOffSeparators, with only texts in them';
+    const problem = value === undefined ? `The text is not valid JSON. ${mistake}` : incomplete;
 
     return (
-        <MusicSearchConfigLayout activeTab="text-processing" title="Text Processing">
-            <Card>
-                <CardContent>
-                    <Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 3 }}>
-                            <Typography variant="h6">
-                                Text Processing Configuration
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                                <Button onClick={handleResetClick} variant="outlined" size="small" startIcon={<Refresh />}>
-                                    Reload Saved
-                                </Button>
-                                <Button onClick={handleSaveClick} variant="contained" size="small" startIcon={<Save />}>
-                                    Save Configuration
-                                </Button>
-                            </Box>
-                        </Box>
-
-                        <Typography
-                            variant="body2"
-                            sx={{
-                                color: "text.secondary",
-                                mb: 3
-                            }}>
-                            Configure how text is processed before matching. This includes word filtering, quote removal, and separator handling.
-                        </Typography>
-
-                        <MonacoJsonEditor ref={editorRef} value={jsonData} onChange={handleChange} schema={textProcessingSchema} height={400} error={validationError} />
-                    </Box>
-                </CardContent>
-            </Card>
+        <MusicSearchConfigLayout page="Text processing" about="Words to remove, quotes to remove, and characters where a title is cut off." editor={editor} problem={problem}>
+            <MonacoJsonEditor value={value} onChange={change} onMistake={setMistake} />
         </MusicSearchConfigLayout>
     );
-}
+};
 
-export default TextProcessingPage
+export default TextProcessingPage;

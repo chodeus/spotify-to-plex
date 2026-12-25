@@ -1,49 +1,47 @@
-import { useState, useCallback } from 'react';
+import { confirm } from '@/components/ConfirmProvider/ConfirmProvider';
 import axios from 'axios';
 import { enqueueSnackbar } from 'notistack';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { errorBoundary } from '../helpers/errors/errorBoundary';
 
-export function useConfigEditor<T>(endpoint: string, validator?: (data: T) => string | null) {
-    const [data, setData] = useState<T | null>(null);
-    const [loading, setLoading] = useState(false);
-    const [validationError, setValidationError] = useState<string>('');
+/** One part of the matching settings as it is on the page: read when it opens, changed there, then saved or read again. */
+export function useConfigEditor<T>(part: 'match-filters' | 'search-approaches' | 'text-processing') {
+    const url = `/api/plex/music-search-config/${part}`;
+    const [state, setState] = useState<{ saved?: T; value?: T; failed?: boolean }>({});
+    const { saved, value, failed } = state;
+    const [saving, setSaving] = useState(false);
 
-    const loadData = useCallback(async () => {
+    /** before: what the page shows as the read starts; a change made during it stays */
+    const load = useCallback((before?: T) => {
         errorBoundary(async () => {
-            setLoading(true);
-            const response = await axios.get(endpoint);
-            setData(response.data);
-            setLoading(false);
-        }, () => {
-            setLoading(false);
-        });
-    }, [endpoint]);
+            const { data } = await axios.get<T>(url);
+            setState(({ value }) => ({ saved: data, value: value === before ? data : value }));
+        }, () => setState(state => ({ ...state, failed: true })), true);
+    }, [url]);
+    useEffect(() => load(), [load]);
 
-    const saveData = useCallback(async (dataToSave: T) => {
+    /** Without a value: what is typed has none, so it cannot be saved */
+    const change = useCallback((value?: T) => setState(state => ({ ...state, value })), []);
+
+    const onSave = useCallback((e: FormEvent) => {
+        e.preventDefault();
+        setSaving(true);
         errorBoundary(async () => {
-            if (validator) {
-                const validationErrorMsg = validator(dataToSave);
-                if (validationErrorMsg) {
-                    setValidationError(validationErrorMsg);
-                    enqueueSnackbar(`Validation Error: ${validationErrorMsg}`, { variant: 'error' });
+            await axios.post(url, value);
+            setState(state => ({ ...state, saved: value, failed: false }));
+            setSaving(false);
+            enqueueSnackbar('Settings saved');
+        }, () => setSaving(false));
+    }, [url, value]);
 
-                    return;
-                }
-            }
+    const onReload = useCallback(() => {
+        errorBoundary(async () => {
+            if (JSON.stringify(value) !== JSON.stringify(saved))
+                await confirm({ title: 'Reload the saved settings?', content: 'What you changed here since the last save is lost.', confirmationText: 'Reload' });
 
-            setValidationError('');
-            await axios.post(endpoint, dataToSave);
-            enqueueSnackbar('Configuration saved successfully', { variant: 'success' });
-            setData(dataToSave);
+            load(value);
         });
-    }, [endpoint, validator]);
+    }, [load, saved, value]);
 
-    return {
-        data,
-        loading,
-        validationError,
-        loadData,
-        saveData,
-        setData
-    };
+    return { value, loaded: saved !== undefined, failed, change, onSave, saving, onReload };
 }

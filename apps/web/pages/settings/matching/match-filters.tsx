@@ -1,197 +1,41 @@
-import { matchFilterFieldPattern } from '@spotify-to-plex/shared-utils/validation/matchFilterFieldPattern';
-import { Box, Button, Card, CardContent, Paper, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material"
-import { NextPage } from "next"
-import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout"
-import MonacoJsonEditor from "@/components/MonacoJsonEditor"
-import TableEditor from "@/components/TableEditor"
-import { errorBoundary } from "@/helpers/errors/errorBoundary"
-import { MatchFilterRule } from "@/types/MatchFilterTypes"
-import { Refresh, Save } from "@mui/icons-material"
-import axios from "axios"
-import { enqueueSnackbar } from "notistack"
-import { useState, useCallback, useEffect } from "react"
+import MonacoJsonEditor from "@/components/MonacoJsonEditor";
+import TableEditor from "@/components/TableEditor";
+import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout";
+import { useConfigEditor } from "@/hooks/useConfigEditor";
+import { matchFiltersProblem } from "@spotify-to-plex/music-search/validation/matchFiltersProblem";
+import { ToggleButton, ToggleButtonGroup } from "@mui/material";
+import type { NextPage } from "next";
+import { type MouseEvent, useCallback, useState } from "react";
 
-type ViewMode = 'ui' | 'json';
+const ABOUT = 'Checked from top to bottom. The first rule that fits wins, unless a later one finds the exact version.';
+const toggleStyle = {
+    '& .MuiToggleButton-root': { px: 2, py: 1, fontSize: 15, textTransform: 'none', color: 'text.primary' },
+    '& .MuiToggleButton-root.Mui-selected, & .MuiToggleButton-root.Mui-selected:hover': { bgcolor: 'primary.main', color: 'primary.contrastText' }
+};
 
 const MatchFiltersPage: NextPage = () => {
+    const { value: rules, change, ...editor } = useConfigEditor<string[]>('match-filters');
+    const [view, setView] = useState('rules');
+    const [mistake, setMistake] = useState('');
+    const problem = rules === undefined ? `The text is not valid JSON. ${mistake}` : matchFiltersProblem(rules);
+    // What is typed as JSON can be anything
+    const isList = Array.isArray(rules) && rules.every(rule => typeof rule === 'string');
+    const onViewChange = useCallback((_e: MouseEvent, view: string | null) => setView(before => view ?? before), []);
 
-    const [data, setData] = useState<MatchFilterRule[]>([]);
-    const [loading, setLoading] = useState(false);
-    const [validationError, setValidationError] = useState<string>('');
-    const [viewMode, setViewMode] = useState<ViewMode>('ui');
-
-    // Validation function
-    const validateFilters = useCallback((data: any) => {
-        if (!Array.isArray(data)) {
-            return 'Configuration must be an array';
-        }
-
-        for (let i = 0; i < data.length; i++) {
-            const filter = data[i];
-            if (!filter) {
-                return `Filter at index ${i} is null or undefined`;
-            }
-
-            if (typeof filter !== 'string') {
-                return `Filter at index ${i} must be a string expression`;
-            }
-
-            // Basic expression validation - allow optional operations
-            const condition = String.raw`${matchFilterFieldPattern()}(:(match|contains|similarity>=\d*\.?\d+))?`;
-            const validFieldPattern = new RegExp(String.raw`^${condition}((\s+(AND|OR)\s+${condition}))*$`);
-            if (!validFieldPattern.test(filter.trim())) {
-                return `Filter at index ${i}: invalid expression format`;
-            }
-        }
-
-        return null; // Valid
-    }, []);
-
-    const loadData = useCallback(async () => {
-        await errorBoundary(async () => {
-            setLoading(true);
-            const response = await axios.get('/api/plex/music-search-config/match-filters');
-            setData(response.data);
-            setLoading(false);
-        }, () => {
-            setLoading(false);
-        });
-    }, []);
-
-    const saveData = useCallback(async () => {
-        await errorBoundary(async () => {
-            const validationErrorMsg = validateFilters(data);
-            if (validationErrorMsg) {
-                setValidationError(validationErrorMsg);
-                enqueueSnackbar(`Validation Error: ${validationErrorMsg}`, { variant: 'error' });
-
-                return;
-            }
-
-            setValidationError('');
-            await axios.post('/api/plex/music-search-config/match-filters', data);
-            enqueueSnackbar('Match filters saved successfully', { variant: 'success' });
-
-        });
-    }, [data, validateFilters]);
-
-    const handleReset = useCallback(async () => {
-        // eslint-disable-next-line no-alert
-        if (confirm('Discard unsaved changes and reload the saved match filters?')) {
-            await loadData();
-            setValidationError('');
-        }
-    }, [loadData]);
-
-    const handleResetClick = useCallback(() => {
-        errorBoundary(handleReset);
-    }, [handleReset]);
-
-    const handleSaveClick = useCallback(() => {
-        errorBoundary(saveData);
-    }, [saveData]);
-
-    const handleViewModeChange = useCallback((
-        _event: React.MouseEvent<HTMLElement>,
-        newMode: ViewMode | null
-    ) => {
-        if (newMode) {
-            setViewMode(newMode);
-        }
-    }, []);
-
-    const handleDataChange = useCallback((newValue: MatchFilterRule[]) => {
-        setData(newValue);
-        setValidationError('');
-    }, []);
-
-    // Load data on component mount
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    if (loading) {
-        return (
-            <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography>
-                    Loading match filters...
-                </Typography>
-            </Box>
-        );
-    }
-
-    // JSON Schema for match filters
-    const matchFilterSchema = {
-        type: 'array',
-        items: {
-            type: 'string',
-            description: 'Expression string using simplified syntax (e.g., "artist:match AND title:contains")',
-            pattern: String.raw`^${matchFilterFieldPattern()}:(match|contains|similarity>=\d*\.?\d+)(\s+(AND|OR)\s+${matchFilterFieldPattern()}:(match|contains|similarity>=\d*\.?\d+))*$`
-        }
-    };
-
+    const viewSwitch = (
+        <ToggleButtonGroup exclusive aria-label="Show as" value={view} onChange={onViewChange} sx={toggleStyle}>
+            <ToggleButton value="rules" disabled={!isList}>Rules</ToggleButton>
+            <ToggleButton value="json">JSON</ToggleButton>
+        </ToggleButtonGroup>
+    );
 
     return (
-        <MusicSearchConfigLayout activeTab="match-filters" title="Match Filters">
-            <Card>
-                <CardContent>
-                    <Box>
-                        {/* Header */}
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 3 }}>
-                            <Typography variant="h6">
-                                Match Filters Configuration
-                            </Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
-                                <ToggleButtonGroup value={viewMode} exclusive onChange={handleViewModeChange} size="small">
-                                    <ToggleButton value="ui">UI</ToggleButton>
-                                    <ToggleButton value="json">JSON</ToggleButton>
-                                </ToggleButtonGroup>
-                                <Button onClick={handleResetClick} variant="outlined" size="small" startIcon={<Refresh />}>
-                                    Reload Saved
-                                </Button>
-                                <Button onClick={handleSaveClick} variant="contained" size="small" startIcon={<Save />}>
-                                    Save Configuration
-                                </Button>
-                            </Box>
-                        </Box>
-
-                        {/* Mode-specific descriptions */}
-                        {viewMode === 'ui' ? (
-                            <Typography
-                                variant="body2"
-                                sx={{
-                                    color: "text.secondary",
-                                    mb: 3
-                                }}>
-                                Add filter expressions to match tracks. Filters are evaluated in order - the first matching filter wins.
-                            </Typography>
-                        ) : (
-                            <Typography
-                                variant="body2"
-                                sx={{
-                                    color: "text.secondary",
-                                    mb: 3
-                                }}>
-                                Edit raw JSON for advanced configurations. Each filter should be a string expression.
-                                Filters are evaluated in order - the first matching filter wins.
-                            </Typography>
-                        )}
-
-                        {/* Content based on view mode */}
-                        <Paper variant="outlined" sx={{ p: 0 }}>
-                            {viewMode === 'ui' ? (
-                                <Box sx={{ p: 2 }}>
-                                    <TableEditor filters={data} onChange={setData} />
-                                </Box>
-                            ) : (
-                                <MonacoJsonEditor value={data} onChange={handleDataChange} schema={matchFilterSchema} height={500} error={validationError} />
-                            )}
-                        </Paper>
-                    </Box>
-                </CardContent>
-            </Card>
+        <MusicSearchConfigLayout page="Match filters" about={ABOUT} action={viewSwitch} editor={editor} problem={problem}>
+            {view === 'rules' && isList
+                ? <TableEditor rules={rules} onChange={change} />
+                : <MonacoJsonEditor value={rules} onChange={change} onMistake={setMistake} />}
         </MusicSearchConfigLayout>
     );
-}
+};
 
-export default MatchFiltersPage
+export default MatchFiltersPage;

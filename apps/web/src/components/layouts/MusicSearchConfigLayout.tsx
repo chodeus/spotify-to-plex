@@ -1,212 +1,38 @@
-import MainLayout from "@/layouts/MainLayout"
-import { Download, Restore, Upload } from "@mui/icons-material"
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Tab, Tabs, TextField, Typography } from "@mui/material"
-import axios from "axios"
-import { useRouter } from "next/router"
-import { enqueueSnackbar } from "notistack"
-import { ReactNode, useCallback, useRef, useState } from "react"
-import { errorBoundary } from "@/helpers/errors/errorBoundary"
+import type { useConfigEditor } from "@/hooks/useConfigEditor";
+import { Undo } from "@mui/icons-material";
+import { Alert, AlertTitle, Box, Button, Divider } from "@mui/material";
+import type { ReactNode } from "react";
+import SettingsUnread from "../SettingsUnread";
+import SettingsLayout from "./SettingsLayout";
 
-type MusicSearchConfigLayoutProps = {
+type Props = {
+    readonly page: 'Match filters' | 'Search approaches' | 'Text processing'
+    readonly about: string
+    readonly action?: ReactNode
+    readonly editor: Omit<ReturnType<typeof useConfigEditor>, 'change' | 'value'>
+    /** Why what is on the page cannot be saved */
+    readonly problem?: string
     readonly children: ReactNode
-    readonly title?: string
-    readonly activeTab: string
 }
 
-const TAB_CONFIG = [
-    { key: 'how-it-works', label: 'How It Works', path: '/settings/matching' },
-    { key: 'text-processing', label: 'Text Processing', path: '/settings/matching/text-processing' },
-    { key: 'match-filters', label: 'Match Filters', path: '/settings/matching/match-filters' },
-    { key: 'search-approaches', label: 'Search Approaches', path: '/settings/matching/search-approaches' },
-    { key: 'test', label: 'Test Configuration', path: '/settings/matching/test' }
-]
-
-const MusicSearchConfigLayout = (props: MusicSearchConfigLayoutProps) => {
-
-    const { children, title = "Matching", activeTab } = props
-
-    const router = useRouter()
-    const [resetting, setResetting] = useState(false)
-    const [importDialog, setImportDialog] = useState(false)
-    const [importJson, setImportJson] = useState("")
-    const fileInputRef = useRef<HTMLInputElement>(null)
-
-    const resetConfiguration = useCallback(() => {
-        // eslint-disable-next-line no-alert
-        if (!confirm('Reset ALL music search settings (match filters, text processing and search approaches) to defaults? This overwrites your current configuration.'))
-            return
-
-        setResetting(true)
-        errorBoundary(
-            async () => {
-                await axios.post("/api/plex/music-search-config/reset")
-                enqueueSnackbar("Configuration reset to defaults", { variant: "info" })
-                setResetting(false)
-                window.location.reload()
-            },
-            () => {
-                setResetting(false)
-            }
-        )
-    }, [])
-
-    const exportConfiguration = useCallback(() => {
-        errorBoundary(async () => {
-            const [matchFilters, textProcessing, searchApproaches] = await Promise.all([
-                axios.get("/api/plex/music-search-config/match-filters"),
-                axios.get("/api/plex/music-search-config/text-processing"),
-                axios.get("/api/plex/music-search-config/search-approaches")
-            ])
-
-            const config = {
-                matchFilters: matchFilters.data,
-                textProcessing: textProcessing.data,
-                searchApproaches: searchApproaches.data,
-                exportedAt: new Date().toISOString(),
-                version: "2.0.0"
-            }
-
-            const dataStr = JSON.stringify(config, null, 2)
-            const dataUri = `data:application/json;charset=utf-8,${encodeURIComponent(dataStr)}`
-
-            const exportFileDefaultName = `music-search-config-${new Date().toISOString()
-                .split("T")[0]}.json`
-
-            const linkElement = document.createElement("a")
-            linkElement.setAttribute("href", dataUri)
-            linkElement.setAttribute("download", exportFileDefaultName)
-            linkElement.click()
-
-            enqueueSnackbar("Configuration exported successfully", { variant: "success" })
-        })
-    }, [])
-
-    const importConfiguration = useCallback(() => {
-        if (fileInputRef.current) {
-            fileInputRef.current.click()
-        }
-    }, [])
-
-    const handleFileImport = useCallback((event: React.ChangeEvent<HTMLInputElement>) => {
-        const file = event.target.files?.[0]
-        if (file) {
-            errorBoundary(async () => {
-                const content = await file.text()
-                setImportJson(content)
-                setImportDialog(true)
-            })
-        }
-
-        if (fileInputRef.current) {
-            fileInputRef.current.value = ""
-        }
-    }, [])
-
-    const handleImportConfirm = useCallback(() => {
-        errorBoundary(async () => {
-            try {
-                const config = JSON.parse(importJson)
-
-                if (config.matchFilters) 
-                    await axios.post("/api/plex/music-search-config/match-filters", config.matchFilters)
-
-                if (config.textProcessing) 
-                    await axios.post("/api/plex/music-search-config/text-processing", config.textProcessing)
-
-                if (config.searchApproaches) 
-                    await axios.post("/api/plex/music-search-config/search-approaches", config.searchApproaches)
-
-                enqueueSnackbar("Configuration imported successfully", { variant: "success" })
-                setImportDialog(false)
-
-                setTimeout(() => window.location.reload(), 500)
-            } catch (error) {
-                enqueueSnackbar(
-                    `Failed to import configuration: ${error instanceof Error ? error.message : "Invalid JSON"}`,
-                    { variant: "error" }
-                )
-            }
-        })
-    }, [importJson])
-
-    const handleTabChange = useCallback((_event: React.SyntheticEvent, newValue: number) => {
-        const targetTab = TAB_CONFIG[newValue]
-        if (targetTab) {
-            router.push(targetTab.path)
-        }
-    }, [router])
-
-    const handleCloseImportDialog = useCallback(() => setImportDialog(false), [])
-    const handleImportJsonChange = useCallback(
-        (e: React.ChangeEvent<HTMLInputElement>) => setImportJson(e.target.value),
-        []
-    )
-
-    const activeTabIndex = TAB_CONFIG.findIndex(tab => tab.key === activeTab)
+/** The settings page of one part of the matching: its editor, what is wrong in it, and the save. */
+export default function MusicSearchConfigLayout({ page, about, action, editor, problem, children }: Props) {
+    const { loaded, failed, onSave, saving, onReload } = editor;
 
     return (
-        <MainLayout title={title} intro={<>Configure how the system matches songs between your playlists and Plex. Use the &ldquo;How It Works&rdquo; tab to understand the system, then configure your settings and test them immediately.</>}>
-            <Paper elevation={0} sx={{ p: 2, bgcolor: "action.hover", mb: 3 }}>
-                <Box sx={{ display: "flex", gap: 2, alignItems: "center", flexWrap: "wrap" }}>
-                    <Button loading={resetting} onClick={resetConfiguration} variant="outlined" color="warning" startIcon={<Restore />}>
-                        Reset All to Defaults
-                    </Button>
-
-                    <Button onClick={exportConfiguration} variant="outlined" startIcon={<Download />}>
-                        Export Configuration
-                    </Button>
-
-                    <Button onClick={importConfiguration} variant="outlined" startIcon={<Upload />}>
-                        Import Configuration
-                    </Button>
-
-                    <input ref={fileInputRef} type="file" accept=".json" style={{ display: "none" }} onChange={handleFileImport} />
+        <SettingsLayout page={page} about={about} action={loaded ? action : undefined}>
+            {(!loaded || !!failed) && <SettingsUnread failed={failed} onRetry={onReload} />}
+            {!!loaded &&
+                <Box component="form" onSubmit={onSave} sx={{ display: 'flex', flexDirection: 'column', gap: 2.25, mt: failed ? 2.25 : 0 }}>
+                    {children}
+                    {!!problem && <Alert severity="error" sx={{ overflowWrap: 'anywhere' }}><AlertTitle>{problem}</AlertTitle>You cannot save until this is fixed.</Alert>}
+                    <Divider />
+                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                        <Button type="submit" variant="contained" loading={saving} disabled={!!problem}>Save</Button>
+                        <Button startIcon={<Undo />} disabled={saving} onClick={onReload}>Reload saved</Button>
+                    </Box>
                 </Box>
-            </Paper>
-
-            <Box>
-                <Tabs value={activeTabIndex >= 0 ? activeTabIndex : 0} onChange={handleTabChange} sx={{ mb: 3 }} variant="scrollable" scrollButtons="auto">
-                    {TAB_CONFIG.map((tab) => (
-                        <Tab key={tab.key} label={tab.label} />
-                    ))}
-                </Tabs>
-
-                {children}
-            </Box>
-
-            <Dialog open={importDialog} onClose={handleCloseImportDialog} maxWidth="md" fullWidth>
-                <DialogTitle>
-                    Import Configuration
-                </DialogTitle>
-                <DialogContent>
-                    <Typography variant="body2" sx={{ mb: 2 }}>
-                        Review the configuration below before importing. This will overwrite your current settings.
-                    </Typography>
-                    <TextField
-                        fullWidth
-                        multiline
-                        rows={15}
-                        value={importJson}
-                        onChange={handleImportJsonChange}
-                        variant="outlined"
-                        sx={{
-                            "& .MuiInputBase-input": {
-                                fontFamily: 'Monaco, Consolas, "Courier New", monospace',
-                                fontSize: "0.875rem"
-                            }
-                        }}
-                    />
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={handleCloseImportDialog}>Cancel</Button>
-                    <Button onClick={handleImportConfirm} variant="contained" color="primary">
-                        Import Configuration
-                    </Button>
-                </DialogActions>
-            </Dialog>
-        </MainLayout>
-    )
+            }
+        </SettingsLayout>
+    );
 }
-
-
-export default MusicSearchConfigLayout

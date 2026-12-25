@@ -1,160 +1,82 @@
-import React, { useRef, useCallback, useEffect, forwardRef, useImperativeHandle } from 'react';
-import { Box, Paper, Alert, Typography } from '@mui/material';
-import Editor from '@monaco-editor/react';
-import type * as monaco from 'monaco-editor';
+import Editor, { type OnMount, type OnValidate } from '@monaco-editor/react';
+import { Paper } from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 
-// Whether the editor's text already holds this value, however it is formatted
-function holdsValue(text: string, value: unknown) {
+const OPTIONS = {
+    ariaLabel: 'Settings as JSON',
+    minimap: { enabled: false },
+    scrollBeyondLastLine: false,
+    fontSize: 14,
+    scrollbar: { alwaysConsumeMouseWheel: false },
+    automaticLayout: true,
+    formatOnPaste: true,
+    formatOnType: true
+};
+
+function parsed(text: string) {
     try {
-        return JSON.stringify(JSON.parse(text)) === JSON.stringify(value);
+        return JSON.parse(text);
     } catch {
-        return false;
+        // Not JSON yet
     }
 }
 
-type MonacoJsonEditorProps = {
-    readonly value: any;
-    readonly onChange?: (value: any) => void;
-    readonly schema?: any; // JSON Schema for validation
-    readonly height?: number;
-    readonly readOnly?: boolean;
-    readonly error?: string;
-};
+type Props = {
+    readonly value: unknown
+    /** Gets nothing while the text is not JSON */
+    readonly onChange: (value: any) => void
+    /** Gets the first mistake in the text, with its line; empty when there is none */
+    readonly onMistake: (mistake: string) => void
+}
 
-export type MonacoJsonEditorHandle = {
-    getCurrentValue: () => any;
-};
-
-const MonacoJsonEditor = forwardRef<MonacoJsonEditorHandle, MonacoJsonEditorProps>((props, ref) => {
-    const {
-        value,
-        onChange,
-        schema,
-        height = 400,
-        readOnly = false,
-        error
-    } = props;
-
-    const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | undefined>(undefined);
-
-    const jsonString = React.useMemo(() => {
-        return JSON.stringify(value, null, 2);
-    }, [value]);
+/** Edits a value as JSON text. */
+export default function MonacoJsonEditor({ value, onChange, onMistake }: Props) {
+    const editorRef = useRef<Parameters<OnMount>[0] | undefined>(undefined);
+    const json = useMemo(() => JSON.stringify(value, null, 2), [value]);
 
     // Monaco mounts asynchronously, so the value may have moved on by then
-    const latestJson = useRef(jsonString);
-    latestJson.current = jsonString;
+    const latestJson = useRef(json);
+    latestJson.current = json;
 
     const emitted = useRef<unknown>(undefined);
 
-    const handleEditorDidMount = useCallback((editor: monaco.editor.IStandaloneCodeEditor, monacoInstance: typeof monaco) => {
+    const onMount = useCallback<OnMount>((editor, monaco) => {
         editorRef.current = editor;
         if (editor.getValue() !== latestJson.current)
             editor.setValue(latestJson.current);
 
-        // Configure JSON schema validation if provided
-        if (schema) {
-            monacoInstance.json.jsonDefaults.setDiagnosticsOptions({
-                validate: true,
-                schemaValidation: 'error',
-                schemas: [{
-                    uri: 'http://internal/schema.json',
-                    fileMatch: ['*'],
-                    schema
-                }]
-            });
-        }
-
-        // Configure editor theme and options
-        monacoInstance.editor.defineTheme('custom-dark', {
-            base: 'vs-dark',
-            inherit: true,
-            rules: [],
-            colors: {
-                'editor.background': '#1e1e1e',
-            }
-        });
-
-        monacoInstance.editor.setTheme('custom-dark');
-    }, [schema]);
-
-    const handleEditorChange = useCallback((value: string | undefined) => {
-        if (!value || !onChange) return;
-
-        try {
-            const parsedValue = JSON.parse(value);
-            emitted.current = parsedValue;
-            onChange(parsedValue);
-        } catch {
-            // Don't call onChange with invalid JSON - let Monaco handle validation visually
-        }
-    }, [onChange]);
-
-    // Get current JSON value
-    const getCurrentValue = useCallback(() => {
-        if (!editorRef.current) return null;
-
-        const content = editorRef.current.getValue();
-        try {
-            return JSON.parse(content);
-        } catch {
-            return null;
-        }
+        monaco.editor.defineTheme('custom-dark', { base: 'vs-dark', inherit: true, rules: [], colors: { 'editor.background': '#121212' } });
+        monaco.editor.setTheme('custom-dark');
     }, []);
 
-    // Expose getCurrentValue through ref
-    useImperativeHandle(ref, () => ({
-        getCurrentValue
-    }));
+    const onTextChange = useCallback((text = '') => {
+        emitted.current = parsed(text);
+        onChange(emitted.current);
+    }, [onChange]);
+
+    const onValidate = useCallback<OnValidate>(markers => {
+        const [first] = [...markers].sort((a, b) => a.startLineNumber - b.startLineNumber);
+        onMistake(first ? `Line ${first.startLineNumber}: ${first.message}` : '');
+    }, [onMistake]);
 
     // Uncontrolled, so an edit never comes back re-formatted under the cursor. Only a value from
     // outside (a load or a reload) replaces the text, never the one this editor emitted
     useEffect(() => {
         const editor = editorRef.current;
-        if (editor && value !== emitted.current && !holdsValue(editor.getValue(), value))
-            editor.setValue(jsonString);
-    }, [value, jsonString]);
+        if (editor && value !== emitted.current && JSON.stringify(parsed(editor.getValue())) !== JSON.stringify(value))
+            editor.setValue(json);
+    }, [value, json]);
 
     return (
-        <Box>
-            {error ? <Alert severity="error" sx={{ mb: 2 }}>
-                <Typography variant="body2">
-                    <strong>Validation Error:</strong><br />
-                    {error}
-                </Typography>
-            </Alert> : null}
-
-            <Paper variant="outlined">
-                <Editor
-                    height={`${height}px`}
-                    language="json"
-                    defaultValue={jsonString}
-                    onChange={handleEditorChange}
-                    onMount={handleEditorDidMount}
-                    options={{
-                        readOnly,
-                        minimap: { enabled: false },
-                        scrollBeyondLastLine: false,
-                        fontSize: 14,
-                        lineNumbers: 'on',
-                        roundedSelection: false,
-                        scrollbar: {
-                            alwaysConsumeMouseWheel: false
-                        },
-                        automaticLayout: true,
-                        folding: true,
-                        bracketPairColorization: {
-                            enabled: true
-                        },
-                        formatOnPaste: true,
-                        formatOnType: true
-                    }}
-                />
-            </Paper>
-        </Box>
+        <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+            <Editor
+                height="420px"
+                language="json"
+                defaultValue={json}
+                onChange={onTextChange}
+                onMount={onMount}
+                onValidate={onValidate}
+                options={OPTIONS} />
+        </Paper>
     );
-});
-
-MonacoJsonEditor.displayName = 'MonacoJsonEditor';
-
-export default MonacoJsonEditor;
+}

@@ -54,11 +54,13 @@ type Props = {
     readonly page?: (typeof PAGES)[number]['title']
     readonly about?: ReactNode
     readonly status?: CardStatus
+    /** Beside the title */
+    readonly action?: ReactNode
     readonly children?: ReactNode
 }
 
 /** A page of the settings beside the list of all of them. */
-export default function SettingsLayout({ page, about, status, children }: Props) {
+export default function SettingsLayout({ page, about, status, action, children }: Props) {
     return (
         <MainLayout title={page ?? 'Settings'} heading={false}>
             {!!page && <Box sx={{ display: { md: 'none' } }}><BackLink href="/settings">Settings</BackLink></Box>}
@@ -77,6 +79,7 @@ export default function SettingsLayout({ page, about, status, children }: Props)
                         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '8px 20px', mb: 2.75, color: 'text.secondary', fontSize: 15 }}>
                             <Typography component="h2" sx={{ color: 'text.primary', fontSize: 22, fontWeight: 500, lineHeight: 1.25 }}>{page}</Typography>
                             {!!status && <StatusLine status={status} />}
+                            {action}
                             {!!about && <Box sx={{ flexBasis: '100%' }}>{about}</Box>}
                         </Box>
                         {children}

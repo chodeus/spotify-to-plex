@@ -5,6 +5,7 @@ import type { GetSettingsResponse } from "@/pages/api/settings";
 import { Alert, Button } from "@mui/material";
 import Link from "next/link";
 import SettingsLayout from "./layouts/SettingsLayout";
+import SettingsUnread from "./SettingsUnread";
 import PlexServerForm from "./PlexServerForm";
 
 function statusOf({ uri }: GetSettingsResponse, { health, name }: ReturnType<typeof usePlexServer>): CardStatus | undefined {
@@ -28,12 +29,11 @@ export default function PlexServerSettings() {
 
     return (
         <SettingsLayout page="Plex server">
-            {!!settings && <Alert severity="warning" action={<Button component={Link} href="/" color="inherit" size="small">Sign in</Button>}>
-                You are not signed in to Plex
-            </Alert>}
-            {!settings && !!failed && <Alert severity="error" action={<Button color="inherit" size="small" onClick={reload}>Try again</Button>}>
-                The settings could not be read
-            </Alert>}
+            {settings
+                ? <Alert severity="warning" action={<Button component={Link} href="/" color="inherit" size="small">Sign in</Button>}>
+                    You are not signed in to Plex
+                </Alert>
+                : <SettingsUnread failed={failed} onRetry={reload} />}
         </SettingsLayout>
     );
 }

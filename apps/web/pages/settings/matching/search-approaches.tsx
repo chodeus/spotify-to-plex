@@ -1,142 +1,27 @@
 import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout";
 import SearchApproachCard from "@/components/MusicSearchConfig/SearchApproachCard";
 import { useConfigEditor } from "@/hooks/useConfigEditor";
-import { Add as AddIcon, Refresh, Save } from "@mui/icons-material";
-import { Box, Button, Card, CardContent, Typography } from "@mui/material";
-import { NextPage } from "next";
-import { useCallback, useEffect, useState } from "react";
+import type { SearchApproachConfig } from "@spotify-to-plex/music-search/types/SearchApproachConfig";
+import { Add } from "@mui/icons-material";
+import { Box, Button } from "@mui/material";
+import type { NextPage } from "next";
+import { useCallback } from "react";
 
-type SearchApproachConfig = {
-    id: string;
-    filtered?: boolean;
-    trim?: boolean;
-    removeQuotes?: boolean;
-};
+const SearchApproachesPage: NextPage = () => {
+    const { value: approaches = [], change, ...editor } = useConfigEditor<SearchApproachConfig[]>('search-approaches');
+    const onChange = useCallback((index: number, approach?: SearchApproachConfig) => change(approaches.flatMap((before, i) => i === index ? approach ?? [] : before)), [approaches, change]);
+    const onAdd = useCallback(() => change([...approaches, { id: '' }]), [approaches, change]);
 
-const validateSearchApproaches = (data: SearchApproachConfig[]) => {
-    if (!Array.isArray(data)) {
-        return 'Search approaches must be an array';
-    }
-
-    for (let i = 0; i < data.length; i++) {
-        const approach = data[i];
-        if (!approach?.id || typeof approach.id !== 'string') {
-            return `Approach at index ${i} must have a valid ID`;
-        }
-    }
-
-    return null;
-};
-
-const TextProcessingPage: NextPage = () => {
-
-    const { data, loading, loadData, saveData } = useConfigEditor<SearchApproachConfig[]>(
-        '/api/plex/music-search-config/search-approaches',
-        validateSearchApproaches
-    );
-
-    const [localData, setLocalData] = useState<SearchApproachConfig[]>([]);
-
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    useEffect(() => {
-        if (data) {
-            setLocalData(data);
-        }
-    }, [data]);
-
-    // useConfigEditor reports success and every failure itself
-    const handleSaveClick = useCallback(() => {
-        saveData(localData);
-    }, [localData, saveData]);
-
-    const handleReset = useCallback(() => {
-        // eslint-disable-next-line no-alert
-        if (confirm('Discard unsaved changes and reload the saved search approaches?')) {
-            loadData();
-        }
-    }, [loadData]);
-
-    const handleApproachChange = useCallback((index: number, newApproach: SearchApproachConfig) => {
-        setLocalData(prev => {
-            const newApproaches = [...prev];
-            newApproaches[index] = newApproach;
-
-            return newApproaches;
-        });
-    }, []);
-
-    const handleApproachDelete = useCallback((index: number) => {
-        setLocalData(prev => prev.filter((_, i) => i !== index));
-    }, []);
-
-    const handleAddApproach = useCallback(() => {
-        const newApproach: SearchApproachConfig = {
-            id: `approach-${Date.now()}`,
-            filtered: false,
-            trim: false,
-            removeQuotes: false
-        };
-        setLocalData(prev => [...prev, newApproach]);
-    }, []);
-
-    const createApproachChangeHandler = useCallback((index: number) => {
-        return (newApproach: SearchApproachConfig) => handleApproachChange(index, newApproach);
-    }, [handleApproachChange]);
-
-    const createApproachDeleteHandler = useCallback((index: number) => {
-        return () => handleApproachDelete(index);
-    }, [handleApproachDelete]);
-
-    if (loading) {
-        return (
-            <Typography>
-                Loading search approaches configuration...
-            </Typography>
-        );
-    }
-
+    const problem = approaches.length === 0 ? 'There is no approach, and a sync cannot search without one' : undefined;
 
     return (
-        <MusicSearchConfigLayout activeTab="search-approaches" title="Search Approaches">
-            <Card>
-                <CardContent>
-                    <Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1, mb: 3 }}>
-                            <Typography variant="h6">Search Approaches</Typography>
-                            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                                <Button onClick={handleReset} variant="outlined" size="small" startIcon={<Refresh />}>
-                                    Reload Saved
-                                </Button>
-                                <Button onClick={handleSaveClick} variant="contained" size="small" startIcon={<Save />}>
-                                    Save Configuration
-                                </Button>
-                            </Box>
-                        </Box>
-
-                        <Typography
-                            variant="body2"
-                            sx={{
-                                color: "text.secondary",
-                                mb: 3
-                            }}>
-                            Configure when to apply the text processing rules. Each approach represents a different combination.
-                        </Typography>
-
-                        {localData.map((approach, index) => (
-                            <SearchApproachCard key={index} approach={approach} onChange={createApproachChangeHandler(index)} onDelete={createApproachDeleteHandler(index)} disabled={loading} />
-                        ))}
-
-                        <Button onClick={handleAddApproach} startIcon={<AddIcon />} variant="outlined" size="small">
-                            Add Search Approach
-                        </Button>
-                    </Box>
-                </CardContent>
-            </Card>
+        <MusicSearchConfigLayout page="Search approaches" about="Each one is a search. They use the rules from Text processing." editor={editor} problem={problem}>
+            <Box component="ul" sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, m: 0, p: 0, listStyle: 'none' }}>
+                {approaches.map((approach, index) => <SearchApproachCard key={index} approach={approach} index={index} only={approaches.length === 1} onChange={onChange} />)}
+            </Box>
+            <Button startIcon={<Add />} onClick={onAdd} sx={{ alignSelf: 'flex-start' }}>Add an approach</Button>
         </MusicSearchConfigLayout>
     );
-}
+};
 
-export default TextProcessingPage
+export default SearchApproachesPage;
