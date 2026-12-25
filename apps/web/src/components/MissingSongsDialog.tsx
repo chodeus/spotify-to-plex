@@ -85,6 +85,11 @@ export default function MissingSongsDialog({ tracks, playlist, onPick, onClose }
                         {linked.length > 0 && <LinksDownload type="tidal" ids={ids} />}
                         {source === 'spotify' && <LinksDownload type="spotify" ids={ids} />}
                     </Box>
+                    {!!lidarr && albums.length === 0 &&
+                        <Message severity="info" title="No albums to send">
+                            None of the missing songs has an album to send to Lidarr.
+                        </Message>
+                    }
                     <TidalMessages
                         ready={ready}
                         looked={looked}

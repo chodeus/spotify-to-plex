@@ -76,7 +76,7 @@ This shows you exactly what is going on and helps identify why a track couldn't 
 
 On a playlist's page, **View missing songs** shows the songs that were not found. There you can:
 
-- Download their Spotify links as a text file
+- Download their Spotify links as a text file, for a playlist from Spotify
 - Look them up on Tidal (requires [Tidal credentials](installation#3-tidal-api-credentials-optional))
 - Send missing albums to [Lidarr](integrations/lidarr) for automatic download
 - Search via [SLSKD](integrations/slskd) for P2P downloads

@@ -69,6 +69,10 @@ const theme = createTheme({
                     textTransform: 'none',
                     fontWeight: 500,
                     whiteSpace: 'nowrap',
+                    variants: [
+                        { props: { variant: 'outlined' }, style: { borderColor: '#4a4a4a', color: '#f4f4f4' } },
+                        { props: { variant: 'outlined', color: 'error' }, style: { color: '#ff9a8f' } }
+                    ]
                 }
             }
         },
