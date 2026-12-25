@@ -1,7 +1,7 @@
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { itemRow, lidarrRow, type LogRowData, partRow, slskdRow } from "@/helpers/logRows";
 import { cardSource } from "@/helpers/playlistCard";
-import { STEP_NAMES } from "@/helpers/syncProblem";
+import { STEP_NAMES } from "@spotify-to-plex/shared-utils/sync/syncProblem";
 import { usePolled } from "@/hooks/usePolled";
 import type { GetLogsResponse } from "@/pages/api/logs";
 import type { SyncPartsResponse } from "@/pages/api/sync/parts";

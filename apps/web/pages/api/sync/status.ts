@@ -1,5 +1,5 @@
 import { generateError } from '@/helpers/errors/generateError';
-import { syncProblem } from '@/helpers/syncProblem';
+import { syncProblem } from '@spotify-to-plex/shared-utils/sync/syncProblem';
 import { readJSON } from '@spotify-to-plex/plex-config/utils/fileUtils';
 import type { SyncLogCollection, SyncTypeLogCollection } from '@spotify-to-plex/shared-types/common/sync';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';

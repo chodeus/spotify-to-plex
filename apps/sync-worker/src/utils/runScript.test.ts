@@ -46,10 +46,10 @@ describe('runScript', () => {
 
     it('covers every script the scheduler runs', () => {
         const scheduler = readFileSync(join(WORKER_DIR, 'src', 'scheduler.ts'), 'utf8');
-        const names = [...scheduler.matchAll(/runScript\('([^']+)'\)/g)].map(match => match[1]);
+        const names = [...scheduler.matchAll(/run(?:Script|Notify)\('([^']+)'\)/g)].map(match => match[1]);
         const { scripts } = JSON.parse(readFileSync(join(WORKER_DIR, 'package.json'), 'utf8')) as { scripts: Record<string, string> };
 
-        expect(names).toEqual(['sync', 'sync:lidarr', 'sync:slskd', 'mqtt']);
+        expect(names).toEqual(['sync', 'notify', 'sync:lidarr', 'notify:lidarr', 'sync:slskd', 'notify:slskd', 'mqtt']);
         expect(names.filter(name => !scripts[name])).toEqual([]);
     });
 });

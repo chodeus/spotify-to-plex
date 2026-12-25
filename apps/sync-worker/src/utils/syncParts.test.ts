@@ -9,7 +9,6 @@ import { latestResults, partAbout, partStatus, SYNC_PARTS } from '../../../web/s
 
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
 vi.mock('@/helpers/runningParts', async () => import('../../../web/src/helpers/runningParts'));
-vi.mock('@/helpers/syncProblem', async () => import('../../../web/src/helpers/syncProblem'));
 
 const NOW = new Date(2026, 11, 24, 10, 30);
 const at = (day: number, hour: number, minute: number) => new Date(2026, 11, day, hour, minute).getTime();

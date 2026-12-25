@@ -1,6 +1,6 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { runningParts } from '@/helpers/runningParts';
-import { STEP_NAMES } from '@/helpers/syncProblem';
+import { STEP_NAMES } from '@spotify-to-plex/shared-utils/sync/syncProblem';
 import { deleteJSON, readJSON } from '@spotify-to-plex/plex-config/utils/fileUtils';
 import type { SyncLogCollection, SyncType } from '@spotify-to-plex/shared-types/common/sync';
 import type { LidarrSyncLog } from '@spotify-to-plex/shared-types/lidarr/LidarrSyncLog';
