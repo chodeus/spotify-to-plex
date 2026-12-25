@@ -1,138 +1,41 @@
-import { Box, Card, CardContent, Divider, Typography } from "@mui/material"
-import { NextPage } from "next"
-import MusicSearchConfigLayout from "@/components/layouts/MusicSearchConfigLayout"
-import ProcessingStep from "@/components/MusicSearchConfig/ProcessingStep"
+import MatchingTools from "@/components/MusicSearchConfig/MatchingTools";
+import ProcessingStep from "@/components/MusicSearchConfig/ProcessingStep";
+import SettingsLayout from "@/components/layouts/SettingsLayout";
+import { Box, Divider, Link as MuiLink, Typography } from "@mui/material";
+import type { NextPage } from "next";
+import Link from "next/link";
 
-const MusicSearchConfigIndexPage: NextPage = () => {
-    return (
-        <MusicSearchConfigLayout activeTab="how-it-works">
-            <Card>
-                <CardContent>
-                    <Box sx={{ p: 3 }}>
-                        <Typography
-                            variant="h5"
-                            gutterBottom
-                            sx={{
-                                fontWeight: "bold"
-                            }}>
-                            System Overview
-                        </Typography>
-                        <Typography variant="body1">
-                            The Music Search Configuration system matches tracks from your Spotify playlists to tracks in your Plex media library. There are mainy cases when the naming in Spotify is not the same as the naming in Plex. This is where the configuration comes in. Trying to match based on different scenario&apos;s.
-                        </Typography>
+const STEPS = [
+    ['Song from a playlist', 'Title, artist, album'],
+    ['Text processing', 'Clean up the names'],
+    ['Search approaches', 'Try several searches'],
+    ['Match filters', 'Keep only good matches'],
+    ['Song in Plex', 'The final match']
+] as const;
 
-                        <Divider sx={{ my: 4 }} />
+const PAGES = [
+    { title: 'Text processing', path: 'text-processing', about: 'Removes words such as “Remaster” or “Radio Edit”, and cuts a title at characters such as “(”. “Song (Remaster)” becomes “song”, and “Track - 2023 Mix” becomes “track”.' },
+    { title: 'Search approaches', path: 'search-approaches', about: 'Searches several ways: the exact name, filtered, trimmed, and both.' },
+    { title: 'Match filters', path: 'match-filters', about: 'Decide which of the songs found is the right one, by title, artist, album, version or length.' },
+    { title: 'Test a song', path: 'test', about: 'Shows what one song matches with your settings.' }
+];
 
-                        {/* Visual Flow Diagram */}
-                        <Typography
-                            variant="h5"
-                            gutterBottom
-                            sx={{
-                                fontWeight: "bold"
-                            }}>
-                            Processing Flow
-                        </Typography>
-                        <Box
-                            sx={{
-                                display: 'flex',
-                                flexDirection: { xs: 'column', md: 'row' },
-                                alignItems: { xs: 'stretch', md: 'center' },
-                                justifyContent: 'center',
-                                my: 4,
-                                gap: { xs: 1, md: 0 },
-                            }}>
-                            <ProcessingStep title="Spotify Track" description="Source metadata" />
-                            <ProcessingStep title="Text Processing" description="Clean & normalize" />
-                            <ProcessingStep title="Search Approaches" description="Multiple strategies" />
-                            <ProcessingStep title="Match Filters" description="Quality scoring" />
-                            <ProcessingStep title="Plex Match" description="Final result" isLast />
-                        </Box>
+const MatchingPage: NextPage = () => (
+    <SettingsLayout page="Matching" about="A song often has a different name in Plex. These settings decide when two names are the same song.">
+        <Box component="ol" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 1.25, m: 0, p: 0, listStyle: 'none' }}>
+            {STEPS.map(([title, description], index) => <ProcessingStep key={title} step={index + 1} title={title} description={description} />)}
+        </Box>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, my: 2.75 }}>
+            {PAGES.map(({ title, path, about }) => (
+                <Box key={path}>
+                    <MuiLink component={Link} href={`/settings/matching/${path}`} sx={{ fontSize: 17, fontWeight: 500 }}>{title}</MuiLink>
+                    <Typography color="textSecondary" sx={{ maxWidth: 680, mt: 0.5, fontSize: 15 }}>{about}</Typography>
+                </Box>
+            ))}
+        </Box>
+        <Divider sx={{ mb: 2.25 }} />
+        <MatchingTools />
+    </SettingsLayout>
+);
 
-                        <Divider sx={{ my: 4 }} />
-
-                        {/* Component Explanations */}
-                        <Typography
-                            variant="h5"
-                            gutterBottom
-                            sx={{
-                                fontWeight: "bold"
-                            }}>
-                            System Components
-                        </Typography>
-                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3, mb: 4 }}>
-                            <Card elevation={2}>
-                                <CardContent>
-                                    <Typography
-                                        variant="h6"
-                                        color="primary"
-                                        sx={{
-                                            fontWeight: "bold"
-                                        }}>
-                                        Text Processing
-                                    </Typography>
-                                    <Typography
-                                        variant="body2"
-                                        sx={{
-                                            pb: 1
-                                        }}>
-                                        Cleans and normalizes track metadata by removing special characters and other content (like &quot;Remaster&quot;, &quot;Deluxe Edition&quot;), and standardizing text formatting.
-                                    </Typography>
-                                    <Typography variant="body2">
-                                        <strong>Examples:</strong> &quot;Song (Remaster)&quot; → &quot;song&quot;,
-                                        &quot;Track - 2023 Mix&quot; → &quot;track&quot;
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-
-                            <Card elevation={2}>
-                                <CardContent>
-                                    <Typography
-                                        variant="h6"
-                                        color="primary"
-                                        sx={{
-                                            fontWeight: "bold"
-                                        }}>
-                                        Search Approaches
-                                    </Typography>
-                                    <Typography
-                                        variant="body2"
-                                        sx={{
-                                            pb: 1
-                                        }}>
-                                        Apply different search approaches to find matches.
-                                    </Typography>
-                                    <Typography variant="body2">
-                                        <strong>Strategies:</strong> Exact match, filtered, trimmed, filtered and trimmed
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-
-                            <Card elevation={2}>
-                                <CardContent>
-                                    <Typography
-                                        variant="h6"
-                                        color="primary"
-                                        sx={{
-                                            fontWeight: "bold"
-                                        }}>
-                                        Match Filters
-                                    </Typography>
-                                    <Typography
-                                        variant="body2"
-                                        sx={{
-                                            pb: 1
-                                        }}>
-                                        Applies quality filters to rank potential matches based on matching songs, artist and albums.
-                                    </Typography>
-                                </CardContent>
-                            </Card>
-                        </Box>
-
-                    </Box>
-                </CardContent>
-            </Card>
-        </MusicSearchConfigLayout>
-    );
-}
-
-export default MusicSearchConfigIndexPage
+export default MatchingPage;

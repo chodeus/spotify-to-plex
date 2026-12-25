@@ -1,7 +1,8 @@
 
 export function getErrorMessage(e: unknown) {
-    const error = e as { response?: { data?: { error?: string; message?: string } }; message?: string };
-    const message = error.response?.data?.error || error.response?.data?.message || error.message;
+    const error = e as { response?: { data?: { error?: string; message?: string; msg?: string } }; message?: string };
+    const data = error.response?.data;
+    const message = [data?.error, data?.message, data?.msg, error.message].find(Boolean);
     if (message)
         return message;
 

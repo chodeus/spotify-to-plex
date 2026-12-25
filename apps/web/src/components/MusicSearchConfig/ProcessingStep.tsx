@@ -1,46 +1,18 @@
-import React from 'react';
-import { Box, Typography, Paper } from '@mui/material';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import { Paper, Typography } from '@mui/material';
 
-type ProcessingStepProps = {
-    readonly title: string;
-    readonly description: string;
-    readonly isLast?: boolean;
+type Props = {
+    readonly step: number
+    readonly title: string
+    readonly description: string
 }
 
-const ProcessingStep: React.FC<ProcessingStepProps> = ({ title, description, isLast = false }) => (
-    <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <Paper
-            elevation={2}
-            sx={{
-                p: 2,
-                minWidth: 140,
-                textAlign: 'center',
-                bgcolor: 'primary.light',
-                color: 'primary.contrastText',
-            }}
-        >
-            <Typography
-                variant="subtitle2"
-                sx={{
-                    fontWeight: "bold"
-                }}>
-                {title}
-            </Typography>
-            <Typography variant="caption" sx={{ display: 'block', mt: 0.5 }}>
-                {description}
-            </Typography>
+/** One step a song goes through on its way to its match in Plex. */
+export default function ProcessingStep({ step, title, description }: Props) {
+    return (
+        <Paper variant="outlined" component="li" sx={{ p: 1.75, bgcolor: '#121212' }}>
+            <Typography sx={{ fontSize: 14, color: 'primary.main' }}>{step}</Typography>
+            <Typography sx={{ fontSize: 16, fontWeight: 500, lineHeight: 1.3 }}>{title}</Typography>
+            <Typography sx={{ fontSize: 14, color: 'text.secondary' }}>{description}</Typography>
         </Paper>
-        {!isLast && (
-            <ArrowForwardIcon
-                sx={{
-                    mx: 2,
-                    color: 'primary.main',
-                    fontSize: 32,
-                }}
-            />
-        )}
-    </Box>
-);
-
-export default ProcessingStep;
+    );
+}
