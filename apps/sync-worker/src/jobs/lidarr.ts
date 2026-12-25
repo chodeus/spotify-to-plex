@@ -1,3 +1,4 @@
+import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import { getLidarrSettings } from "@spotify-to-plex/plex-config/functions/getLidarrSettings";
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
 import { LidarrAlbumData } from "@spotify-to-plex/shared-types/lidarr/LidarrAlbumData";
@@ -335,7 +336,7 @@ function run() {
             console.log('Lidarr sync completed');
         })
         .catch((e: unknown) => {
-            console.error('Lidarr sync failed:', e);
+            console.error(`Lidarr sync failed: ${describeHttpError(e)}`);
         });
 }
 

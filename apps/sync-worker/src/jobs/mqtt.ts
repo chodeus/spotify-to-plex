@@ -1,3 +1,4 @@
+import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 import { getById } from '@spotify-to-plex/plex-music-search/functions/getById';
 import { plexHomeUserOf } from '@spotify-to-plex/plex-helpers/utils/plexSettingsFor';
@@ -353,7 +354,7 @@ function run() {
             console.log('MQTT sync complete');
         })
         .catch((e: unknown) => {
-            console.error('MQTT sync failed:', e);
+            console.error(`MQTT sync failed: ${describeHttpError(e)}`);
         });
 }
 

@@ -58,11 +58,13 @@ Playlists are made in the Plex account you signed in with. To make a user's play
 
 ## Security
 
-When you login to your Spotify account, the tokens are stored in `spotify.json` in your storage folder (`/app/config`).
+When you login to your Spotify account, the tokens are stored in `spotify.json` in your storage folder (`/app/config`). Your Plex sign-in is stored in `plex.json` there.
+
+Only the user that the app runs as (`PUID`) can read these two files. API keys, client secrets and passwords stay in the container's settings: the app does not save, show or log them.
 
 ### Encryption
 
-Sensitive data is encrypted using an encryption key that you provide:
+The Spotify and Plex tokens are encrypted using an encryption key that you provide:
 
 ```sh
 -e ENCRYPTION_KEY=your_encryption_key_here
@@ -74,8 +76,13 @@ Generate a secure key using:
 openssl rand -hex 32
 ```
 
+Without a valid key, no Spotify account can connect, and the Plex token is saved as plain text. The container log says so at the start.
+
+Versions before 2.0 cannot read the encrypted Plex token: if you go back to one, sign in to Plex again.
+
 ### Best Practices
 
 - Properly protect the folder that you are mounting to this app
 - Use a strong, unique encryption key
-- Keep your encryption key secret and backed up
+- Keep your encryption key secret and backed up. With another key, or without it, you have to sign in to Spotify and Plex again
+- The app has no login of its own: whoever can open it can use it. Do not open its port to the internet

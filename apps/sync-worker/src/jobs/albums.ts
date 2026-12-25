@@ -1,3 +1,4 @@
+import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
 import { getMusicSearchConfig } from "@spotify-to-plex/music-search/functions/getMusicSearchConfig";
 import { matchAlbumTracks } from "./matchAlbumTracks";
@@ -156,7 +157,7 @@ function run() {
             console.log(`Sync complete`)
         })
         .catch((e: unknown) => {
-            console.log(e)
+            console.error(`Sync failed: ${describeHttpError(e)}`)
         })
 }
 

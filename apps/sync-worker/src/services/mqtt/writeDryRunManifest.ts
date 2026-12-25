@@ -60,7 +60,8 @@ export function writeDryRunManifest(
         timestamp: new Date().toISOString(),
         mode: 'DRY_RUN',
         config: {
-            brokerUrl: config.brokerUrl,
+            // The address can hold a user name and password: mqtt://user:password@broker
+            brokerUrl: config.brokerUrl.replace(/\/\/.*@/, '//'),
             topicPrefix: config.topicPrefix,
             discoveryPrefix: config.discoveryPrefix,
         },

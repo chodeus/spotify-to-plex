@@ -1,3 +1,4 @@
+import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import { getSlskdSettings } from "@spotify-to-plex/plex-config/functions/getSlskdSettings";
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
 import { SlskdSyncLog } from "@spotify-to-plex/shared-types/slskd/SlskdSyncLog";
@@ -260,7 +261,7 @@ function run() {
             console.log('SLSKD sync completed');
         })
         .catch((e: unknown) => {
-            console.error('SLSKD sync failed:', e);
+            console.error(`SLSKD sync failed: ${describeHttpError(e)}`);
         });
 }
 

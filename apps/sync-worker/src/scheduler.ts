@@ -1,6 +1,7 @@
 import { schedule } from 'node-cron';
 import { getLidarrSettings } from '@spotify-to-plex/plex-config/functions/getLidarrSettings';
 import { getSlskdSettings } from '@spotify-to-plex/plex-config/functions/getSlskdSettings';
+import { secureSavedSecrets } from '@spotify-to-plex/plex-config/functions/secureSavedSecrets';
 import { runScript } from './utils/runScript';
 
 const SYNC_SCHEDULE = '0 2 * * *'; // Every day at 02:00
@@ -17,6 +18,15 @@ console.log(`⏰ Lidarr sync schedule: ${LIDARR_SYNC_SCHEDULE}`);
 console.log(`⏰ SLSKD sync schedule: ${SLSKD_SYNC_SCHEDULE}`);
 console.log(`⏰ MQTT sync schedule: ${MQTT_SYNC_SCHEDULE}`);
 console.log(`⏰ Timezone: ${TIMEZONE}`);
+
+// Function to protect the sign-ins saved by an older version
+function protectSignIns() {
+    secureSavedSecrets().catch((error: unknown) => {
+        console.error(`❌ Could not protect the saved sign-ins: ${error instanceof Error ? error.message : String(error)}`);
+    });
+}
+
+protectSignIns();
 
 // Function to run the sync command
 function runSync() {
