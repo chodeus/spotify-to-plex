@@ -46,17 +46,19 @@ describe('validateMusicBrainzMatch', () => {
         expect(validateMusicBrainzMatch('Eagles', 'Hell Freezes Over (Live)', ['Eagles'], 'Hell Freezes Over', ['Compilation'])).toBe(false);
     });
 
-    // Nothing is left to score once normalised, so only the same name matches
-    it('matches names too short or too far from Latin letters to score', () => {
+    it('matches the same name when it is one letter, a sign or in another script', () => {
         expect(validateMusicBrainzMatch('Beyoncé', '4', ['Beyoncé'], '4')).toBe(true);
         expect(validateMusicBrainzMatch('Ed Sheeran', '+', ['Ed Sheeran'], '+')).toBe(true);
         expect(validateMusicBrainzMatch('MØ', 'No Mythologies to Follow', ['MØ'], 'No Mythologies to Follow')).toBe(true);
         expect(validateMusicBrainzMatch('Кино', '45', ['Кино'], '45')).toBe(true);
     });
 
-    it('does not let two names that both normalise to nothing match each other', () => {
+    it('refuses another name when it is as short, only signs or in another script', () => {
         expect(validateMusicBrainzMatch('Кино', '45', ['Аквариум'], '45')).toBe(false);
         expect(validateMusicBrainzMatch('Beyoncé', '4', ['Beyoncé'], '5')).toBe(false);
+        expect(validateMusicBrainzMatch('Artist', '4', ['Artist'], '第4集')).toBe(false);
+        expect(validateMusicBrainzMatch('!!!', 'Album', ['!!!!'], 'Album')).toBe(false);
+        expect(validateMusicBrainzMatch('Artist', 'ライブ', ['Artist'], 'ライフ')).toBe(false);
     });
 
     // A sequel is one character from the original, well inside 0.8
@@ -64,6 +66,17 @@ describe('validateMusicBrainzMatch', () => {
         expect(validateMusicBrainzMatch('Guns N\' Roses', 'Use Your Illusion I', ['Guns N\' Roses'], 'Use Your Illusion II')).toBe(false);
         expect(validateMusicBrainzMatch('Lil Wayne', 'Tha Carter III', ['Lil Wayne'], 'Tha Carter IV')).toBe(false);
         expect(validateMusicBrainzMatch('Eminem', 'The Marshall Mathers LP', ['Eminem'], 'The Marshall Mathers LP 2')).toBe(false);
+    });
+
+    it.each([
+        ['名探偵コナン オリジナル・サウンドトラック１', '名探偵コナン オリジナル・サウンドトラック２'],
+        ['國語流行歌曲精選 第一輯', '國語流行歌曲精選 第二輯'],
+        ['機動戦士ガンダム サウンドトラック 上巻', '機動戦士ガンダム サウンドトラック 下巻'],
+        ['베스트 오브 베스트 상', '베스트 오브 베스트 하'],
+        ['История русского рока. Том первый', 'История русского рока. Том второй']
+    ])('rejects another volume in any script: %s, %s', (album, other) => {
+        expect(validateMusicBrainzMatch('Artist', album, ['Artist'], other)).toBe(false);
+        expect(validateMusicBrainzMatch('Artist', album, ['Artist'], album)).toBe(true);
     });
 
     // Both titles lose their labels before the compare, so a suffix that is not a label must survive on each
@@ -75,6 +88,7 @@ describe('validateMusicBrainzMatch', () => {
 
     it('reads a number the same whether written as a digit, a word or a numeral', () => {
         expect(validateMusicBrainzMatch('Queen', 'Greatest Hits II', ['Queen'], 'Greatest Hits 2')).toBe(true);
+        expect(validateMusicBrainzMatch('Artist', '日本の名曲ベストアルバム 第二集', ['Artist'], '日本の名曲ベストアルバム 第2集')).toBe(true);
         expect(validateMusicBrainzMatch('Various Artists', 'The Very Best of the Eighties Volume Two', ['Various Artists'], 'The Very Best of the Eighties Volume 2')).toBe(true);
     });
 });
