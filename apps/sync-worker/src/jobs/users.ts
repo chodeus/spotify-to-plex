@@ -1,3 +1,4 @@
+import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import { addsRecentlyPlayed } from "@spotify-to-plex/shared-utils/spotify/addsRecentlyPlayed";
 import { getAccessToken } from "@spotify-to-plex/shared-utils/spotify/getAccessToken";
 import { refreshAccessTokens } from "@spotify-to-plex/shared-utils/spotify/refreshAccessTokens";
@@ -141,7 +142,7 @@ function run() {
             console.log(`Sync complete`)
         })
         .catch((e: unknown) => {
-            console.log(e)
+            console.error(`Sync failed: ${describeHttpError(e)}`)
         })
 }
 

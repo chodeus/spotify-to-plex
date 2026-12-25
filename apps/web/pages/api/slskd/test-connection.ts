@@ -67,12 +67,11 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 throw fetchError;
             }
 
-        } catch (error) {
-            console.error('SLSKD connection test failed:', error);
-            res.status(200).json({
-                success: false,
-                message: error instanceof Error ? error.message : 'Connection failed'
-            });
+        } catch {
+            // Not the error's own words: they can repeat the address with a user name and password in it
+            const message = 'Could not connect to SLSKD at this address';
+            console.error(message);
+            res.status(200).json({ success: false, message });
         }
     });
 

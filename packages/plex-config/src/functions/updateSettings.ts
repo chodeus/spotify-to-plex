@@ -1,9 +1,12 @@
 import { forgetPlexMatches, restorePlexMatches } from '@spotify-to-plex/shared-utils/cache/plexMatchesByServer';
+import { canEncrypt } from '@spotify-to-plex/shared-utils/security/constants';
+import { seal } from '@spotify-to-plex/shared-utils/security/seal';
 import { waitForLock } from '@spotify-to-plex/shared-utils/utils/syncLock';
 import { PlexSettings } from '../types/PlexSettings';
 import { PlexSettingsUpdate } from '../types/PlexSettingsUpdate';
+import { SavedPlexSettings } from '../types/SavedPlexSettings';
 import { getSettings } from './getSettings';
-import { deleteJSON, writeJSON } from '../utils/fileUtils';
+import { deleteJSON, readJSON, writeJSON } from '../utils/fileUtils';
 import { SyncRunningError } from '../utils/SyncRunningError';
 
 const KEY_SAVING_SYNC_RUNS = 'A playlist or album sync is running: choose the new Plex server once it finishes';
@@ -43,9 +46,20 @@ function choosesAnotherServer(current: PlexSettings, updates: PlexSettingsUpdate
     return Boolean(updates.id && current.id && updates.id !== current.id);
 }
 
+async function tokensToSave(token: string, serverToken?: string) {
+    if (token || serverToken)
+        return canEncrypt ? { token: '', sealed: seal({ token, serverToken }) } : { token, serverToken };
+
+    // Encrypted with another ENCRYPTION_KEY, they read as none: kept, for when that key is back
+    const saved = await readJSON<SavedPlexSettings>('plex.json');
+
+    return { token, sealed: saved?.sealed };
+}
+
 async function save(current: PlexSettings, updates: PlexSettingsUpdate) {
     const updated = { ...current, ...updates };
-    await writeJSON('plex.json', updated);
+    const { token, serverToken, ...rest } = updated;
+    await writeJSON('plex.json', { ...rest, ...await tokensToSave(token, serverToken) });
 
     return updated;
 }
