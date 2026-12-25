@@ -4,9 +4,6 @@ theme: just-the-docs
 url: https://chodeus.github.io
 baseurl: /spotify-to-plex
 
-# Logo in the header
-logo: /assets/images/logo.png
-
 # Aux links in header
 aux_links:
   GitHub: https://github.com/chodeus/spotify-to-plex
@@ -18,7 +15,7 @@ footer_content: "Based on <a href=\"https://github.com/jjdenhertog/spotify-to-pl
 search_enabled: true
 
 # Color scheme
-color_scheme: dark
+color_scheme: app
 
 # Exclude from Jekyll processing (keep callback.html, just exclude from nav via front matter)
 exclude:

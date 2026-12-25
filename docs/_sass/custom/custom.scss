@@ -1,0 +1,75 @@
+$app-amber: #edaf07;
+
+.site-nav .nav-list .nav-list-item .nav-list-link {
+  color: #e6e1e8;
+
+  &:hover,
+  &.active {
+    color: $app-amber;
+    background-color: #241f10;
+    background-image: none;
+  }
+}
+
+.home-top {
+  padding: 1.5rem 0 1rem;
+  text-align: center;
+
+  h1 {
+    margin: 0.4rem 0 0.3rem;
+    font-size: 36px !important;
+  }
+
+  p {
+    max-width: 34rem;
+    margin: 0 auto 1.25rem;
+    font-size: 18px;
+  }
+}
+
+.home-button {
+  display: inline-block;
+  margin: 0.2rem;
+  padding: 0.6rem 1.25rem;
+  border: 1px solid #4a4a4a;
+  border-radius: 6px;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none !important;
+
+  &.home-button-first {
+    border-color: $app-amber;
+    background: $app-amber;
+    color: #1a1400;
+  }
+}
+
+.home-picture {
+  display: block;
+  width: 100%;
+  margin: 1.25rem 0 2rem;
+  border: 1px solid #333;
+  border-radius: 10px;
+}
+
+.home-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
+  gap: 14px;
+
+  > div {
+    padding: 1rem 1.15rem;
+    border: 1px solid #333;
+    border-radius: 10px;
+    background: #1f1f1f;
+  }
+
+  h2 {
+    margin: 0 0 0.35rem;
+    font-size: 17px !important;
+  }
+
+  p {
+    margin: 0;
+  }
+}

@@ -4,62 +4,37 @@ layout: home
 nav_order: 1
 ---
 
-# Playlists to Plex
+<div class="home-top">
+  <img src="assets/images/logo.png" width="104" alt="">
+  <h1>Playlists to Plex</h1>
+  <p>Your Spotify, ListenBrainz and Apple Music playlists, kept in step in <a href="https://plex.tv/">Plex</a>.</p>
+  <a class="home-button home-button-first" href="installation">Install</a>
+  <a class="home-button" href="quick-start">Quick start</a>
+</div>
 
-A web application to sync your Spotify, ListenBrainz and Apple Music playlists with [Plex](https://plex.tv/). Automatically match songs, download missing tracks, and keep your music library in perfect sync.
+<img class="home-picture" src="assets/images/app_overview.jpg" alt="The Playlists page of the app, with playlists from Spotify, ListenBrainz and Apple Music">
 
-![Playlists to Plex Overview](assets/images/app_overview.jpg)
+<div class="home-cards">
+  <div>
+    <h2>Three sources</h2>
+    <p>Any Spotify playlist, Spotify's own mixes included, plus albums and liked songs. <a href="synchronization#sources">ListenBrainz and Apple Music</a> by link, with no account.</p>
+  </div>
+  <div>
+    <h2>Matching you can tune</h2>
+    <p><a href="matching#standard-or-strict">Standard</a> fills your playlists. Strict also compares length and version, so a remix does not take the place of the original.</p>
+  </div>
+  <div>
+    <h2>Missing songs</h2>
+    <p>Sent to <a href="integrations/lidarr">Lidarr</a> or <a href="integrations/slskd">slskd</a>, or listed as <a href="integrations/tidal">Tidal</a> links.</p>
+  </div>
+  <div>
+    <h2>Syncs by itself</h2>
+    <p>Each playlist <a href="synchronization">at its own interval</a>, for <a href="spotify/users#plex-home-user">Plex Home users</a> too. <a href="integrations/discord">Discord</a> tells you when something did not sync.</p>
+  </div>
+</div>
 
----
+## Get going
 
-## Key Features
-
-### Comprehensive Spotify Sync
-Synchronize **any** Spotify playlist with Plex, including:
-- Spotify-owned playlists (Spotify Song mixes)
-- Liked songs and albums
-- Personal, private, and collaborative playlists
-- Daylist, and the playlists and albums you played lately
-
-### ListenBrainz and Apple Music
-Add a public playlist by its link, with no account and no credentials.
-
-### Extensive Track Matching
-Advanced matching algorithms that find your songs across different formats:
-- Multiple search strategies with customizable approaches
-- Fuzzy matching for remixes, live versions, and alternative recordings
-- Real-time match quality indicators
-
-### Automatic Missing Track Downloads
-Never miss a song from your playlists:
-- [Lidarr](https://github.com/Lidarr/Lidarr) integration for complete albums
-- [SLSKD](https://github.com/slskd/slskd) integration for P2P downloads
-- [Tidal](https://tidal.com/) matching for finding alternatives
-
-### Smart Synchronization
-Set it and forget it with automatic playlist syncing:
-- Scheduled synchronization with customizable intervals
-- Multiple Spotify user support
-- Smart caching for faster subsequent syncs
-
----
-
-## Getting Started
-
-1. [Install](installation) the application using Docker
-2. Follow the [Quick Start](quick-start) guide
-3. [Configure Spotify](spotify/) authentication
-
-
----
-
-## Why Playlists to Plex?
-
-Jaap den Hertog started [this project](https://github.com/jjdenhertog/spotify-to-plex) to keep the songs from Spotify in step with a Plex, Sonos and Home Assistant setup. This version adds more playlist sources and stricter matching.
-
-**What makes this different:**
-- Web interface with detailed match information
-- Works with Spotify-owned playlists that other tools can't access
-- Multiple download integrations (Lidarr, SLSKD), plus Tidal link lists for the [companion Tidal downloader](integrations/tidal)
-- Multiple Spotify user support
-- Complete transparency in how songs are matched
+1. [Install](installation) the container with Docker, Portainer or Unraid.
+2. [Set up Spotify](spotify/). Skip this if you only use ListenBrainz and Apple Music.
+3. Paste a playlist link, open the playlist, and click **Create in Plex**. The [Quick start](quick-start) shows each step.
