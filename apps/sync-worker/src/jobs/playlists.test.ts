@@ -104,6 +104,20 @@ describe('syncPlaylists missing lists', () => {
         expect(readState().p2).toEqual(p2);
     });
 
+    it('keeps the album of a song still missing for Lidarr when Spotify gives no albums, sync after sync', async () => {
+        const [id, albumId] = [sp('gone'), sp('album')];
+        const last = await missingListsFor([{ id, title: 'Gone', album: 'Album (Deluxe)', album_id: albumId, album_artist: 'Artist, Band', artists: ['Artist'] }]);
+        saveState({ p1: { synced_at: Date.now() - DAY, missing: last } });
+        loadSpotifyData.mockResolvedValue({ title: 'Playlist', image: '', tracks: [{ id, title: 'Gone', album: 'Album', album_id: 'unknown', artists: ['Artist'] }] });
+
+        for (const run of ['first', 'second']) {
+            await syncPlaylists(true);
+
+            expect(JSON.parse(read('missing_tracks_lidarr.json')), run).toEqual([{ artist_name: 'Artist, Band', album_name: 'Album (Deluxe)', spotify_album_id: albumId }]);
+            expect(readState().p1.missing, run).toEqual(last);
+        }
+    });
+
     it('keeps the last lists when no playlist has synced yet', async () => {
         writeFileSync(join(dir, 'missing_tracks_spotify.txt'), 'https://open.spotify.com/track/kept');
         loadSpotifyData.mockResolvedValue(null);

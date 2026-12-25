@@ -329,4 +329,18 @@ describe('getSpotifyData enrichment', () => {
         expect(playlist?.tracks.map(track => track.isrc)).toEqual(Array.from({ length: 100 }, () => 'XXA000000001'));
     });
 
+    // The sync's missingLists reads this id, and then goes by a song's last listing
+    it('loads the songs under the album id "unknown" when the batch endpoint is still limited after three tries', async () => {
+        vi.useFakeTimers();
+        vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+        const rateLimited = await sdkError(429);
+        const limitedApi = { ...api, tracks: { get: () => Promise.reject(rateLimited) } } as unknown as SpotifyApi;
+
+        const loading = getSpotifyData(limitedApi, 'spotify:playlist:p', false, true);
+        await vi.runAllTimersAsync();
+        const playlist = await loading;
+
+        expect(playlist?.tracks.map(track => track.album_id)).toEqual(Array.from({ length: 100 }, () => 'unknown'));
+    });
+
 });

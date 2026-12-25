@@ -39,6 +39,22 @@ export async function missingAlbumListsFor(albumId: string, tracks: Track[]): Pr
     return { spotify: [albumId], tidal: await findMissingTidalAlbums(tracks), lidarr, slskd };
 }
 
+/** A track that came with no album, as when Spotify limits the app, under the Spotify album of its last listing; any other track as it is. */
+export function underLastAlbum(track: Track, last: MissingLists[]): Track {
+    if (track.album_id !== 'unknown')
+        return track;
+
+    const id = spotifyTrackId(track.id);
+    const albumId = last.flatMap(({ slskd }) => slskd)
+        .find(listed => listed.spotify_id === id && isSpotifyId(listed.spotify_album_id))?.spotify_album_id;
+    if (!albumId)
+        return track;
+
+    const album = last.flatMap(({ lidarr }) => lidarr).find(listed => listed.spotify_album_id === albumId);
+
+    return { ...track, album: album?.album_name ?? track.album, album_id: albumId, album_artist: album?.artist_name };
+}
+
 /** One item's lists without a hand-matched track; undefined when the item did not list it. */
 export function withoutTrack(lists: MissingLists, kind: 'track' | 'album', spotifyId: string, tidalIds: string[]): MissingLists | undefined {
     const removed = lists.slskd.find(track => track.spotify_id == spotifyId);
