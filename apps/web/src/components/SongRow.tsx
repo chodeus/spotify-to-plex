@@ -7,7 +7,7 @@ import type { Source } from "@spotify-to-plex/shared-utils/sources/sourceLinks";
 import { ArrowForward, Check, EditOutlined, QueueMusic, WarningAmber } from "@mui/icons-material";
 import { Box, Button, CircularProgress, IconButton, Link, Tooltip } from "@mui/material";
 import { type ReactNode, useCallback, useState } from "react";
-import ManualSearchPopup from "./popups/ManualSearchPopup";
+import FindSongDialog from "./FindSongDialog";
 import SongMatches from "./SongMatches";
 import SourceLogo from "./SourceLogo";
 
@@ -126,7 +126,7 @@ export default function SongRow(props: Props) {
                     onSearch={onSearch} />
             </Box>
             {!!match && count > 1 && !!showMatches && <SongMatches match={match} onPick={onPickSong} />}
-            {!!searching && <ManualSearchPopup title={title} artist={artists[0] ?? ''} onClose={onCloseSearch} onSelect={onPickSong} />}
+            {!!searching && <FindSongDialog title={title} artist={artists[0] ?? ''} onClose={onCloseSearch} onPick={onPickSong} />}
         </Box>
     );
 }
