@@ -12,7 +12,7 @@ aux_links:
   GitHub: https://github.com/chodeus/spotify-to-plex
 
 # Footer
-footer_content: "Made with ❤️ - <a href=\"https://www.buymeacoffee.com/jjdenhertog\">Support this project</a>"
+footer_content: "Based on <a href=\"https://github.com/jjdenhertog/spotify-to-plex\">spotify-to-plex</a> by Jaap den Hertog. Apache License 2.0."
 
 # Enable search
 search_enabled: true
