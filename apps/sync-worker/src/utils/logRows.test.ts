@@ -13,7 +13,6 @@ import { duration, itemRow, lidarrRow, partRow, slskdRow } from '../../../web/sr
 
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
 vi.mock('@/helpers/runningParts', async () => import('../../../web/src/helpers/runningParts'));
-vi.mock('@/helpers/syncProblem', async () => import('../../../web/src/helpers/syncProblem'));
 
 const NOW = new Date('2026-12-24T10:00:00');
 const START = new Date('2026-12-24T02:00:00').getTime();

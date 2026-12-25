@@ -11,7 +11,7 @@ const ALWAYS_RUN = new Set<SyncType>(['users', 'albums', 'playlists']);
 const counted = (count: number, name: string) => `${count} ${name}${count === 1 ? '' : 's'}`;
 
 /** The items whose last sync failed. */
-function failedItems(type: SyncType, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
+export function failedItems(type: SyncType, logs: SyncLogCollection | null, savedItems: SavedItem[]) {
     const failed = logs?.[type]?.filter(log => log.error) ?? [];
     if (type !== 'playlists' && type !== 'albums')
         return failed;
@@ -33,12 +33,14 @@ export function partProblem(type: Exclude<SyncType, 'lidarr' | 'slskd'>, logs: S
     return failed.length === 0 ? undefined : `${counted(failed.length, PART_ITEMS[type])} did not sync.`;
 }
 
-/** The same for a run that sends to Lidarr or SLSKD, which each have a log of their own. */
-export function sendProblem(name: 'album' | 'song', log: Record<string, LidarrSyncLog | SlskdSyncLog> | null, start = 0) {
+/** What the run that started then could not send. Lidarr and SLSKD each have a log of their own. */
+export function failedSends<T extends LidarrSyncLog | SlskdSyncLog>(log: Record<string, T> | null, start = 0) {
     // A run with nothing to send leaves the log of the run before
-    const failed = Object.values(log ?? {}).filter(entry => entry.status === 'error' && entry.start >= start);
+    return Object.values(log ?? {}).filter(entry => entry.status === 'error' && entry.start >= start);
+}
 
-    return failed.length === 0 ? undefined : `${counted(failed.length, name)} could not be sent.`;
+export function notSent(count: number, name: 'album' | 'song') {
+    return count === 0 ? undefined : `${counted(count, name)} could not be sent.`;
 }
 
 /** The top bar's words for what the last sync left undone; undefined when there is nothing to say. */

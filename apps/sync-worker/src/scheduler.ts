@@ -28,6 +28,13 @@ function protectSignIns() {
 
 protectSignIns();
 
+// After every exit: a run that ended with an error is told too
+function runNotify(script: 'notify' | 'notify:lidarr' | 'notify:slskd') {
+    runScript(script).on('error', (error) => {
+        console.error(`❌ Failed to start the notification process:`, error);
+    });
+}
+
 // Function to run the sync command
 function runSync() {
     console.log(`\n📅 Starting scheduled sync at ${new Date().toISOString()}`);
@@ -40,6 +47,8 @@ function runSync() {
         } else {
             console.error(`❌ Sync failed with exit code ${code} at ${new Date().toISOString()}`);
         }
+
+        runNotify('notify');
     });
 
     syncProcess.on('error', (error) => {
@@ -76,6 +85,8 @@ async function runLidarrSync() {
             } else {
                 console.error(`❌ Lidarr sync failed with exit code ${code} at ${new Date().toISOString()}`);
             }
+
+            runNotify('notify:lidarr');
         });
 
         lidarrProcess.on('error', (error) => {
@@ -127,6 +138,8 @@ async function runSlskdSync() {
             } else {
                 console.error(`❌ SLSKD sync failed with exit code ${code} at ${new Date().toISOString()}`);
             }
+
+            runNotify('notify:slskd');
         });
 
         slskdProcess.on('error', (error) => {

@@ -1,5 +1,5 @@
 import { partAbout, partStatus, SYNC_PARTS } from "@/helpers/syncParts";
-import { STEP_NAMES } from "@/helpers/syncProblem";
+import { STEP_NAMES } from "@spotify-to-plex/shared-utils/sync/syncProblem";
 import { usePolled } from "@/hooks/usePolled";
 import { useStartSync } from "@/hooks/useStartSync";
 import type { SyncPart, SyncPartsResponse } from "@/pages/api/sync/parts";

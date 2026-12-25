@@ -5,7 +5,7 @@ import type { SlskdSyncLog } from '@spotify-to-plex/shared-types/slskd/SlskdSync
 import { harmonyImportUrl } from '@spotify-to-plex/shared-utils/musicbrainz/importLinks';
 import type { CardStatus } from './playlistCard';
 import { firstTracksOnly, partStatus } from './syncParts';
-import { STEP_NAMES } from './syncProblem';
+import { STEP_NAMES } from '@spotify-to-plex/shared-utils/sync/syncProblem';
 
 /** One line of a log: its result in a word, and why when it is no success. */
 export type LogRowData = { id: string; title: string; kind: CardStatus['kind']; word: string; start?: number; end?: number; note?: string; harmony?: string };

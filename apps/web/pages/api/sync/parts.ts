@@ -1,6 +1,6 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { runningParts } from '@/helpers/runningParts';
-import { partProblem, sendProblem } from '@/helpers/syncProblem';
+import { failedSends, notSent, partProblem } from '@spotify-to-plex/shared-utils/sync/syncProblem';
 import { getLidarrSettings } from '@spotify-to-plex/plex-config/functions/getLidarrSettings';
 import { getSlskdSettings } from '@spotify-to-plex/plex-config/functions/getSlskdSettings';
 import { readJSON } from '@spotify-to-plex/plex-config/utils/fileUtils';
@@ -44,8 +44,8 @@ const router = createRouter<NextApiRequest, NextApiResponse<SyncPartsResponse>>(
             users: { ...itemsPart('users'), ready: ready.users || runs?.users?.status === 'error' },
             albums: itemsPart('albums'),
             playlists: itemsPart('playlists'),
-            lidarr: part('lidarr', sendProblem('album', lidarrLog, runs?.lidarr?.start), lidarr.auto_sync),
-            slskd: part('slskd', sendProblem('song', slskdLog, runs?.slskd?.start), slskd.auto_sync),
+            lidarr: part('lidarr', notSent(failedSends(lidarrLog, runs?.lidarr?.start).length, 'album'), lidarr.auto_sync),
+            slskd: part('slskd', notSent(failedSends(slskdLog, runs?.slskd?.start).length, 'song'), slskd.auto_sync),
             mqtt: itemsPart('mqtt')
         });
     });
