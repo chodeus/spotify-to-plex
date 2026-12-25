@@ -26,7 +26,9 @@ describe('isOtherRecording', () => {
         // MusicBrainz may spell a release and its group with different apostrophes or accents
         ['Don’t Stop', "Don't Stop"],
         ['Beyonce', 'Beyoncé'],
-        ['Rock & Roll', 'Rock and Roll']
+        ['Rock & Roll', 'Rock and Roll'],
+        ['Three Dollar Bill, Y’all $', 'Three Dollar Bill, Yall$'],
+        ["Rock'n'Roll", "Rock 'n' Roll"]
     ])('"%s" in the group "%s" is the same recording', (release, group) => {
         expect(isOtherRecording(release, group)).toBe(false);
     });

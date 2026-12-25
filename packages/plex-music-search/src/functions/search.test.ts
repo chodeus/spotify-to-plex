@@ -163,10 +163,10 @@ describe('search', () => {
     });
 
     it('never reads two titles of nothing but punctuation as one name', async () => {
-        // Both reduce to '', so only the guard keeps the same-length other song from going first
+        // Nothing is left of either without its punctuation
         plexAnswers({ '???': [copy('7', '???', 300), copy('8', '!!!', 210, 'Other')] });
 
-        expect(await resultKeys(configWith(GUARDED), wanted('???', 210))).toEqual(['7', '8']);
+        expect(await resultKeys(configWith(GUARDED), wanted('???', 210))).toEqual(['7']);
     });
 
     it('stops at the first approach when Spotify gives no duration', async () => {

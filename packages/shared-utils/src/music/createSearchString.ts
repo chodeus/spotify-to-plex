@@ -1,20 +1,17 @@
+const NOT_LATIN = /[^\d \p{Script=Latin}]/gu;
+// Spaces too: tags write "피 땀 눈물" and "피땀눈물"
+const NOT_LETTERS = /[^\p{L}\p{M}\p{N}]/gu;
 
-
-export function createSearchString(input: string) {
-    const result = input
+/** A name as it is compared: in lower case, without accents and punctuation; its Latin part, or with anyScript all its letters. */
+export function createSearchString(input: string, anyScript: boolean = false) {
+    return input
+        .normalize('NFD')
+        // Latin only: "が" without its mark is another letter
+        .replace(/(\p{Script=Latin})\p{M}+/gu, '$1')
+        .normalize('NFC')
         .toLowerCase()
-        .replace(new RegExp(/[àáâãäå]/g), "a")
-        .replace(new RegExp(/æ/g), "ae")
-        .replace(new RegExp(/ç/g), "c")
-        .replace(new RegExp(/[èéêë]/g), "e")
-        .replace(new RegExp(/[ìíîï]/g), "i")
-        .replace(new RegExp(/ñ/g), "n")
-        .replace(new RegExp(/[òóôõö]/g), "o")
-        .replace(new RegExp(/œ/g), "oe")
-        .replace(new RegExp(/[ùúûü]/g), "u")
-        .replace(new RegExp(/[ýÿ]/g), "y")
-        .replace(/[^\d a-z]/g, "")
+        .replace(/æ/g, 'ae')
+        .replace(/œ/g, 'oe')
+        .replace(anyScript ? NOT_LETTERS : NOT_LATIN, '')
         .trim();
-
-    return result;
 }

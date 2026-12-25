@@ -415,9 +415,6 @@ importers:
       fs-extra:
         specifier: ^11.4.1
         version: 11.4.1
-      string-similarity-js:
-        specifier: ^2.1.4
-        version: 2.1.4
     devDependencies:
       '@types/fs-extra':
         specifier: ^11.0.4
