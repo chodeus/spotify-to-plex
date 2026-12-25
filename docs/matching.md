@@ -22,43 +22,34 @@ When a song is found but isn't a perfect match, you will see a warning indicator
 
 ---
 
-## Recommended Matching Configuration
+## Standard or Strict
 
-**This is the part that does the work.** The app can also compare a song's length and version. The shipped defaults do not use either, so nothing about your matching changes until you apply this configuration.
+The app has two ready-made lists of match filters. A new install starts with **Standard**.
+
+| | Standard | Strict |
+|---|---|---|
+| **Good for** | Nothing downloads your missing songs | Lidarr or SLSKD downloads your missing songs, with its automatic sync on |
+| **Compares** | Artist, title and album | Artist, title and album, and also length and version |
+| **Your playlists** | Fuller, but sometimes a remix or a live version takes the place of the song | The right version or none: shorter at first, fuller as downloads arrive |
+
+To switch, go to **Settings → Matching** and click **Use Strict** or **Use Standard**. Only the match filters change; text processing and search approaches stay as they are. If you have your own match filters, **Export** them first.
+
+The next sync uses the new filters. A song that already has a match is searched again within a week, or when you click **Search again** on its playlist's page.
 
 {: .warning }
-The filters below use the `duration` and `version` fields. The original project has them too, but **not in v1.0.107 or earlier**. On an older build an unknown field makes the whole rule fail to parse and match nothing — every row silently stops matching and your playlists come out empty. Switch the filters back before downgrading.
+Going back to v1.0.107 or earlier? Click **Use Standard** first. Those versions cannot read the Strict filters, and your playlists would come out empty.
 
-### Applying it
+### What Strict checks
 
-Go to **Settings → Match filters**, choose **JSON** and replace the eight rules with these. This is the exact set running on my own library — ~1,000 tracks across 9 playlists:
+![The strict match filters](assets/images/strict_filters.jpg)
 
-```json
-[
-  "artist:match AND title:match AND duration:similarity>=0.65 AND version:match",
-  "artist:contains AND title:match AND duration:similarity>=0.65 AND version:match",
-  "artist:similarity>=0.85 AND title:similarity>=0.85 AND duration:similarity>=0.65 AND version:match",
-  "artist:match AND title:similarity>=0.8 AND duration:similarity>=0.65 AND version:match",
-  "artist:match AND title:contains AND duration:similarity>=0.65 AND version:match",
-  "artistWithTitle:similarity>=0.9 AND duration:similarity>=0.65 AND version:match",
-  "artist:contains AND title:contains AND album:contains AND duration:similarity>=0.65 AND version:match",
-  "artist:similarity>=0.7 AND album:match AND title:similarity>=0.85 AND duration:similarity>=0.65 AND version:match"
-]
-```
+**Length, on every rule.** An exact copy scores 99% or more, and a radio edit against the album version about 80 to 90%. An extended mix or a wrong recording falls below 65%, and is refused. Some ListenBrainz and Apple Music songs come without a length: for those, this check is skipped and the others still count.
 
-### Why these rows
+**Version, on every rule.** Two remixes can be equally long, so this compares what the titles say. Featured artists, years and the words in your Text processing list do not count as a difference, but `(Jauz remix)` and `- UK Edit` do.
 
-Three things are going on:
+**The order.** The first rule that finds something decides, so the exact-title rules come first. A later rule wins only when it finds the exact edit you asked for: same artist, title and version, and a length within 3%.
 
-**`duration:similarity>=0.65` on every row.** An exact copy scores 0.99+, radio-vs-album variance lands around 0.8–0.9, and radio-vs-extended or an outright wrong recording falls below 0.65. It catches gross mismatches, not subtle ones.
-
-**`version:match` on every row.** Duration cannot tell two remixes apart when they are the same length. This compares what the titles claim, ignoring featured-artist credits, years and the words in your Text processing list — so `(Original Mix)` and `(feat. X)` are not treated as differences, but `(Jauz remix)` and `- UK Edit` are.
-
-**Row order matters.** Filters are evaluated top-down and the first row returning anything sets the match, so the order decides which *imperfect* match is preferred. The one exception: a later row that finds the exact edit you asked for (same artist, title and version, length within 3%) replaces an earlier imperfect match, so a radio edit that only a `title:contains` row can see still beats the album cut an exact-title row found first. `artist:match AND title:contains` is demoted below the exact-title rows here, because otherwise a search for "Perfect (Exceeder)" happily settles for a track called "Exceeder".
-
-The trade is deliberate: a wrong match is silent and permanent, while a missing track can go to Lidarr or slskd and is matched once the file arrives. That happens on its own only when the integration and its automatic sync are both turned on; both are off at first. This configuration prefers the miss. Expect playlists to be a little smaller, and to fill back in as downloads land. A track that is already in your library under a different title is usually found by the ISRC match instead of waiting on a download.
-
-Text processing and Search approaches are left at their defaults.
+A wrong match is easy to miss, while a missing song can be downloaded and is matched once its file arrives. That is why Strict prefers the miss. It downloads nothing by itself: turn on the automatic sync of [Lidarr](integrations/lidarr) or [SLSKD](integrations/slskd) for that.
 
 ---
 

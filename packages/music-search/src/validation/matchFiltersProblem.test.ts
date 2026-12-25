@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_MATCH_FILTERS } from '../config/default-config';
+import { DEFAULT_MATCH_FILTERS, STRICT_MATCH_FILTERS } from '../config/default-config';
 import { matchFiltersProblem } from './matchFiltersProblem';
 
 describe('matchFiltersProblem', () => {
-    it('finds none in the default rules', () => {
-        expect(matchFiltersProblem(DEFAULT_MATCH_FILTERS)).toBeUndefined();
+    it.each([DEFAULT_MATCH_FILTERS, STRICT_MATCH_FILTERS])('finds none in a ready-made list', (...rules) => {
+        expect(matchFiltersProblem(rules)).toBeUndefined();
     });
 
     it.each([

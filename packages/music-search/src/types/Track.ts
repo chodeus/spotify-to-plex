@@ -18,7 +18,8 @@ export type Track = {
         artistInTitle: { match: boolean; contains: boolean; similarity: number; };
         artistWithTitle: { match: boolean; contains: boolean; similarity: number; };
         version?: { match: boolean; contains: boolean; similarity: number; };
-        duration?: { similarity: number; available: boolean; };
+        // wantedKnown false: the source gave the wanted song no length
+        duration?: { similarity: number; available: boolean; wantedKnown?: boolean; };
         isMatchingApproach?:boolean;
     };
 };

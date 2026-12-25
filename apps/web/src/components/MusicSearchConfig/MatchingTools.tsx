@@ -15,8 +15,13 @@ async function readPart(part: string) {
     return data;
 }
 
+type Props = {
+    /** The saved settings are other ones now */
+    readonly onReplaced: () => void
+}
+
 /** Saves all matching settings to a file, loads such a file, and goes back to the defaults. */
-export default function MatchingTools() {
+export default function MatchingTools({ onReplaced }: Props) {
     const [imported, setImported] = useState<string>();
     const onImportClose = useCallback(() => setImported(undefined), []);
 
@@ -43,9 +48,10 @@ export default function MatchingTools() {
         errorBoundary(async () => {
             await confirm({ title: 'Reset all matching settings?', content: 'Text processing, search approaches and match filters go back to the defaults. Your own are lost: export them first to keep them.', confirmationText: 'Reset' });
             await axios.post(`${API}/reset`);
+            onReplaced();
             enqueueSnackbar('The matching settings are the defaults again');
         });
-    }, []);
+    }, [onReplaced]);
 
     return (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
@@ -57,7 +63,7 @@ export default function MatchingTools() {
             <Button color="error" startIcon={<Undo />} onClick={onReset}>
                 Reset all to defaults
             </Button>
-            {imported !== undefined && <ImportMatchingDialog text={imported} onClose={onImportClose} />}
+            {imported !== undefined && <ImportMatchingDialog text={imported} onClose={onImportClose} onImported={onReplaced} />}
         </Box>
     );
 }

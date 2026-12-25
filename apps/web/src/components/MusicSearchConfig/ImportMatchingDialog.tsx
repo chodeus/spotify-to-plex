@@ -12,10 +12,11 @@ type Props = {
     /** What the picked file holds */
     readonly text: string
     readonly onClose: () => void
+    readonly onImported: () => void
 }
 
 /** Shows the matching settings of a file before they replace the saved ones. */
-export default function ImportMatchingDialog({ text, onClose }: Props) {
+export default function ImportMatchingDialog({ text, onClose, onImported }: Props) {
     const [json, setJson] = useState(text);
     const [saving, setSaving] = useState(false);
     const parts = importedParts(json);
@@ -25,10 +26,11 @@ export default function ImportMatchingDialog({ text, onClose }: Props) {
         setSaving(true);
         errorBoundary(async () => {
             await axios.post('/api/plex/music-search-config/import', JSON.parse(json));
+            onImported();
             enqueueSnackbar('Matching settings imported');
             onClose();
         }, () => setSaving(false));
-    }, [json, onClose]);
+    }, [json, onClose, onImported]);
 
     return (
         <Dialog open fullWidth onClose={onClose}>
