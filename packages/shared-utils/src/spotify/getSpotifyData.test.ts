@@ -41,6 +41,13 @@ const api = {
     tracks: { get: () => Promise.resolve([]) }
 } as unknown as SpotifyApi;
 
+// The SDK's own validator makes the errors, so a change to its wording fails here
+async function sdkError(status: number, body = '') {
+    return new DefaultResponseValidator()
+        .validateResponse(new Response(body, { status }))
+        .then(() => new Error(`the SDK accepted a ${status}`), (error: unknown) => error);
+}
+
 describe('getSpotifyData scraper fallback', () => {
 
     beforeEach(() => {
@@ -80,11 +87,36 @@ describe('getSpotifyData scraper fallback', () => {
         expect(playlist?.tracks).toHaveLength(100);
     });
 
-    it('accepts a capped load, which is short on purpose', async () => {
+    it('accepts a capped load, which is short on purpose, and looks none of its tracks up', async () => {
         postMock.mockResolvedValue(scraperResponse(true));
+        const lookup = vi.spyOn(api.tracks, 'get');
         const playlist = await getSpotifyData(api, 'spotify:playlist:p', true);
 
         expect(playlist?.tracks).toHaveLength(100);
+        expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it('gives nothing for a playlist without tracks', async () => {
+        const { data } = scraperResponse(false);
+        postMock.mockResolvedValue({ data: { ...data, tracks: [] } });
+
+        expect(await getSpotifyData(api, 'spotify:playlist:p', false)).toBeNull();
+    });
+
+    // Spotify answers 404 for its own mixes too, so the message must not say that the playlist is gone
+    it.each([
+        ['neither finds it', 404, { response: { status: 500, data: { error: 'Failed to scrape playlist' } } }, 'Spotify did not find this playlist, and SpotifyScraper could not read it. If it does not open in Spotify either, it was deleted or made private. If it does open, the scraper log says why.'],
+        ['the scraper is down', 404, { code: 'ECONNREFUSED' }, "The Spotify API did not return this playlist's tracks, and scraping it failed. SpotifyScraper at http://scraper is unreachable (ECONNREFUSED). It might still be starting up."],
+        ['Spotify only withholds the tracks', 403, { response: { status: 500, data: { error: 'Failed to scrape playlist' } } }, "The Spotify API did not return this playlist's tracks, and scraping it failed. SpotifyScraper returned 500: Failed to scrape playlist"],
+        ['the scraper answers in another shape', 403, { response: { status: 502, data: 'Bad gateway' } }, 'The Spotify API did not return this playlist\'s tracks, and scraping it failed. SpotifyScraper returned 502: "Bad gateway"']
+    ])('says why a playlist did not load when %s', async (_case, status, refusal, message) => {
+        vi.spyOn(axios, 'isAxiosError').mockReturnValue(true);
+        vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
+        const refused = await sdkError(status);
+        postMock.mockRejectedValue(refusal);
+        const refusing = { ...api, playlists: { getPlaylist: () => Promise.reject(refused) } } as unknown as SpotifyApi;
+
+        await expect(getSpotifyData(refusing, 'spotify:playlist:p', false)).rejects.toThrow(new Error(message));
     });
 
 });
@@ -92,13 +124,6 @@ describe('getSpotifyData scraper fallback', () => {
 describe('getSpotifyData enrichment', () => {
     const enriched = { album: { id: 'album-1', name: 'Album' }, duration_ms: 1000, external_ids: { isrc: 'XXA000000001' } };
     const FORBIDDEN_BODY = '{"error": {"status": 403, "message": "Forbidden" } }';
-
-    // The SDK's own validator makes the errors, so a change to its wording fails here
-    async function sdkError(status: number, body = '') {
-        return new DefaultResponseValidator()
-            .validateResponse(new Response(body, { status }))
-            .then(() => new Error(`the SDK accepted a ${status}`), (error: unknown) => error);
-    }
 
     const sdkForbidden = (body = FORBIDDEN_BODY) => sdkError(403, body);
 

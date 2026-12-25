@@ -67,6 +67,14 @@ describe('loadSpotifyData', () => {
         await expect(loadSpotifyData('spotify:album:a')).rejects.toThrow('Spotify has no album at this link.');
     });
 
+    // The albums job stops waiting for each album once it hears of the limit
+    it('passes on a rate limit that the retry meets', async () => {
+        tokenMock.mockResolvedValue(TOKEN);
+        dataMock.mockRejectedValueOnce(new Error('403')).mockRejectedValueOnce(new RateLimitExceededError());
+
+        await expect(loadSpotifyData('spotify:album:a')).rejects.toThrow(RateLimitExceededError);
+    });
+
     // Spotify gives the app's own credentials no playlist's tracks, and the first load has asked the scraper
     it('loads a playlist once, and passes on why it failed', async () => {
         tokenMock.mockResolvedValue(TOKEN);

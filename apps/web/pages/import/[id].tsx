@@ -1,6 +1,7 @@
 import BackLink from "@/components/BackLink";
 import LargePlaylistDialog from "@/components/LargePlaylistDialog";
 import PlexPlaylist from "@/components/PlexPlaylist";
+import SongsNotLoaded from "@/components/SongsNotLoaded";
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
 import { getErrorMessage } from "@/helpers/errors/getErrorMessage";
 import { groupNames } from "@/helpers/playlistCard";
@@ -8,7 +9,7 @@ import MainLayout from "@/layouts/MainLayout";
 import type { GetSpotifyAlbum } from "@spotify-to-plex/shared-types/spotify/GetSpotifyAlbum";
 import type { GetSpotifyPlaylist } from "@spotify-to-plex/shared-types/spotify/GetSpotifyPlaylist";
 import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
-import { Alert, AlertTitle, Box, Button, CircularProgress } from "@mui/material";
+import { Box, CircularProgress } from "@mui/material";
 import axios from "axios";
 import type { NextPage } from "next";
 import Router, { useRouter } from "next/router";
@@ -56,14 +57,7 @@ const Page: NextPage = () => {
     return (
         <MainLayout title={item?.title ?? 'Playlist'} heading={false}>
             <BackLink href="/">Playlists</BackLink>
-            {!!error &&
-                <Alert severity="error" action={<Button color="inherit" onClick={load}>Try again</Button>}>
-                    <AlertTitle>
-                        The songs could not be loaded
-                    </AlertTitle>
-                    {error}
-                </Alert>
-            }
+            {!!error && <SongsNotLoaded error={error} item={item} onRetry={load} onRemoved={onLeave} />}
             {!error && !playlist &&
                 <Box role="status" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2, py: 8, fontSize: 18 }}>
                     <CircularProgress size={28} />

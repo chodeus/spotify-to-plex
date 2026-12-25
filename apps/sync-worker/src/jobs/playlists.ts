@@ -173,7 +173,7 @@ async function runPlaylists(force: boolean) {
 
             } catch (e) {
                 const message = e instanceof Error ? e.message : 'Unknown error';
-                logError(itemLog, `Something went wrong while syncing: ${message}`)
+                logError(itemLog, message)
             }
 
         }

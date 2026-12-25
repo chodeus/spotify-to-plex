@@ -19,7 +19,7 @@ export type JsonEditorProps = {
     readonly value: unknown
     /** Gets nothing while the text is not JSON */
     readonly onChange: (value: any) => void
-    /** Gets the first mistake in the text, with its line; empty when there is none */
+    /** Gets the first mistake in the text, in the plain field with its line only if the browser names it; empty when there is none */
     readonly onMistake: (mistake: string) => void
 }
 

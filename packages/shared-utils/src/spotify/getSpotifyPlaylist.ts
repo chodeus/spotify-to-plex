@@ -35,6 +35,7 @@ async function fetchTracksPage(id: string, accessToken?: string): Promise<Page<P
     }
 }
 
+/** A playlist from Spotify's API: 'not-found' when it has none at that id, null when it does not give the tracks. */
 export async function getSpotifyPlaylist(api: SpotifyApi, id: string, simplified: boolean) {
 
 
@@ -110,7 +111,7 @@ export async function getSpotifyPlaylist(api: SpotifyApi, id: string, simplified
         if (isNotFound(e)) {
             console.log(`Playlist ${id} is not available through the Spotify API (404); falling back to SpotifyScraper if it is configured`);
 
-            return null;
+            return 'not-found' as const;
         }
 
         console.error("❌ Error in getSpotifyPlaylist:", e);

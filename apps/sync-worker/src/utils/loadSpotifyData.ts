@@ -2,18 +2,12 @@ import { getAccessToken } from "@spotify-to-plex/shared-utils/spotify/getAccessT
 import { getLikedSongs } from "@spotify-to-plex/shared-utils/spotify/getLikedSongs";
 import { getSpotifyData } from "@spotify-to-plex/shared-utils/spotify/getSpotifyData";
 import { RateLimitExceededError } from "@spotify-to-plex/shared-utils/spotify/RateLimitExceededError";
+import { withoutAccount } from "@spotify-to-plex/shared-utils/spotify/withoutAccount";
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
 import { SpotifyCredentials } from "@spotify-to-plex/shared-types/spotify/SpotifyCredentials";
 import { SpotifyApi } from "@spotify/web-api-ts-sdk";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-
-/** The reason alone would blame the scraper for a private playlist whose account was removed or refused. */
-function withoutAccount(error: unknown) {
-    const reason = error instanceof Error ? error.message : String(error);
-
-    return new Error(`The Spotify account that this was added from could not be used. If it is a private playlist, connect that account again on the Sources page. ${reason}`);
-}
 
 /** A Spotify item with its tracks. waitOutLimit false: fail at once when Spotify limits the app. */
 export async function loadSpotifyData(uri: string, user?: string, simplified: boolean = false, waitOutLimit: boolean = true) {
@@ -56,7 +50,7 @@ export async function loadSpotifyData(uri: string, user?: string, simplified: bo
     const load = (api: SpotifyApi) => getSpotifyData(api, uri, simplified, waitOutLimit);
     const asApp = () => load(SpotifyApi.withClientCredentials(process.env.SPOTIFY_API_CLIENT_ID!, process.env.SPOTIFY_API_CLIENT_SECRET!));
     if (!accessToken)
-        return asApp().catch((error: unknown) => { throw user && !(error instanceof RateLimitExceededError) ? withoutAccount(error) : error });
+        return asApp().catch((error: unknown) => { throw withoutAccount(error, user) });
 
     try {
         return await load(SpotifyApi.withAccessToken(process.env.SPOTIFY_API_CLIENT_ID, accessToken));
@@ -67,7 +61,7 @@ export async function loadSpotifyData(uri: string, user?: string, simplified: bo
 
         console.log(`User token failed for ${uri}, retrying with client credentials...`);
 
-        // The account's own answer says more than the retry's
-        return asApp().catch(() => { throw error });
+        // The account's own answer says more than the retry's, unless Spotify now limits the app
+        return asApp().catch((retryError: unknown) => { throw retryError instanceof RateLimitExceededError ? retryError : error });
     }
 }

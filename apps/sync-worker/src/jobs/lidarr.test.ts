@@ -76,7 +76,8 @@ describe('syncLidarr and the "Not in MusicBrainz" list', () => {
     }, 20_000);
 
     // A song of each is missing: one from the albums job's list, one from a playlist's
-    it('looks up each of two albums that share their names', async () => {
+    it('looks up and logs each of two albums that share their names, also within one millisecond', async () => {
+        vi.spyOn(Date, 'now').mockReturnValue(Date.now());
         writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify([{ artist_name: 'Artist', album_name: 'Artist', spotify_album_id: W }]));
         writeFileSync(join(dir, 'missing_tracks_lidarr.json'), JSON.stringify([W, X].map(id => ({ artist_name: 'Artist', album_name: 'Artist', spotify_album_id: id }))));
         getMock.mockResolvedValue({ data: [] });
@@ -85,6 +86,8 @@ describe('syncLidarr and the "Not in MusicBrainz" list', () => {
 
         const lookups = getMock.mock.calls.map(([url]) => /rg-\w+/.exec(String(url))?.[0]);
         expect(lookups).toEqual([`rg-${W}`, `rg-${X}`]);
+        const logged = Object.values(JSON.parse(readFileSync(join(dir, 'lidarr_sync_log.json'), 'utf8')) as Record<string, { spotify_album_id: string }>);
+        expect(logged.map(album => album.spotify_album_id)).toEqual([W, X]);
     }, 20_000);
 
     // A new artist's first scan keeps only the albums its first add named: that add must name both

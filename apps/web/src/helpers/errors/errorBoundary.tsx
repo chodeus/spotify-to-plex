@@ -1,7 +1,7 @@
 import axios from "axios";
 import { showError } from "../../components/ErrorProvider/ErrorProvider";
+import { getErrorDetails } from "./getErrorDetails";
 import { getErrorMessage } from "./getErrorMessage";
-import { getErrorStack } from "./getErrorStack";
 
 export async function errorBoundary(toRun: Function, onError?: Function, blockError?: boolean) {
     try {
@@ -15,6 +15,6 @@ export async function errorBoundary(toRun: Function, onError?: Function, blockEr
 
         // A request that the page itself stopped is not a failure
         if (!blockError && !axios.isCancel(err))
-            showError(getErrorMessage(err), getErrorStack(err));
+            showError(getErrorMessage(err), getErrorDetails(err));
     }
 }
