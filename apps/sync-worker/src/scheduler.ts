@@ -19,9 +19,14 @@ console.log(`⏰ SLSKD sync schedule: ${SLSKD_SYNC_SCHEDULE}`);
 console.log(`⏰ MQTT sync schedule: ${MQTT_SYNC_SCHEDULE}`);
 console.log(`⏰ Timezone: ${TIMEZONE}`);
 
-secureSavedSecrets().catch((error: unknown) => {
-    console.error(`❌ Could not protect the saved sign-ins: ${error instanceof Error ? error.message : String(error)}`);
-});
+// Function to protect the sign-ins saved by an older version
+function protectSignIns() {
+    secureSavedSecrets().catch((error: unknown) => {
+        console.error(`❌ Could not protect the saved sign-ins: ${error instanceof Error ? error.message : String(error)}`);
+    });
+}
+
+protectSignIns();
 
 // Function to run the sync command
 function runSync() {
