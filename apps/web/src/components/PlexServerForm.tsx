@@ -29,10 +29,12 @@ export default function PlexServerForm({ plex }: { readonly plex: ReturnType<typ
             onPick(connection);
     }, [connections, onPick]);
 
+    // With an older list too: a save asks plex.tv for the same list
+    if (failed)
+        return <NoServers title="Your Plex servers could not be loaded" text="If this stays, sign in to Plex again." onRetry={reload} />;
+
     if (!connections)
-        return failed
-            ? <NoServers title="Your Plex servers could not be loaded" text="If this stays, sign in to Plex again." onRetry={reload} />
-            : <CircularProgress sx={{ display: 'block', mx: 'auto', my: 3 }} />;
+        return <CircularProgress sx={{ display: 'block', mx: 'auto', my: 3 }} />;
 
     if (servers?.length === 0)
         return <NoServers title="No Plex server found" text="Your Plex account has no server. Sign in again to use another account." onRetry={reload} />;

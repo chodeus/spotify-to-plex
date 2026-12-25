@@ -5,10 +5,8 @@ import { createRouter } from 'next-connect';
 const router = createRouter<NextApiRequest, NextApiResponse>()
     .get(
         async (_req, res) => {
-            if (typeof process.env.SLSKD_API_KEY !== 'string')
-                return res.json({ ok: false })
-
-            return res.json({ ok: true })
+            // The sync takes an empty key for a missing one too
+            return res.json({ ok: !!process.env.SLSKD_API_KEY?.trim() })
         }
     )
 

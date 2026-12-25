@@ -34,15 +34,16 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 timeout: 5000,
             });
 
-            if (response.status === 200) {
+            // Another web app can answer any path with a page of its own
+            if (typeof response.data?.version === 'string') {
                 res.status(200).json({
                     success: true,
-                    message: `Connected successfully to Lidarr v${response.data.version || 'unknown'}`,
+                    message: `Connected successfully to Lidarr v${response.data.version}`,
                 });
             } else {
                 res.status(200).json({
                     success: false,
-                    message: 'Unexpected response from Lidarr',
+                    message: 'Something other than Lidarr answers at this address',
                 });
             }
         } catch (error: any) {

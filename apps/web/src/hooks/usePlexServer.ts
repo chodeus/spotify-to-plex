@@ -21,7 +21,7 @@ const statusOf = (error: unknown) => axios.isAxiosError(error) ? error.response?
 /** The Plex server in use and whether it answers, the connections to pick from, and the test and save of one. */
 export function usePlexServer(saved: GetSettingsResponse, onSaved: (settings: GetSettingsResponse) => void) {
     const { data: servers, failed, reload } = usePolled<GetPlexResourcesResponse[]>('/api/plex/resources', { everyMs: 600_000 });
-    // Empty until one is picked: then it is the saved one
+    // While nothing is picked, the saved connection counts
     const [picked, setPicked] = useState<PlexChoice>({});
     const { id = saved.id, uri = saved.uri } = picked;
     // Of the saved connection; nothing while it is checked
@@ -75,8 +75,12 @@ export function usePlexServer(saved: GetSettingsResponse, onSaved: (settings: Ge
             // The check that starts now tells it of the saved one
             if (!noAnswer || !isSaved)
                 setProblem(noAnswer ? NO_ANSWER : { title: 'The Plex server was not saved', text: getErrorMessage(error) });
+
+            // The sign-in may be revoked since the list was read: once it cannot be read, the form offers to sign in
+            if (!noAnswer)
+                reload();
         }, true);
-    }, [id, isSaved, onSaved, uri]);
+    }, [id, isSaved, onSaved, reload, uri]);
 
     return { servers, failed, reload, choice: { id, uri }, onPick, onSave, saving, problem: problem ?? savedProblem, health, name: server?.name };
 }

@@ -9,7 +9,7 @@ nav_order: 2
 SLSKD integration allows you to automatically download missing tracks using the Soulseek peer-to-peer network.
 
 {: .warning }
-This integration downloads single songs, not albums. If Lidarr downloads from the same slskd instance through a plugin whose download client picks up every download in slskd, not only the ones Lidarr starts, Lidarr also picks up these songs and tries to import each one as an album, and most fail to match. In that setup, turn off **Enable SLSKD Integration**, as its manual search downloads through slskd too, and let the [Lidarr integration](lidarr#downloading-from-soulseek-through-a-lidarr-plugin) fetch whole albums instead. If the plugin has a setting for this, such as an advanced checkbox named **Inclusive**, you can turn the setting off instead, so Lidarr only tracks the downloads it starts.
+This integration downloads single songs, not albums. If Lidarr downloads from the same slskd instance through a plugin whose download client picks up every download in slskd, not only the ones Lidarr starts, Lidarr also picks up these songs and tries to import each one as an album, and most fail to match. In that setup, turn off **Send missing songs to SLSKD**, as its manual search downloads through slskd too, and let the [Lidarr integration](lidarr#downloading-from-soulseek-through-a-lidarr-plugin) fetch whole albums instead. If the plugin has a setting for this, such as an advanced checkbox named **Inclusive**, you can turn the setting off instead, so Lidarr only tracks the downloads it starts.
 
 ---
 
@@ -64,17 +64,17 @@ environment:
 
 ### Step 2: Configure in App
 
-Navigate to **Settings → SLSKD Integration** and configure:
+Go to **Settings → SLSKD** and fill in:
 
 | Setting | Description |
 |---------|-------------|
-| SLSKD URL | Base URL of your SLSKD instance (e.g., `http://192.168.1.100:5030`) |
-| Enable SLSKD Integration | Toggle to enable the feature |
-| Allowed File Extensions | File types to download, in order of preference |
-| Download Attempts | How many files to try for one song before giving up |
-| Search Timeout (seconds) | How long a search collects results |
-| Max Results | Results kept per search approach |
-| Enable Automatic Sync | Automatically search and download during daily sync |
+| Send missing songs to SLSKD | Turns the integration on |
+| SLSKD address | Where your SLSKD is (e.g., `http://192.168.1.100:5030`) |
+| File types, best first | File types to download, in order of preference. With none listed, every type is accepted |
+| Download attempts | How many files to try for one song before giving up |
+| Search time (seconds) | How long a search collects results |
+| Most results | Results kept per search approach |
+| Run with the nightly sync | Searches and downloads missing songs each night, and with **Sync now** |
 
 ---
 
@@ -90,7 +90,7 @@ Results are matched with the same [match filter](../matching) as Plex. Each file
 
 ### Automatic Sync
 
-Enable automatic synchronization to search and download missing tracks during the daily sync.
+Turn on **Run with the nightly sync** to search and download missing songs during the daily sync.
 
 ---
 
