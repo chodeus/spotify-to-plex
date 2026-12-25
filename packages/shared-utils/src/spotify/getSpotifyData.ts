@@ -4,10 +4,21 @@ import { GetSpotifyScraperData } from "@spotify-to-plex/shared-types/spotify/Get
 import { SpotifyApi } from "@spotify/web-api-ts-sdk";
 import axios, { AxiosResponse } from "axios";
 
-import { getSpotifyPlaylist } from "./getSpotifyPlaylist";
+import { getSpotifyPlaylist, isNotFound } from "./getSpotifyPlaylist";
+import { RateLimitExceededError } from "./RateLimitExceededError";
 
 
-export async function getSpotifyData(api: SpotifyApi, id: string, simplified: boolean = false, skipRateLimitChecks: boolean = false) {
+function albumError(error: unknown) {
+    if (isNotFound(error))
+        return new Error('Spotify has no album at this link. It may have been removed.');
+
+    if (error instanceof RateLimitExceededError || isRateLimitError(error))
+        return new RateLimitExceededError();
+
+    return new Error(`Spotify did not return this album. ${error instanceof Error ? error.message : String(error)}`);
+}
+
+export async function getSpotifyData(api: SpotifyApi, id: string, simplified: boolean = false, waitOutLimit: boolean = false) {
 
     ////////////////////////////////////////
     // Albums
@@ -15,11 +26,11 @@ export async function getSpotifyData(api: SpotifyApi, id: string, simplified: bo
     if (id.startsWith('spotify:album:')) {
         const albumId = id.slice(Math.max(0, id.indexOf('spotify:album:') + 'spotify:album:'.length)).trim();
         try {
-            const result = await api.albums.get(albumId)
+            const result = await throughRateLimit(() => api.albums.get(albumId), waitOutLimit)
             // The album answer holds only its first 50 tracks; any failed page fails the album, never a short one
             const items = [...result.tracks.items]
             while (items.length < result.tracks.total) {
-                const page = await api.albums.tracks(albumId, undefined, 50, items.length)
+                const page = await throughRateLimit(() => api.albums.tracks(albumId, undefined, 50, items.length), waitOutLimit)
                 // An empty page short of the total would end the loop on part of the album
                 if (page.items.length === 0)
                     throw new Error(`Spotify returned ${items.length} of ${result.tracks.total} tracks for album ${albumId}`);
@@ -43,9 +54,9 @@ export async function getSpotifyData(api: SpotifyApi, id: string, simplified: bo
                     duration_ms: item.duration_ms
                 }))
             }
-        } catch (_e) { }
-
-        return null;
+        } catch (error) {
+            throw albumError(error);
+        }
     }
 
     ////////////////////////////////////////
@@ -170,7 +181,7 @@ export async function getSpotifyData(api: SpotifyApi, id: string, simplified: bo
         }
 
         if (batchForbidden) {
-            tracks.splice(i, BATCH_SIZE, ...await enrichTracksIndividually(api, batch, BATCH_DELAY, skipRateLimitChecks));
+            tracks.splice(i, BATCH_SIZE, ...await enrichTracksIndividually(api, batch, BATCH_DELAY, waitOutLimit));
             continue;
         }
 
@@ -221,7 +232,7 @@ export async function getSpotifyData(api: SpotifyApi, id: string, simplified: bo
                 if (isRateLimitError(batchError)) {
                     const backoffDelay = rateLimitBackoff(batchError, retryCount);
 
-                    if (!skipRateLimitChecks)
+                    if (!waitOutLimit)
                         throw new RateLimitExceededError()
 
                     console.log(`Rate limited. Waiting ${backoffDelay}ms before retry ${retryCount}/${MAX_RETRIES}...`);
@@ -233,7 +244,7 @@ export async function getSpotifyData(api: SpotifyApi, id: string, simplified: bo
                     // retrying it as 50 single calls would just multiply the failure
                     console.log(`Spotify refused the batch track lookup (403); looking the tracks up one at a time (Spotify refuses that lookup to apps in development mode)`);
                     batchForbidden = true;
-                    const enrichedBatch = await enrichTracksIndividually(api, batch, BATCH_DELAY, skipRateLimitChecks);
+                    const enrichedBatch = await enrichTracksIndividually(api, batch, BATCH_DELAY, waitOutLimit);
                     tracks.splice(i, BATCH_SIZE, ...enrichedBatch);
                     success = true;
                 } else {
@@ -271,13 +282,6 @@ export async function getSpotifyData(api: SpotifyApi, id: string, simplified: bo
 
 const MAX_RETRIES = 3;
 
-class RateLimitExceededError extends Error {
-    public constructor() {
-        super('Rate Limit Exceeded, try with a different token.');
-        this.name = 'RateLimitExceededError';
-    }
-}
-
 // The SDK's 429 is a plain Error with this whole message; other errors carry the response body, so match no substring
 function isRateLimitError(error: any) {
     return error?.status === 429 ||
@@ -291,16 +295,16 @@ function rateLimitBackoff(error: any, attempt: number) {
     return Math.min(retryAfter * 1000, 1000 * (2 ** attempt));
 }
 
-// The batch loop's 429 rule for one track: wait and retry only when the caller skips rate-limit checks
-async function getTrack(api: SpotifyApi, id: string, skipRateLimitChecks: boolean) {
+// The batch loop's 429 rule for one request: wait and retry only when the caller waits the limit out
+async function throughRateLimit<T>(request: () => Promise<T>, waitOutLimit: boolean) {
     for (let attempt = 1; ; attempt++) {
         try {
-            return await api.tracks.get(id);
+            return await request();
         } catch (error) {
             if (!isRateLimitError(error))
                 throw error;
 
-            if (!skipRateLimitChecks)
+            if (!waitOutLimit)
                 throw new RateLimitExceededError();
 
             if (attempt >= MAX_RETRIES)
@@ -322,7 +326,7 @@ type EnrichableTrack = {
     isrc?: string;
 };
 
-async function enrichTracksIndividually<T extends EnrichableTrack>(api: SpotifyApi, batch: T[], delayMs: number, skipRateLimitChecks: boolean): Promise<T[]> {
+async function enrichTracksIndividually<T extends EnrichableTrack>(api: SpotifyApi, batch: T[], delayMs: number, waitOutLimit: boolean): Promise<T[]> {
     const result = [...batch];
     const lookups = result.flatMap((track, index) => (track?.id && !track.id.startsWith('spotify:local:') ? [index] : []));
     let failed = 0;
@@ -332,7 +336,7 @@ async function enrichTracksIndividually<T extends EnrichableTrack>(api: SpotifyA
         const track = result[i]!;
 
         try {
-            const enrichedTrack = await getTrack(api, track.id.replace('spotify:track:', ''), skipRateLimitChecks);
+            const enrichedTrack = await throughRateLimit(() => api.tracks.get(track.id.replace('spotify:track:', '')), waitOutLimit);
             result[i] = {
                 ...track,
                 album: enrichedTrack.album.name,

@@ -208,7 +208,7 @@ describe('getSpotifyData enrichment', () => {
         const rateLimited = await sdkError(429);
 
         const loading = getSpotifyData(devModeApi(() => Promise.reject(rateLimited)), 'spotify:playlist:p', false);
-        const refused = expect(loading).rejects.toThrow('Rate Limit Exceeded, try with a different token.');
+        const refused = expect(loading).rejects.toThrow('Spotify is limiting requests. Try again in a few minutes.');
         await vi.runAllTimersAsync();
         await refused;
     });
@@ -281,7 +281,7 @@ describe('getSpotifyData enrichment', () => {
     });
 
 
-    it.each([[false, 'stops the load'], [true, 'waits and retries']])('on a 429 from the batch endpoint with skipRateLimitChecks %s, %s', async skip => {
+    it.each([[false, 'stops the load'], [true, 'waits and retries']])('on a 429 from the batch endpoint with waitOutLimit %s, %s', async skip => {
         vi.useFakeTimers();
         const log = vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
         const rateLimited = await sdkError(429);
@@ -290,7 +290,7 @@ describe('getSpotifyData enrichment', () => {
 
         const loading = getSpotifyData(batchApi, 'spotify:playlist:p', false, skip);
         if (!skip) {
-            const refused = expect(loading).rejects.toThrow('Rate Limit Exceeded, try with a different token.');
+            const refused = expect(loading).rejects.toThrow('Spotify is limiting requests. Try again in a few minutes.');
             await vi.runAllTimersAsync();
             await refused;
 

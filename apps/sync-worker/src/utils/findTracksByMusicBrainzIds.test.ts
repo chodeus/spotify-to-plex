@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { PlexMusicSearchConfig } from '@spotify-to-plex/plex-music-search/types/PlexMusicSearchConfig';
 
-// plex-music-search has no test runner; the worker's vitest aliases reach its source
+// The worker's vitest aliases reach plex-music-search's source
 vi.mock('@spotify-to-plex/plex-music-search/actions/hubSearch', () => ({ default: vi.fn() }));
 vi.mock('@spotify-to-plex/plex-music-search/actions/getMetadata', () => ({ getMetadata: vi.fn() }));
 

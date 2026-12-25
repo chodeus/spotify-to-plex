@@ -19,7 +19,7 @@ import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLi
 import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
 import { clearMissingFromMusicBrainz, clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
-import { preferSpotifyIds } from "../utils/missingLists";
+import { mergeAlbums } from "../utils/missingLists";
 
 // Outage waits per run, never reset: an album answered from the cache says nothing about MusicBrainz
 const MAX_OUTAGE_WAITS_PER_RUN = 5;
@@ -127,14 +127,7 @@ async function runLidarr() {
                 completeSyncType('lidarr');
         };
 
-        // Merge both arrays and deduplicate
-        const albumMap = new Map<string, LidarrAlbumData>();
-        preferSpotifyIds([...readAlbumList(albumsPath), ...readAlbumList(tracksPath)]).forEach(album => {
-            const key = `${album.artist_name}|${album.album_name}`;
-            albumMap.set(key, album);
-        });
-
-        const albums = Array.from(albumMap.values());
+        const albums = mergeAlbums([...readAlbumList(albumsPath), ...readAlbumList(tracksPath)]);
 
         if (albums.length === 0) {
             // Nothing is missing, so nothing is waiting on MusicBrainz either - unless a list

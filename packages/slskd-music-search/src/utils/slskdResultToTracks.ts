@@ -12,7 +12,7 @@ export function slskdResultToTracks(slskdTracks: SlskdTrack[]) {
         const album = track.metadata?.album || '';
 
         return {
-            id: track.filename, // Use filename as unique ID
+            id: track.id,
             artist,
             title,
             album,

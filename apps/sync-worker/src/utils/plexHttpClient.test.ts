@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-// http-client and plex-music-search have no test runner; the worker's vitest aliases reach their source
+// The worker's vitest aliases reach the source of http-client and plex-music-search
 vi.mock('@spotify-to-plex/http-client/AxiosRequest', () => ({ AxiosRequest: { get: vi.fn() } }));
 
 const { plexHttpsAgent } = await import('@spotify-to-plex/http-client/methods/plexHttpsAgent');

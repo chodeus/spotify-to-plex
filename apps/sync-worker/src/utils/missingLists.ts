@@ -64,14 +64,21 @@ export function withoutTrack(lists: MissingLists, kind: 'track' | 'album', spoti
 }
 
 const albumNames = (album: LidarrAlbumData) => `${album.artist_name}|${album.album_name}`;
+// Two Spotify albums can share both names, as a band's self-titled ones do; the other sources' ids are compared by names
+const listedAs = (album: LidarrAlbumData) => (isSpotifyId(album.spotify_album_id) ? album.spotify_album_id : albumNames(album));
 // By its names when its id is no source's: two unrelated albums can both lack one
 const albumKey = (album: LidarrAlbumData) => (isSourceAlbumId(album.spotify_album_id) ? album.spotify_album_id : albumNames(album));
 // An Apple Music album has no album artist, so its listings under each track's first artist go as one here
 const listingsKey = (album: LidarrAlbumData) => (isAppleMusicId(album.spotify_album_id) ? album.spotify_album_id : albumNames(album));
 
 /** Of the albums listed under the same names, only those with a Spotify id when one has it: a pin to Spotify's edition goes by that id. An album under a Spotify or Apple Music id takes the MusicBrainz release another listing of its names goes by. What one listing of an Apple Music id meets this way holds for the id's every listing. */
-export function preferSpotifyIds(albums: LidarrAlbumData[]) {
-    const spotifyNames = new Set(albums.filter(album => isSpotifyId(album.spotify_album_id)).map(albumNames));
+function preferSpotifyIds(albums: LidarrAlbumData[]) {
+    // The first id of each pair of names: where two Spotify albums share them, the other source's release is of one only
+    const spotifyNames = new Map<string, string>();
+
+    for (const album of albums.filter(({ spotify_album_id }) => isSpotifyId(spotify_album_id)))
+        spotifyNames.set(albumNames(album), spotifyNames.get(albumNames(album)) ?? album.spotify_album_id);
+
     const releaseNames = new Map(albums.filter(album => isMusicBrainzId(album.spotify_album_id)).map((album): [string, string] => [albumNames(album), album.spotify_album_id]));
     const underSpotifyId = new Set(albums.filter(album => spotifyNames.has(albumNames(album))).map(listingsKey));
     const releases = new Map(albums.flatMap((album): [string, string][] => {
@@ -81,10 +88,18 @@ export function preferSpotifyIds(albums: LidarrAlbumData[]) {
     }));
 
     return albums.filter(album => isSpotifyId(album.spotify_album_id) || !underSpotifyId.has(listingsKey(album))).map(album => {
-        const release = !isMusicBrainzId(album.spotify_album_id) && releases.get(listingsKey(album));
+        const { spotify_album_id: id } = album;
+        const takesRelease = !isMusicBrainzId(id) && (spotifyNames.get(albumNames(album)) ?? id) === id;
+        const release = takesRelease && releases.get(listingsKey(album));
 
         return release ? { ...album, musicbrainz_release_id: release } : album;
     });
+}
+
+/** Several lists of albums as one, each album once. */
+export function mergeAlbums(albums: LidarrAlbumData[]) {
+    // Then by its id: with no album artist, an album is listed under each track's first artist
+    return unique(unique(preferSpotifyIds(albums), listedAs), albumKey);
 }
 
 /** Every item's lists as one, each entry once, at its first listing. */
@@ -92,8 +107,7 @@ export function mergeMissingLists(lists: MissingLists[]): MissingLists {
     return {
         spotify: unique(lists.flatMap(list => list.spotify), id => id),
         tidal: unique(lists.flatMap(list => list.tidal), id => id),
-        // By its names, then by its id: with no album artist, an album is listed under each track's first artist
-        lidarr: unique(unique(preferSpotifyIds(lists.flatMap(list => list.lidarr)), albumNames), albumKey),
+        lidarr: mergeAlbums(lists.flatMap(list => list.lidarr)),
         slskd: unique(lists.flatMap(list => list.slskd), track => track.spotify_id)
     };
 }

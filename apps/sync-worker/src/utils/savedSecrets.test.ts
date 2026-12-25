@@ -102,14 +102,14 @@ it('is signed out with another or no key, and signed in again once the key is ba
     expect(await again.getSettings(true)).toMatchObject(PLAIN);
 });
 
-it('never takes what another key makes of an encrypted secret for that secret', async () => {
+it('takes no text that is not JSON for a secret, as another key can leave', async () => {
     await start('a'.repeat(64));
     const [{ unseal }, { encrypt }] = await Promise.all([
         import('@spotify-to-plex/shared-utils/security/unseal'),
         import('@spotify-to-plex/shared-utils/security/encrypt')
     ]);
 
-    // One wrong key in 256 decrypts without an error, to characters like these
+    // Encrypted with the same key here: one wrong key in 256 decrypts without an error, to characters like these
     expect(unseal(encrypt('\u0001x\uFFFD'))).toBeUndefined();
 });
 

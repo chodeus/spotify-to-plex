@@ -101,6 +101,15 @@ describe('slskd track search', () => {
         await expect(found()).resolves.toEqual(['free', 'slow', 'no-slot', 'busy', 'free-mp3']);
     });
 
+    it('offers each user of two that share the file under one path', async () => {
+        peers = [
+            { username: 'busy', queueLength: 80, files: [{ filename: file('a') }] },
+            { username: 'free', uploadSpeed: 500_000, hasFreeUploadSlot: true, files: [{ filename: file('a') }] }
+        ];
+
+        await expect(found()).resolves.toEqual(['free', 'busy']);
+    });
+
     it.each([
         ['the order of the list, and nothing else', ['mp3', '.FLAC'], ['mp3', 'flac']],
         ['the order of the list, not the one that is best by itself', ['ogg', 'mp3', 'flac'], ['ogg', 'mp3', 'flac']],

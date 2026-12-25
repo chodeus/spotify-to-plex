@@ -32,6 +32,7 @@ vi.mock('@spotify-to-plex/plex-music-search/functions/searchAlbum', () => ({
 }));
 
 const { syncAlbums } = await import('./albums');
+const { RateLimitExceededError } = await import('@spotify-to-plex/shared-utils/spotify/RateLimitExceededError');
 
 let dir: string;
 const read = (file: string) => readFileSync(join(dir, file), 'utf8');
@@ -124,6 +125,26 @@ describe('syncAlbums missing lists', () => {
 
         expect(albumList()).toEqual(['a1old']);
         expect(readState().a1).toEqual(a1);
+    });
+
+    it('logs why an album could not load, and syncs the others', async () => {
+        loadSpotifyData.mockImplementation(async (uri: string) => uri.endsWith('a1') ? Promise.reject(new Error('Spotify has no album at this link. It may have been removed.')) : albumData(uri));
+
+        await syncAlbums(false);
+
+        const logs: { title: string; error?: string }[] = JSON.parse(read('sync_log.json')).albums;
+        expect(logs.map(({ title, error }) => [title, error])).toEqual([['a1', 'Spotify has no album at this link. It may have been removed.'], ['a2', undefined]]);
+        expect(Object.keys(readState())).toEqual(['a2']);
+    });
+
+    // Waiting for each album would hold up the whole sync, and a short limit may be over by the next one
+    it('asks once for each album after one that Spotify limits, and waits again after one that loads', async () => {
+        enrol(...['a1', 'a2', 'a3', 'a4'].map(id => ({ id, interval: '0' })));
+        loadSpotifyData.mockImplementation(async (uri: string) => /a[12]$/.test(uri) ? Promise.reject(new RateLimitExceededError()) : albumData(uri));
+
+        await syncAlbums(false);
+
+        expect(loadSpotifyData.mock.calls.map(call => [call[0].slice(-2), call[3]])).toEqual([['a1', true], ['a2', false], ['a3', false], ['a4', true]]);
     });
 
     it('keeps the last lists when no album has synced yet', async () => {
