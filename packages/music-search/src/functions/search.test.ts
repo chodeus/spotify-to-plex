@@ -31,6 +31,8 @@ describe('with the strict rules', () => {
     const noLength = { ...same, id: 'no length', duration_ms: undefined };
     const remix = { ...same, id: 'remix', title: 'Leuchtturm (Jauz remix)' };
     const otherSong = { ...same, id: 'other song', title: 'Rette mich' };
+    const longerName = { ...same, id: 'longer name', title: 'Leuchtturm II' };
+    const otherArtist = { ...same, id: 'other artist', artist: 'Falco' };
     const ids = (song: typeof find | Omit<typeof find, 'duration_ms'>) => search(song, [long, noLength, remix, otherSong, same]).map(({ id }) => id);
 
     beforeEach(() => useRules(STRICT_MATCH_FILTERS));
@@ -44,17 +46,22 @@ describe('with the strict rules', () => {
 
         expect(ids(unknown)).toHaveLength(3);
         expect(ids(unknown)).toEqual(expect.arrayContaining(['long', 'no length', 'same']));
-        expect(search(unknown, [remix, otherSong])).toEqual([]);
+        expect(search(unknown, [remix, otherSong, longerName])).toEqual([]);
+        expect(ids({ ...find, duration_ms: 0 })).toEqual(ids(unknown));
     });
 
     it.each([
         ['artist:match AND duration:similarity>=0.65'],
         ['duration:similarity>=0.65'],
-        ['title:contains OR duration:similarity>=0.65 AND artist:match']
+        ['artist:match AND title:contains AND duration:similarity>=0.65'],
+        ['artist:match AND title:similarity>=0.8 AND duration:similarity>=0.65'],
+        ['title:match AND duration:similarity>=0.65'],
+        ['artist:not AND title:match AND duration:similarity>=0.65'],
+        ['title:match OR duration:similarity>=0.65 AND artist:match']
     ])('keeps the length check of "%s", which would let another song through without it', rule => {
         const { duration_ms: _, ...unknown } = find;
         useRules([rule]);
 
-        expect(search(unknown, [otherSong])).toEqual([]);
+        expect(search(unknown, [otherSong, longerName, otherArtist])).toEqual([]);
     });
 });

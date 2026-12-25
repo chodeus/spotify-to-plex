@@ -128,15 +128,19 @@ function parseCondition(conditionStr: string): ParsedCondition {
 
 /**
  * The rule without its length checks, when the wanted song has no known length: no copy of it could pass them.
- * Not for a rule with OR or one that does not compare the title: what is left could let another song through.
+ * Only for a rule that still asks for the artist and the exact title, or another song could get through.
  */
 function withoutUnknownLength(item: Track, parsed: ParsedExpression): ParsedExpression {
     const { conditions, operators } = parsed;
-    const comparesTitle = conditions.some(({ field }) => field === 'title' || field === 'artistWithTitle');
-    if (item.matching?.duration?.wantedKnown !== false || !comparesTitle || operators.includes('OR'))
+    if (item.matching?.duration?.wantedKnown !== false || operators.includes('OR'))
         return parsed;
 
     const left = conditions.filter(({ field }) => field !== 'duration');
+    const asksArtist = left.some(({ field, operation }) => field === 'artist' && operation !== 'not');
+    // "Other Paper Lanterns" contains "Paper Lanterns" and is 83% similar: only a length tells them apart
+    const asksExactTitle = left.some(({ field, operation }) => field === 'title' && (operation === 'match' || operation === 'is'));
+    if (!asksArtist || !asksExactTitle)
+        return parsed;
 
     return { conditions: left, operators: operators.slice(0, left.length - 1) };
 }
