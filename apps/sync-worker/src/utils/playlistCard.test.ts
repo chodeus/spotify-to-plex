@@ -1,6 +1,6 @@
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { expect, test } from 'vitest';
-import { cardOrigin, cardStatus, groupByLabel, type LastSync, sourceCounts, sourceStatus } from '../../../web/src/helpers/playlistCard';
+import { cardOrigin, cardStatus, groupByLabel, groupNames, type LastSync, sourceCounts, sourceStatus } from '../../../web/src/helpers/playlistCard';
 
 const item = (id: string, rest: Partial<SavedItem> = {}): SavedItem => ({ type: 'spotify-playlist', uri: `spotify:playlist:${id}`, id, title: id, image: '', ...rest });
 const NOW = new Date(2026, 11, 24, 10, 30);
@@ -86,4 +86,8 @@ test('a source that did not sync says why, and only what was added while the las
     // Synced before its sync was turned off, or failed then: neither is news
     expect(sourceStatus([item('a'), item('b', { sync: false })], { a: { synced_at: 1 }, b: { error: 'gone' } }, NOW)).toEqual({ kind: 'off', text: '2 playlists, automatic sync is off' });
     expect(sourceStatus([item('a', { sync: true })], undefined, NOW)).toEqual({ kind: 'off', text: '1 playlist' });
+});
+
+test('the groups in use are each named once, in order', () => {
+    expect(groupNames([item('a', { label: 'Rock' }), item('b'), item('c', { label: 'Jazz' }), item('d', { label: 'Rock' }), item('e', { label: '' })])).toEqual(['Jazz', 'Rock']);
 });

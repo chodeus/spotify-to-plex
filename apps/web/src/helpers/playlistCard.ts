@@ -38,16 +38,28 @@ export function groupByLabel(items: SavedItem[]) {
         .sort(([a], [b]) => a === NO_GROUP ? -1 : b === NO_GROUP ? 1 : a.localeCompare(b));
 }
 
+/** How often the item is synced: "every 2 days"; undefined when it is not. */
+export function syncRhythm({ type, sync, sync_interval: interval = '0' }: SavedItem) {
+    if (!sync || type === 'plex-media')
+        return;
+
+    // The nightly run syncs an item without a readable interval every time
+    const days = Number(interval);
+
+    return days > 1 ? `every ${days} days` : 'every day';
+}
+
+/** The groups in use, by name. */
+export function groupNames(items: SavedItem[]) {
+    return [...new Set(items.flatMap(({ label }) => label ? [label] : []))].sort((a, b) => a.localeCompare(b));
+}
+
 /** Where the item comes from and how often it is synced: "Spotify · every 2 days". */
 export function cardOrigin(item: SavedItem) {
     const name = `${SOURCE_NAMES[cardSource(item)]}${item.type === 'spotify-album' ? ' album' : ''}`;
-    if (!item.sync || item.type === 'plex-media')
-        return name;
+    const rhythm = syncRhythm(item);
 
-    // The nightly run syncs an item without a readable interval every time
-    const days = Number(item.sync_interval ?? 0);
-
-    return `${name} · ${days > 1 ? `every ${days} days` : 'every day'}`;
+    return rhythm ? `${name} · ${rhythm}` : name;
 }
 
 /** "today, 03:02", "yesterday, 23:59" or "21 Dec, 03:02", with the year when it is another one. */
