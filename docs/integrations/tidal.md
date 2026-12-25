@@ -40,21 +40,11 @@ environment:
 
 ## Usage
 
-Once configured, you can:
+On a playlist's page, click **View missing songs**. Then:
 
-1. **Match with Tidal** - View missing tracks and match them with Tidal equivalents
-2. **Export Tidal links** - Generate `missing_tracks_tidal.txt` with Tidal links for missing songs
-3. **Verify availability** - Check if tracks are available on Tidal before downloading
-
----
-
-## How It Works
-
-When you view missing tracks, the app can search Tidal for matching songs. This helps you:
-
-- Find the correct track on Tidal for manual download
-- Verify the song exists and is available
-- Get Tidal links for use with other tools
+1. **Load Tidal links** looks up each song on Tidal. The songs that Tidal does not have say so
+2. **Tidal** next to a song opens it on Tidal
+3. **Download Tidal links** saves the links that were found as a text file
 
 ---
 

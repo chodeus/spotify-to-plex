@@ -51,9 +51,7 @@ Go to **Settings → Lidarr**, turn on **Send missing albums to Lidarr**, and fi
 
 ### Sending Albums Manually
 
-When viewing missing tracks for a playlist, you'll see a "Send to Lidarr" button that shows how many unique albums are missing.
-
-![Lidarr Dialog](../assets/images/lidarr_dialog.jpg)
+On a playlist's page, click **View missing songs**. The button at the top, such as **Send 11 albums to Lidarr**, lists the albums of those songs. Click **Send** next to each album that Lidarr should download.
 
 ### Albums not in MusicBrainz
 

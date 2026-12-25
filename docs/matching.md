@@ -74,10 +74,10 @@ This shows you exactly what is going on and helps identify why a track couldn't 
 
 ## Missing Songs
 
-You can view all songs that cannot be matched and:
+On a playlist's page, **View missing songs** shows the songs that were not found. There you can:
 
-- Download as a text file containing all song links
-- Match them with Tidal (requires [Tidal credentials](installation#3-tidal-api-credentials-optional))
+- Download their Spotify links as a text file
+- Look them up on Tidal (requires [Tidal credentials](installation#3-tidal-api-credentials-optional))
 - Send missing albums to [Lidarr](integrations/lidarr) for automatic download
 - Search via [SLSKD](integrations/slskd) for P2P downloads
 - Match one by hand with **Match in Plex**, which searches your library for it
