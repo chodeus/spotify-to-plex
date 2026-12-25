@@ -7,7 +7,8 @@ export type Track = {
     duration_ms?: number
     reason?: string
     // The title before search text-processing. The trimming approaches cut a
-    // title at "(", which would hide the very qualifier a version check reads
+    // title at "(", which would hide the very qualifier a version check reads.
+    // A Tidal result's: its title with the version that Tidal keeps apart
     originalTitle?: string
     // Every credited act, so a collaborator in brackets reads as a credit
     artists?: string[]

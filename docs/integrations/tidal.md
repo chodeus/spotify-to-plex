@@ -36,6 +36,17 @@ environment:
     - TIDAL_API_CLIENT_SECRET=YOUR_TIDAL_CLIENT_SECRET
 ```
 
+Tidal does not have the same songs in every country. Set `TIDAL_API_COUNTRY_CODE` to the two letters of yours, such as `US` or `AU`. Without it, or with anything else than two letters, the app searches Tidal in the Netherlands (`NL`).
+
+---
+
+## How a song is found
+
+1. **By its ISRC**, the code that names one recording. Songs in Spotify playlists have one, except in the playlists that Spotify makes itself. This finds the right version even when Tidal writes the title in another way
+2. **By artist and title**, with your match filters, when there is no ISRC, or when Tidal does not have it at the same length. Of the songs that fit, the one with the same length and version, such as `Radio Edit`, comes first
+
+An album is looked up by its artist and name first, and its songs only on that album.
+
 ---
 
 ## Usage

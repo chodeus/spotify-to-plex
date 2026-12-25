@@ -77,6 +77,7 @@ All data is stored in `/app/config` - make sure to mount this as a volume for pe
     -e UMASK=002 \
     -e TIDAL_API_CLIENT_ID=YOUR_TIDAL_CLIENT_ID \
     -e TIDAL_API_CLIENT_SECRET=YOUR_TIDAL_CLIENT_SECRET \
+    -e TIDAL_API_COUNTRY_CODE=YOUR_TWO_LETTER_COUNTRY_CODE \
     -e LIDARR_API_KEY=YOUR_LIDARR_API_KEY \
     -e SLSKD_API_KEY=YOUR_SLSKD_API_KEY \
 ```
@@ -118,6 +119,7 @@ Add optional integrations as needed:
 ```yaml
             - TIDAL_API_CLIENT_ID=YOUR_TIDAL_CLIENT_ID
             - TIDAL_API_CLIENT_SECRET=YOUR_TIDAL_CLIENT_SECRET
+            - TIDAL_API_COUNTRY_CODE=YOUR_TWO_LETTER_COUNTRY_CODE
             - LIDARR_API_KEY=YOUR_LIDARR_API_KEY
             - SLSKD_API_KEY=YOUR_SLSKD_API_KEY
 ```

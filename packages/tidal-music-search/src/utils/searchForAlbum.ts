@@ -1,5 +1,5 @@
 import { compareTitles } from "@spotify-to-plex/music-search/utils/compareTitles";
-import { searchAlbum } from "./tidal/searchAlbum";
+import { searchAlbums } from "./searchAlbums";
 
 type FoundAlbumWithMatching = {
     id: string,
@@ -23,7 +23,7 @@ type FoundAlbumWithMatching = {
 export async function searchForAlbum(artist: string, album: string, artistMatch: { contain: boolean; similarity: number; } = { similarity: 0.6, contain: true }) {
 
     const search = `${artist} ${album}`;
-    const searchResults = await searchAlbum(search);
+    const searchResults = await searchAlbums(search);
 
     const foundAlbums: FoundAlbumWithMatching[] = []
     searchResults.forEach(searchResult => {

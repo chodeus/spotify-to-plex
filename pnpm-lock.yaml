@@ -571,9 +571,15 @@ importers:
 
   packages/tidal-music-search:
     dependencies:
+      '@spotify-to-plex/http-client':
+        specifier: workspace:*
+        version: link:../http-client
       '@spotify-to-plex/music-search':
         specifier: workspace:*
         version: link:../music-search
+      '@spotify-to-plex/shared-utils':
+        specifier: workspace:*
+        version: link:../shared-utils
       axios:
         specifier: ^1.22.0
         version: 1.22.0(debug@4.4.3)

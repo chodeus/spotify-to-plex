@@ -18,5 +18,7 @@ export type SearchQuery = {
     artist: string
     title: string
     album: string,
+    /** The search was for this code, not for words */
+    isrc?: string
     result?: TidalTrack[]
 }

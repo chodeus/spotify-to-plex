@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 // tidal-music-search has no test runner, and no alias in this worker's vitest config, so reach its source by path
-vi.mock('../../../../packages/tidal-music-search/src/utils/tidal/searchAlbum', () => ({ searchAlbum: vi.fn() }));
+vi.mock('../../../../packages/tidal-music-search/src/utils/searchAlbums', () => ({ searchAlbums: vi.fn() }));
 
-const { searchAlbum } = await import('../../../../packages/tidal-music-search/src/utils/tidal/searchAlbum');
+const { searchAlbums } = await import('../../../../packages/tidal-music-search/src/utils/searchAlbums');
 const { searchForAlbum } = await import('../../../../packages/tidal-music-search/src/utils/searchForAlbum');
 
-const searchMock = searchAlbum as unknown as Mock;
+const searchMock = searchAlbums as unknown as Mock;
 
 describe('Tidal searchForAlbum', () => {
     beforeEach(() => {

@@ -1,36 +1,38 @@
 import { TidalTrack } from "../types/TidalTrack";
-import { getAlbumTracksIds } from "./tidal/getAlbumTracksIds";
-import { getTrackByIds } from "./tidal/getTrackByIds";
+import { getTracksByIds } from "./tidal/getTracksByIds";
+import { tidalGet } from "./tidal/tidalGet";
 
+// No album has so many; an answer that always names a next page must end too
+const MAX_PAGES = 50;
 
-export async function getAlbumTracks(id: string, countryCode = "NL") {
-
-    const searchResults = await getAlbumTracksIds(id);
-
-    let results: TidalTrack[] = []
-    // Whether Tidal answered for every page
+/** The songs of an album, and whether Tidal answered for all of them. */
+export async function getAlbumTracks(id: string) {
+    const results: TidalTrack[] = [];
     let complete = true;
-    /////////////////////////////////////
-    // Paginated loading of tracks
-    /////////////////////////////////////
-    const pageSize = 19;
-    let curPage = 0;
-    const pages = Math.ceil(searchResults.length / pageSize);
+    let next: string | undefined;
 
-    while (curPage < pages) {
-        const startIndex = curPage * pageSize;
-        const endIndex = startIndex + pageSize;
-        const tracksToLoad = searchResults.slice(startIndex, endIndex);
+    for (let page = 0; page < MAX_PAGES; page++) {
+        const cursor = next;
+        // A page that fails names no next one
+        next = undefined;
         try {
-            const result = await getTrackByIds(tracksToLoad, countryCode);
-            results = results.concat(result);
-        } catch (_e) {
+            const { data = [], links } = await tidalGet(`/albums/${id}/relationships/items`, { 'page[cursor]': cursor });
+            next = links?.meta?.nextCursor ?? cursorIn(links?.next);
+            const songs = data.filter(({ type }) => type !== 'videos');
+            results.push(...await getTracksByIds(songs.map(song => song.id)));
+        } catch (error) {
             complete = false;
+            console.log(`Tidal did not answer for a part of the album ${id}: ${error instanceof Error ? error.message : 'unknown error'}`);
         }
 
-        curPage++;
+        if (!next)
+            break;
     }
 
-    return { results, complete };
+    return { results, complete: complete && !next };
+}
 
+/** The cursor in Tidal's link to the next page: "/albums/1/relationships/items?page[cursor]=abc". */
+function cursorIn(link = '') {
+    return new URLSearchParams(link.split('?')[1]).get('page[cursor]') ?? undefined;
 }

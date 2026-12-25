@@ -43,7 +43,7 @@ Going back to v1.0.107 or earlier? Click **Use Standard** first. Those versions 
 
 ![The strict match filters](assets/images/strict_filters.jpg)
 
-**Length, on every rule.** An exact copy scores 99% or more, and a radio edit against the album version about 80 to 90%. An extended mix is usually below 65%, and is refused. Some ListenBrainz and Apple Music songs come without a length. The rules that ask for the exact title then skip this check, and the others find nothing. Songs on Tidal are compared without a length for now.
+**Length, on every rule.** An exact copy scores 99% or more, and a radio edit against the album version about 80 to 90%. An extended mix is usually below 65%, and is refused. Some ListenBrainz and Apple Music songs come without a length. The rules that ask for the exact title then skip this check, and the others find nothing.
 
 **Version, on every rule.** Two remixes can be equally long, so this compares what the titles say. Featured artists, the words in your Text processing list, and the year in `(2013 Remaster)` do not count as a difference. `(Jauz remix)`, `- UK Edit` and a year by itself do.
 

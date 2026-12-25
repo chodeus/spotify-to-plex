@@ -1,6 +1,10 @@
 import axios, { AxiosError } from "axios";
 import qs from "qs";
-import { AuthenticateResponse } from "../types/TidalAPI";
+
+type AuthenticateResponse = {
+    access_token: string;
+    expires_in: number;
+}
 
 type TidalAPICredentials = {
     accessToken?: string;
@@ -55,6 +59,7 @@ export async function authenticate() {
             tokenUrl,
             qs.stringify({ grant_type: 'client_credentials' }),
             {
+                timeout: 30_000,
                 headers: {
                     Authorization: `Basic ${authHeader}`,
                     'Content-Type': 'application/x-www-form-urlencoded',

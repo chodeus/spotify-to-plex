@@ -6,12 +6,15 @@ import { TidalMusicSearchApproach } from "../types/TidalMusicSearchApproach";
 import { TidalMusicSearchTrack } from "../types/TidalMusicSearchTrack";
 import { SearchQuery } from "../types/SearchResponse";
 import { TidalTrack } from "../types/TidalTrack";
+import { plainIsrc } from "../utils/plainIsrc";
+import { sameRecording } from "../utils/sameRecording";
+import { searchByIsrc } from "../utils/searchByIsrc";
 import { searchForTrack } from "../utils/searchForTrack";
 import searchResultToTracks from "../utils/searchResultToTracks";
 import { addToCache, getFromCache, getConfig } from "../session/state";
 
 export async function newTrackSearch(approaches: TidalMusicSearchApproach[], searchTrack: TidalMusicSearchTrack, analyze: boolean = false) {
-    const { id, artists, title, album = '' } = searchTrack;
+    const { id, artists, title, album = '', duration_ms } = searchTrack;
 
     // Build artist variations (including combined artists)
     const artistVariations = [...artists];
@@ -22,75 +25,74 @@ export async function newTrackSearch(approaches: TidalMusicSearchApproach[], sea
     const allQueries: SearchQuery[] = [];
     let finalResult: TidalTrack[] = [];
     // A query Tidal did not answer might have found the track, so an empty result then says nothing
-    let errored = false;
+    let problem: unknown;
 
-    try {
-        // NEW: Loop through approaches first, then artists
-        for (const approach of approaches) {
-            if (finalResult.length > 0 && !analyze)
-                break; // Early exit if we found results and not analyzing
-
-            // For each approach, try all artist variations
-            for (const artist of artistVariations) {
-
-                if (!artist)
-                    continue;
-
-                const searchResult = await tryApproachWithArtist(approach, { id, artist, title, album, artists, originalTitle: title }, analyze);
-                if (!searchResult) {
-                    errored = true;
-                    continue;
-                }
-
-                allQueries.push(...searchResult.queries);
-
-                if (searchResult.result.length == 0)
-                    continue;
-
-                finalResult = searchResult.result;
-
-                if (!analyze) {
-                    return {
-                        id,
-                        artist: artists[0] || '',
-                        title,
-                        album: album || "",
-                        queries: allQueries,
-                        result: finalResult
-                    };
-                }
-            }
+    const attempt = async (search: () => Promise<Found>) => {
+        try {
+            const { queries, result } = await search();
+            allQueries.push(...queries);
+            if (result.length > 0)
+                finalResult = result;
+        } catch (error) {
+            problem = error;
         }
+    };
 
-        return {
-            id,
-            artist: artists[0] || '',
-            title,
-            album: album || "",
-            queries: allQueries,
-            result: finalResult,
-            ...failedMark(errored, finalResult, analyze)
-        };
+    await attempt(async () => performIsrcSearch(searchTrack, analyze));
 
-    } catch (_e) {
-        throw new Error("Something went wrong while searching");
+    for (const approach of approaches) {
+        // For each approach, try all artist variations
+        for (const artist of artistVariations) {
+            // An analysis makes every search
+            if (!artist || (finalResult.length > 0 && !analyze))
+                continue;
+
+            await attempt(async () => performApproachSearch(approach, { id, artist, title, album, artists, originalTitle: title, duration_ms }, analyze));
+        }
     }
+
+    const mark = failedMark(!!problem, finalResult, analyze);
+    if (mark.failed)
+        console.log(`Tidal did not answer every search for "${title}": ${problem instanceof Error ? problem.message : 'unknown error'}`);
+
+    return {
+        id,
+        artist: artists[0] || '',
+        title,
+        album,
+        queries: allQueries,
+        result: finalResult,
+        ...mark
+    };
 }
 
+type Found = { queries: SearchQuery[]; result: TidalTrack[] };
+type SearchParams = { id: string; artist: string; title: string; album: string; artists: string[]; originalTitle: string; duration_ms?: number };
 
-// Helper function to safely try an approach with an artist
-type SearchParams = { id: string; artist: string; title: string; album: string; artists: string[]; originalTitle: string };
+/** The song by its ISRC. The match filters only score it for an analysis: the code already names the recording. */
+async function performIsrcSearch(searchTrack: TidalMusicSearchTrack, analyze: boolean): Promise<Found> {
+    const { id, artists, title, album = '', duration_ms } = searchTrack;
+    const isrc = plainIsrc(searchTrack.isrc);
+    if (!isrc)
+        return { queries: [], result: [] };
 
-async function tryApproachWithArtist(approach: TidalMusicSearchApproach, searchParams: SearchParams, analyze: boolean = false): Promise<{ queries: SearchQuery[]; result: TidalTrack[] } | null> {
-    try {
-        return await performApproachSearch(approach, searchParams, analyze);
-    } catch (_e) {
-        return null;
-    }
+    const copies = await searchByIsrc(searchTrack);
+    const recordings = sameRecording(searchTrack, copies);
+    if (!analyze)
+        return { queries: [], result: recordings };
+
+    const result = copies.map(copy => {
+        // One at a time: an analysis returns ten rows at most
+        const [scored] = musicSearch({ id, artist: artists[0] || '', title, album, artists, duration_ms }, searchResultToTracks([copy]), true);
+
+        return { ...copy, matching: scored?.matching && { ...scored.matching, isMatchingApproach: recordings.includes(copy) } };
+    });
+
+    return { queries: [{ approach: 'ISRC', isrc, artist: '', title: '', album: '', result }], result: result.filter(({ matching }) => matching?.isMatchingApproach) };
 }
 
-async function performApproachSearch(approach: TidalMusicSearchApproach, searchParams: SearchParams, analyze: boolean = false): Promise<{ queries: SearchQuery[]; result: TidalTrack[] }> {
-    const { id, artist, title, album, artists, originalTitle } = searchParams;
+async function performApproachSearch(approach: TidalMusicSearchApproach, searchParams: SearchParams, analyze: boolean): Promise<Found> {
+    const { id, artist, title, album, artists, originalTitle, duration_ms } = searchParams;
     const config = getConfig();
 
     if (!config)
@@ -110,13 +112,14 @@ async function performApproachSearch(approach: TidalMusicSearchApproach, searchP
 
     // Perform search function
     const performSearch = async (approach: string, artist: string, title: string, album: string) => {
-        const cacheId = `${artist}-${title}-${album}`;
+        // By song too: the match filters compare the length and full title of the wanted one
+        const cacheId = `${id}-${artist}-${title}-${album}`;
         const foundCache = getFromCache(cacheId);
         if (foundCache)
             return foundCache;
 
-        const searchResults = await searchForTrack(artist, title, album);
-        const musicSearchResult = musicSearch({ id, artist, title, album, artists, originalTitle }, searchResultToTracks(searchResults), analyze);
+        const searchResults = await searchForTrack(artist, title);
+        const musicSearchResult = musicSearch({ id, artist, title, album, artists, originalTitle, duration_ms }, searchResultToTracks(searchResults), analyze);
 
         const tidalTracks = musicSearchResult
             .map((item: Track) => {
