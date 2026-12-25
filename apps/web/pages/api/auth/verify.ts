@@ -1,11 +1,29 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 import { updateSettings } from '@spotify-to-plex/plex-config/functions/updateSettings';
+import { getPlexServers } from '@spotify-to-plex/plex-helpers/utils/getPlexServers';
 import { GetPlexPinResponse } from '@spotify-to-plex/shared-types/plex/GetPlexPinResponse';
 import { plexTvClient } from '@spotify-to-plex/http-client/plexTvClient';
 import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpError';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
+
+/** The saved server's token for this sign-in; nothing without a saved server, or when plex.tv does not list it. */
+async function serverTokenFor(accountToken: string, serverId?: string) {
+    if (!serverId)
+        return {};
+
+    try {
+        const servers = await getPlexServers(accountToken);
+        const serverToken = servers.find(({ id }) => id === serverId)?.accessToken;
+
+        return serverToken ? { serverToken } : {};
+    } catch (error) {
+        console.error(`Signed in, but plex.tv did not list the servers, so the token of the saved one stays: ${describeHttpError(error)}`);
+
+        return {};
+    }
+}
 
 const router = createRouter<NextApiRequest, NextApiResponse>()
     .post(
@@ -27,7 +45,9 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 if (!result.data.authToken)
                     return res.status(409).json({ error: 'Plex has not confirmed the sign-in yet' });
 
-                await updateSettings({ token: result.data.authToken })
+                // The server's token is used before the account's: the one of an older sign-in may be revoked
+                const { authToken } = result.data;
+                await updateSettings({ token: authToken, ...await serverTokenFor(authToken, settings.id) })
                 res.json({ ok: true })
 
             } catch (error) {
