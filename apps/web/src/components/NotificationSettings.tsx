@@ -10,8 +10,8 @@ import SettingsUnread from "./SettingsUnread";
 
 const PAGE = 'Notifications';
 const API = '/api/notifications';
-// Read once in practice: only this page changes it
-const ONCE = { everyMs: 600_000 };
+// Every ten minutes: each read asks Discord too
+const SLOWLY = { everyMs: 600_000 };
 
 const HELP = {
     none: 'In Discord: Server Settings, Integrations, Webhooks, New Webhook, Copy Webhook URL.',
@@ -28,7 +28,7 @@ const STATUS = {
 
 /** The Discord webhook that is told about new sync problems. Its address is a secret, so a saved one is never shown. */
 export default function NotificationSettings() {
-    const { data, failed, reload } = usePolled<GetNotificationsResponse>(API, ONCE);
+    const { data, failed, reload } = usePolled<GetNotificationsResponse>(API, SLOWLY);
     const [webhook, setWebhook] = useState('');
     const [busy, setBusy] = useState<'save' | 'test' | 'remove'>();
     const onChange = useCallback(({ target }: ChangeEvent<HTMLInputElement>) => setWebhook(target.value.trim()), []);

@@ -31,7 +31,7 @@ After each nightly run: the main sync, SLSKD and Lidarr. The message lists what 
 - A run that ended with an error
 - Albums or songs that could not be sent to Lidarr or SLSKD
 
-You get each problem once, not every night. If it is solved and comes back later, you get it again. A sync that you start yourself sends no message.
+You get each problem once, not every night. If it is solved and comes back later, you get it again. After you save an address, also the same one, you get what is still open once more. A sync that you start yourself sends no message.
 
 The message gives a short reason. The **Sync** page says more.
 
