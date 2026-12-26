@@ -1,5 +1,6 @@
 import { generateError } from '@/helpers/errors/generateError';
 import { TrackLink } from '@spotify-to-plex/shared-types/common/track';
+import { tidalIdsOf } from "@spotify-to-plex/shared-utils/cache/tidalIdsOf";
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
 import { extractTrackId } from '@spotify-to-plex/shared-utils/spotify/extractTrackId';
 import { spotifyLinks } from '@spotify-to-plex/shared-utils/spotify/spotifyLink';
@@ -45,7 +46,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     const trackLinks: TrackLink[] = JSON.parse(readFileSync(path, 'utf8'))
                     const tidalTracks = trackLinks
                         .filter(item => trackIds.includes(item.spotify_id))
-                        .map(item => item.tidal_id ? item.tidal_id[0] : null)
+                        .map(item => tidalIdsOf(item)[0])
                         .filter(item => !!item)
 
 

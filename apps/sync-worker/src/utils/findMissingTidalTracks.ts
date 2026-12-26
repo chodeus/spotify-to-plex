@@ -14,25 +14,12 @@ export async function findMissingTidalTracks(missingTracks: Track[]) {
         return [];
 
     // Caching
-    const { add, found: cachedTidalLinks } = getCachedTrackLinks(missingTracks, 'tidal');
-    const result: { id: string; tidal_id: string; }[] = [];
+    const { all, add, found: cachedTidalLinks } = getCachedTrackLinks(missingTracks, 'tidal');
+    const result = missingTracks.flatMap(({ id }) => {
+        const [tidalId] = cachedTidalLinks.find(link => link.spotify_id == id)?.tidal_id ?? [];
 
-    for (let i = 0; i < missingTracks.length; i++) {
-        const searchItem = missingTracks[i];
-        if (!searchItem?.id)
-            continue;
-
-        // Process if no cached link has been found
-        const trackLink = cachedTidalLinks.find(item => item.spotify_id == searchItem.id);
-        const tidalIds = trackLink?.tidal_id;
-        if (!tidalIds || tidalIds.length == 0)
-            continue;
-
-        const [firstTidalId] = tidalIds;
-        if (firstTidalId) {
-            result.push({ id: searchItem.id, tidal_id: firstTidalId });
-        }
-    }
+        return tidalId ? [{ id, tidal_id: tidalId }] : [];
+    });
 
     const toSearchTidalTracks = missingTracks.filter(item => !result.some(track => track.id == item.id));
     if (toSearchTidalTracks.length > 0) {
@@ -63,10 +50,11 @@ export async function findMissingTidalTracks(missingTracks: Track[]) {
                 continue;
 
             const tidalData = foundTracks.find((item: SearchResponse) => item.id == track.id);
-            if (tidalData?.result?.[0]?.id) {
-                // result.push({ id: track.id, tidal_id: tidalData.result[0].id });
-                result.push({ id: track.id, tidal_id: tidalData?.result?.[0]?.id })
-            }
+            // Without an answer from Tidal, the link found for the country before stays
+            const [kept] = tidalData?.failed ? all.find(link => link.spotify_id == track.id)?.tidal_id ?? [] : [];
+            const tidalId = tidalData?.result?.[0]?.id ?? kept;
+            if (tidalId)
+                result.push({ id: track.id, tidal_id: tidalId });
         }
 
         add(foundTracks, 'tidal');
