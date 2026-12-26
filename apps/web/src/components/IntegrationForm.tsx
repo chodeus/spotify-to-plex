@@ -6,7 +6,6 @@ import Choice from "./Choice";
 import SettingsLayout from "./layouts/SettingsLayout";
 import SettingsUnread from "./SettingsUnread";
 
-
 type Props = {
     readonly page: 'Lidarr' | 'SLSKD'
     /** What the switch that turns it on sends, and where that comes from */

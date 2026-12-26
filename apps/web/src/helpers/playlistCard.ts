@@ -121,7 +121,7 @@ export function songsFound({ songs, found }: SyncCounts) {
     if (found >= songs)
         return songs === 1 ? 'Its one song was found' : `All ${songs} songs found`;
 
-    // Rounded down, so 100% is only said of all
+    // Rounded down: 999 of 1000 is not 100%
     return `${found} of ${songs} songs found (${Math.floor(found / songs * 100)}%)`;
 }
 

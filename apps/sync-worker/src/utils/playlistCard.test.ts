@@ -41,7 +41,7 @@ test('a playlist cut short by its source says how many tracks synced', () => {
     expect([kind, text]).toEqual(['warning', 'First 299 tracks synced']);
 });
 
-test('says how many songs the last sync found, and 100% only of all', () => {
+test('says how many songs the last sync found, never 100% while one is missing', () => {
     expect(songsFound({ songs: 293, found: 277 })).toBe('277 of 293 songs found (94%)');
     expect(songsFound({ songs: 1000, found: 999 })).toBe('999 of 1000 songs found (99%)');
     expect(songsFound({ songs: 12, found: 0 })).toBe('0 of 12 songs found (0%)');
