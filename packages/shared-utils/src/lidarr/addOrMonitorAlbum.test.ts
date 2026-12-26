@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { LidarrLookupResult } from '@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult';
-import { addOrMonitorAlbum, NO_RELEASE_STATUS_MESSAGE } from './addOrMonitorAlbum';
+import { addOrMonitorAlbum, addToLidarr, NO_RELEASE_STATUS_MESSAGE, pinAndSearch } from './addOrMonitorAlbum';
 import { getReleaseStatus, getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
 vi.mock('axios', () => ({
@@ -102,13 +102,14 @@ describe('addOrMonitorAlbum', () => {
         // The artist's post-add step must keep the requested album monitored, not unmonitor it with the rest
         expect(adds()[0]?.[1]).toMatchObject({ artist: { monitored: true, addOptions: { monitor: 'all', albumsToMonitor: ['rg-1'] } } });
 
-        // The run's other albums of the artist stay monitored through its first scan too, this one named once
-        postMock.mockClear();
-        await addOrMonitorAlbum(lookup, spotify, settings, 'key', ['rg-2', 'rg-1']);
-        expect(adds()[0]?.[1]).toMatchObject({ artist: { addOptions: { albumsToMonitor: ['rg-1', 'rg-2'] } } });
         expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false, releases: [{ id: 1, monitored: false }, { id: 2, monitored: true }] });
         expect(searches()).toHaveLength(1);
         expect(outcome).toMatchObject({ result: 'added', ok: true });
+
+        // The run's other albums of the artist stay monitored through its first scan too, this one named once
+        postMock.mockClear();
+        await addToLidarr(lookup, spotify, settings, 'key', ['rg-2', 'rg-1']);
+        expect(adds()[0]?.[1]).toMatchObject({ artist: { addOptions: { albumsToMonitor: ['rg-1', 'rg-2'] } } });
     });
 
     it('takes the album Lidarr already has when it answers "already added", and pins and searches that', async () => {
@@ -133,10 +134,11 @@ describe('addOrMonitorAlbum', () => {
     // Lidarr stores the sent list when its metadata has no cover; a missing one fails its NOT NULL Images column
     // Named, the first scan would monitor it pin or no pin; left off a list naming others, it would unmonitor it after the pin
     it("adds a release no other will do for unmonitored, and leaves its artist's first scan nothing to change", async () => {
-        await addOrMonitorAlbum(lookup, { ...spotify, releaseRequired: true }, settings, 'key', ['rg-2', 'rg-1']);
+        await addToLidarr(lookup, { ...spotify, releaseRequired: true }, settings, 'key', ['rg-2', 'rg-1']);
 
         expect(adds()[0]?.[1]).toMatchObject({ monitored: false, artist: { monitored: true, addOptions: { monitor: 'unknown', albumsToMonitor: [] } } });
         // The pin monitors it
+        await pinAndSearch(lookup, { ...spotify, releaseRequired: true }, settings, 'key', 'added');
         expect(putMock.mock.calls.at(-1)?.[1]).toMatchObject({ monitored: true, anyReleaseOk: false });
     });
 

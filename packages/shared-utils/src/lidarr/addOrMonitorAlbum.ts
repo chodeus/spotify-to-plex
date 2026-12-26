@@ -40,12 +40,22 @@ type AddResult = { result: 'added' | 'existing' } | { result: 'failed'; message:
 export const NO_RELEASES_MESSAGE = "Lidarr's metadata has no releases for this album yet";
 export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album have no status, which Lidarr's metadata skips - set it (usually Official) on each release";
 
+/** Send one album: the three steps below, in order. */
+export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string): Promise<AddOrMonitorOutcome> {
+    const added = await addToLidarr(lidarrAlbum, found, settings, apiKey);
+    if (!added.ok)
+        return added;
+
+    await waitForReleases([lidarrAlbum], settings, apiKey);
+
+    return pinAndSearch(lidarrAlbum, found, settings, apiKey, added.result);
+}
+
 /**
- * Add the album to Lidarr, or take the one it already has, then monitor it,
- * pin Spotify's release when known and pinning is on or no other release will do, and search.
+ * Add the album to Lidarr, or take the one it already has. Only an ok outcome goes on to waitForReleases and pinAndSearch.
  * artistAlbums: every release group of this artist being sent, which a new artist's add keeps monitored.
  */
-export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
+export async function addToLidarr(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
     // Lidarr cannot select a release it does not list, and searched with any release allowed, the album would get the original
     if (found.releaseRequired && found.releaseId && lidarrAlbum.releases.length > 0 && !lidarrAlbum.releases.some(release => release.foreignReleaseId === found.releaseId))
         return { result: 'not_found', ok: false, message: RELEASE_NOT_LISTED_MESSAGE, releaseNotListed: true, ...await notListedListing(found.releaseId) };
@@ -56,21 +66,19 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: 
     if (added.result === 'not_found' && found.releaseRequired)
         return { ...added, ok: false, releaseNotListed: true };
 
-    if (added.result === 'failed' || added.result === 'not_found')
-        return { ...added, ok: false };
+    return { ...added, ok: added.result === 'added' || added.result === 'existing' };
+}
 
+/** Pin Spotify's release when known and pinning is on or no other release will do, then monitor the album and search. */
+export async function pinAndSearch(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, result: AddOrMonitorOutcome['result']): Promise<AddOrMonitorOutcome> {
     // Off by default: the download comes from slskd, Deezer or Tidal, not Spotify, and a pin to
     // Spotify's edition makes Lidarr refuse the same album in another edition
     const release = found.releaseId ? { id: found.releaseId, pin: !!settings.pin_spotify_release, required: !!found.releaseRequired } : undefined;
 
-    // Fresh albums, "already added" ones the lookup missed included, get releases only after Lidarr's post-add refresh
-    if (!lidarrAlbum.id)
-        await waitForReleases(lidarrAlbum.foreignAlbumId, settings.url, apiKey);
-
     // Its own read decides the pin and says what happened, even if the wait gave up just before Lidarr finished
     const outcome = await monitorAndSearchAlbum(lidarrAlbum.foreignAlbumId, settings.url, apiKey, release);
 
-    return { result: added.result, ok: outcome.success, message: outcome.message, ...await refusedListing(outcome, lidarrAlbum.foreignAlbumId, found.releaseId) };
+    return { result, ok: outcome.success, message: outcome.message, ...await refusedListing(outcome, lidarrAlbum.foreignAlbumId, found.releaseId) };
 }
 
 /** The row a refused search gets; a release Lidarr does not list also has its cached mapping rechecked. */
@@ -127,16 +135,27 @@ async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSett
     }
 }
 
-async function waitForReleases(foreignAlbumId: string, url: string, apiKey: string) {
-    const deadline = Date.now() + RELEASE_WAIT_MS;
+/**
+ * Wait until Lidarr has loaded the releases of the albums just added; gives up once none has loaded for RELEASE_WAIT_MS.
+ * Fresh albums, "already added" ones the lookup missed included, get releases only after Lidarr's post-add refresh.
+ */
+export async function waitForReleases(lidarrAlbums: LidarrLookupResult[], settings: LidarrAddSettings, apiKey: string) {
+    const waiting = new Set(lidarrAlbums.filter(({ id }) => !id).map(({ foreignAlbumId }) => foreignAlbumId));
+    let deadline = Date.now() + RELEASE_WAIT_MS;
 
-    for (;;) {
-        // A failed read is monitorAndSearchAlbum's to report
-        const album = await getLidarrAlbum(foreignAlbumId, url, apiKey).catch(() => null);
-        if ((album?.releases?.length && album.statistics) || Date.now() >= deadline)
-            return;
+    while (waiting.size > 0) {
+        for (const foreignAlbumId of waiting) {
+            // A failed read is monitorAndSearchAlbum's to report
+            const album = await getLidarrAlbum(foreignAlbumId, settings.url, apiKey).catch(() => null);
+            if (album?.releases?.length && album.statistics) {
+                waiting.delete(foreignAlbumId);
+                deadline = Date.now() + RELEASE_WAIT_MS;
+            } else if (Date.now() >= deadline)
+                return;
+        }
 
-        await new Promise(resolve => { setTimeout(resolve, RELEASE_POLL_MS) });
+        if (waiting.size > 0)
+            await new Promise(resolve => { setTimeout(resolve, RELEASE_POLL_MS) });
     }
 }
 
