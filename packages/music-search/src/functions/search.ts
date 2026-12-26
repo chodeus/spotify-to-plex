@@ -28,7 +28,7 @@ export function search(find: Track, options: Track[], analyze: boolean = false) 
                 artistWithTitle: compareTitles(item.title, `${find.artist} ${find.title}`, true),
                 artist: compareTitles(item.artist, find.artist, true),
                 alternativeArtist: compareTitles(removeFeaturing(item.artist), find.artist, true),
-                version: compareVersions(item.title, find.originalTitle ?? find.title, find.artists ?? [find.artist]),
+                version: compareVersions(item.originalTitle ?? item.title, find.originalTitle ?? find.title, find.artists ?? [find.artist]),
                 duration: { similarity, available: hasBothDurations, wantedKnown: !!find.duration_ms },
             };
 
@@ -85,7 +85,12 @@ export function search(find: Track, options: Track[], analyze: boolean = false) 
             continue;
 
         const wanted = result.filter(item => isWantedEdit(find, item));
-        const tracks: Track[] = [...wanted, ...result.filter(item => !wanted.includes(item))].map(item => ({
+        const others = result.filter(item => !wanted.includes(item));
+        // No edit is the wanted one without a length, but a version still tells a live take apart
+        if (!find.duration_ms)
+            others.sort((a, b) => Number(b.matching?.version?.match ?? false) - Number(a.matching?.version?.match ?? false));
+
+        const tracks: Track[] = [...wanted, ...others].map(item => ({
             id: item.id,
             title: item.title,
             artist: item.artist,

@@ -51,6 +51,17 @@ describe('namesAnotherSong', () => {
         expect(namesAnotherSong(cut, candidate('Other Paper Lanterns', 256))).toBe(false);
     });
 
+    it('reads a name that is only the qualifier of the wanted one, at another length, as another song', () => {
+        expect(namesAnotherSong(wanted('Paper Lanterns - Some Band Radio Edit', 231), candidate('Some Band', 321), ['radio edit'])).toBe(true);
+        expect(namesAnotherSong(wanted('Paper Lanterns (Some Band Remix)', 231), candidate('Some Band', 321))).toBe(true);
+        expect(namesAnotherSong(wanted('Suite - Slow Movement', 231), candidate('Slow Movement', 229))).toBe(false);
+    });
+
+    it('keeps the wanted name with its qualifier written behind it, or cut short', () => {
+        expect(namesAnotherSong(wanted('Paper Lanterns - VIP', 330), candidate('Paper Lanterns VIP', 256))).toBe(false);
+        expect(namesAnotherSong(wanted('Paper Lanterns - VIP', 330), candidate('Lanterns', 256))).toBe(false);
+    });
+
     it('never judges without both lengths', () => {
         expect(namesAnotherSong(wanted('Paper Lanterns', 330), candidate('Other Paper Lanterns'))).toBe(false);
         expect(namesAnotherSong(wanted('Paper Lanterns'), candidate('Other Paper Lanterns', 256))).toBe(false);

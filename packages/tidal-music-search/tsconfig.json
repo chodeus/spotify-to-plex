@@ -12,7 +12,13 @@
     },
     "references": [
         {
+            "path": "../http-client"
+        },
+        {
             "path": "../music-search"
+        },
+        {
+            "path": "../shared-utils"
         }
     ],
     "include": ["src/**/*"],

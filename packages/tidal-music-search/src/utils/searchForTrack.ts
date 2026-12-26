@@ -1,19 +1,11 @@
-import { searchTracks } from './tidal/searchTracks';
+import { getTracksByIds } from "./tidal/getTracksByIds";
+import { searchIds } from "./tidal/searchIds";
 
+export async function searchForTrack(artist: string, track: string) {
+    const ids = await searchIds(`${artist} ${track}`, 'tracks');
 
-export async function searchForTrack(artist: string, track: string, _album: string = '') {
-    const search = `${artist} ${track}`;
+    if (track.includes(':'))
+        ids.push(...await searchIds(track.slice(track.indexOf(':') + 1), 'tracks'));
 
-    const searchResult = await searchTracks(search);
-
-    if (track.indexOf(':') > -1) {
-        const alternative = track.slice(Math.max(0, track.indexOf(':') + 1));
-        const alternativeSearchResult = await searchTracks(alternative);
-        alternativeSearchResult.forEach(item => {
-            if (searchResult.filter(existingItem => existingItem.id == item.id).length == 0)
-                searchResult.push(item);
-        });
-    }
-
-    return searchResult;
+    return getTracksByIds([...new Set(ids)]);
 }

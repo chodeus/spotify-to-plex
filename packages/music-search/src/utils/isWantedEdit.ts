@@ -3,7 +3,7 @@ import { Track } from '../types/Track';
 import { compareVersions, sharesAnAct, titleName } from './compareVersions';
 
 /** The candidate is the wanted track in the wanted edit: the same act, name, version and length. */
-export function isWantedEdit(wanted: Pick<Track, 'title' | 'originalTitle' | 'artist' | 'artists' | 'duration_ms'>, candidate: Pick<Track, 'title' | 'artist' | 'duration_ms'>) {
+export function isWantedEdit(wanted: Pick<Track, 'title' | 'originalTitle' | 'artist' | 'artists' | 'duration_ms'>, candidate: Pick<Track, 'title' | 'originalTitle' | 'artist' | 'duration_ms'>) {
     const title = wanted.originalTitle ?? wanted.title;
     const credits = wanted.artists ?? [wanted.artist];
     // A title of nothing but punctuation reduces to '', which would make every such pair one name
@@ -14,5 +14,5 @@ export function isWantedEdit(wanted: Pick<Track, 'title' | 'originalTitle' | 'ar
         && name !== ''
         && name === titleName(candidate.title)
         && durationsAgree(wanted.duration_ms, candidate.duration_ms)
-        && compareVersions(candidate.title, title, credits).match;
+        && compareVersions(candidate.originalTitle ?? candidate.title, title, credits).match;
 }

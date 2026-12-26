@@ -39,7 +39,8 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                     album: data.album.name,
                     album_id: data.album?.id || 'unknown',
                     album_artist: data.album?.artists?.[0]?.name,
-                    duration_ms: data.duration_ms
+                    duration_ms: data.duration_ms,
+                    isrc: data.external_ids?.isrc
                 }
 
                 res.status(200).json(result)

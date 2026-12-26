@@ -18,8 +18,11 @@ export default function searchResultToTracks(items: TidalTrack[]) {
             tracks.push({
                 id: item.id,
                 artist: artist.name || "",
-                title: item.title || "",
-                album: item.album?.title || ""
+                // Joined, "One (Remastered)" would no longer be "One" to a rule that asks for the title
+                title: item.plainTitle || "",
+                originalTitle: item.title,
+                album: item.album?.title || "",
+                duration_ms: item.duration_ms
             })
         }
     }

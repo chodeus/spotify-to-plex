@@ -32,13 +32,10 @@ reviews:
     - "!**/.next/**"
     - "!**/*.png"
     # Not used on this install (Lidarr does the downloading; no saved albums)
-    - "!packages/tidal-music-search/**"
     - "!packages/slskd-music-search/**"
     - "!apps/sync-worker/src/jobs/albums.ts"
     - "!apps/sync-worker/src/jobs/slskd.ts"
-    - "!apps/sync-worker/src/utils/findMissingTidal*"
     - "!apps/web/pages/api/slskd/**"
-    - "!apps/web/pages/api/tidal/**"
     - "!apps/web/src/components/SlskdSettings.tsx"
     - "!packages/plex-config/src/functions/*Slskd*"
 
