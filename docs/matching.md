@@ -59,7 +59,7 @@ The defaults fit most libraries. When songs are missing, open the playlist, clic
 |---|---|
 | The song is not in Plex | No setting finds it. [Lidarr](integrations/lidarr) or [SLSKD](integrations/slskd) can download it |
 | Plex has it, and it is only this song | Pick it with **Match in Plex**. Every later sync uses your pick |
-| Strict refuses several songs because of the same words, such as `(Club Mix)`, and you accept that version | Add the words to `filterOutWords` under **Text processing** |
+| Strict refuses several songs because of the same words, such as `(Club Mix)`, and you accept that version | Add the words without the brackets, `club mix`, to `filterOutWords` under **Text processing** |
 | Strict refuses the right songs because of their length | Lower `duration:similarity>=0.65` in the **Match filters** |
 | A playlist holds remixes or live versions you did not ask for | Click **Use Strict** |
 
