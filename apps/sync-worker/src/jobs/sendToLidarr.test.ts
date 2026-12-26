@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import axios from 'axios';
+import { NOT_LOADED_MESSAGE } from '@spotify-to-plex/shared-utils/lidarr/monitorAndSearchAlbum';
 
 // Only HTTP is faked: storage, the MusicBrainz cache and the unmapped list are the real ones
 vi.mock('axios', () => ({
@@ -227,14 +228,15 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
         expect(logged().map(({ album_name, status }) => ({ album_name, status }))).toEqual([{ album_name: 'A', status: 'error' }, { album_name: 'B', status: 'success' }]);
     });
 
-    it('searches an album that never loads when another release will do, and does not wait for it', async () => {
+    it('neither searches nor waits for an album that never loads, and says so', async () => {
         const sent = [{ name: 'A', release: 'rel-A' }, { name: 'B', release: 'rel-B', required: true }, { name: 'C', release: 'rel-C' }];
         const { searches } = fakeLidarr(sent, { neverLoad: ['A', 'B'] });
 
         const took = await sync(sent);
 
-        expect(searches).toEqual([{ album: 'A', selected: undefined, anyReleaseOk: true }, { album: 'C', selected: 'rel-C', anyReleaseOk: false }]);
-        expect(logged().find(({ album_name }) => album_name === 'B')).toMatchObject({ status: 'error', error: expect.stringContaining("had not loaded the album's releases yet; not searched") });
+        expect(searches).toEqual([{ album: 'C', selected: 'rel-C', anyReleaseOk: false }]);
+        expect(logged().filter(({ status }) => status === 'error')
+            .map(({ album_name, error }) => ({ album_name, error }))).toEqual([{ album_name: 'B', error: NOT_LOADED_MESSAGE }, { album_name: 'A', error: NOT_LOADED_MESSAGE }]);
         expect(took).toBeLessThan(MINUTE);
     });
 
@@ -249,14 +251,14 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
         expect(logged().every(({ status }) => status === 'success')).toBe(true);
     });
 
-    it('gives up after an hour when Lidarr never starts the refreshes, once for the whole run', async () => {
+    it('gives up after an hour when Lidarr never starts the refreshes, once for the whole run, and searches nothing', async () => {
         const sent = [{ name: 'A', artist: 'ar', release: 'rel-A' }, { name: 'B', artist: 'ar', release: 'rel-B' }, { name: 'C', release: 'rel-C', required: true }];
         const { searches } = fakeLidarr(sent, { busyMs: 24 * 60 * MINUTE });
 
         const took = await sync(sent);
 
-        expect(searches.map(({ album }) => album)).toEqual(['A', 'B']);
-        expect(logged().find(({ album_name }) => album_name === 'C')).toMatchObject({ status: 'error' });
+        expect(searches).toEqual([]);
+        expect(logged().map(({ status, error }) => ({ status, error }))).toEqual(sent.map(() => ({ status: 'error', error: NOT_LOADED_MESSAGE })));
         expect(took).toBeGreaterThan(60 * MINUTE);
         expect(took).toBeLessThan(62 * MINUTE);
     });

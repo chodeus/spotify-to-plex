@@ -8,16 +8,17 @@ import { isOtherRecording } from '../music/isOtherRecording';
 export type SpotifyRelease = { id: string; pin: boolean; required?: boolean };
 
 export const RELEASE_NOT_LISTED_MESSAGE = "The wanted release is a different recording, and Lidarr's metadata does not list it";
+export const NOT_LOADED_MESSAGE = 'Lidarr has the album but has not loaded its releases yet, so it was not searched. Try again in a few minutes';
 
 type ReleaseChange = { change?: Partial<LidarrAlbum>; note?: string };
-type Refusal = { message: string; releaseNotListed?: true; heldRelease?: string };
+type Refusal = { message: string; notLoaded?: true; releaseNotListed?: true; heldRelease?: string };
 type LidarrRelease = NonNullable<LidarrAlbum['releases']>[number];
 
 /**
  * Monitor an existing album in Lidarr and trigger a search to download it.
  * With a release, an album that has no files yet is pinned to it first, or freed from an earlier pin to it.
  * Lidarr holds one release per album, so an album pinned to another recording, or a required release that cannot be
- * pinned, is reported as a failure and not searched.
+ * pinned, is reported as a failure and not searched. So is one to pin before Lidarr has loaded its releases.
  */
 export async function monitorAndSearchAlbum(
     foreignAlbumId: string,
@@ -111,10 +112,14 @@ const heldBy = (album: LidarrAlbum, selected: LidarrRelease): Refusal => ({
 /** Why the album must not be searched for the album sent, if it must not. */
 function refusalFor(album: LidarrAlbum, release: SpotifyRelease | undefined): Refusal | undefined {
     const held = pinnedToOtherRecording(album, release?.id);
-    if (held || !release?.required)
+    if (held)
         return held;
 
-    return requiredPinRefusal(album, release.id);
+    // No statistics until Lidarr has loaded the album's tracks: a search now could fetch any release
+    if ((release?.pin || release?.required) && !album.statistics)
+        return { message: NOT_LOADED_MESSAGE, notLoaded: true };
+
+    return release?.required ? requiredPinRefusal(album, release.id) : undefined;
 }
 
 /** An album pinned to another recording than its title, such as a remix another album sent: it cannot hold this one too. */
@@ -127,16 +132,13 @@ function pinnedToOtherRecording(album: LidarrAlbum, releaseId: string | undefine
 
 /** Why a release no other will do for cannot be pinned: a search with any release allowed would fetch the original. */
 function requiredPinRefusal(album: LidarrAlbum, releaseId: string): Refusal | undefined {
-    if (!album.statistics)
-        return { message: "The wanted release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" };
-
     const releases = album.releases ?? [];
     if (!releases.some(release => release.foreignReleaseId === releaseId))
         return { message: RELEASE_NOT_LISTED_MESSAGE, releaseNotListed: true };
 
     // Switching the release would drop Lidarr's links to the files it has; a pin, picked by hand or not, is kept
     const selected = releases.find(release => release.monitored);
-    const held = selected && selected.foreignReleaseId !== releaseId && (album.statistics.trackFileCount !== 0 || album.anyReleaseOk === false);
+    const held = selected && selected.foreignReleaseId !== releaseId && (album.statistics?.trackFileCount !== 0 || album.anyReleaseOk === false);
 
     return held ? heldBy(album, selected) : undefined;
 }
@@ -153,11 +155,7 @@ function releaseChange(album: LidarrAlbum, release: SpotifyRelease): ReleaseChan
  * Only while the album has no files: switching a release drops Lidarr's links to the files it has.
  */
 function pinToRelease(album: LidarrAlbum, releaseId: string): ReleaseChange {
-    // No statistics until Lidarr has loaded the album's tracks, so nothing says it is empty
-    if (!album.statistics)
-        return { note: "Lidarr had not loaded the album's releases yet, so none was selected" };
-
-    if (album.statistics.trackFileCount !== 0)
+    if (album.statistics?.trackFileCount !== 0)
         return {};
 
     if (!(album.releases ?? []).some(release => release.foreignReleaseId === releaseId))
