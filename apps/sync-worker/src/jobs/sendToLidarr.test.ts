@@ -22,13 +22,10 @@ type Command = { id: number; name: string; key: number | string; ms: number; sta
 const groupOf = ({ name, group = `rg-${name}` }: Sent) => group;
 const artistOf = ({ name, artist = `ar-${name}` }: Sent) => artist;
 
+// busyMs: three searches of that length were running before the job; refreshing: with another artist's refresh behind them
 type Options = { refused?: string; unreadable?: string; neverLoad?: string[]; inLibrary?: string[]; busyMs?: number; refreshing?: boolean };
 
-/**
- * A Lidarr that runs three commands at a time, in order. An add queues its artist's refresh, 10 s: halfway it loads the releases of
- * the albums there when it started, and at its end it saves those albums as they were. One queued or running swallows the next.
- * A search takes 4 minutes. busyMs: three searches of that length were running before the job; refreshing: with an artist's refresh behind them.
- */
+/** A Lidarr that runs three commands at a time, in order, and drops an equal command while one is queued or running. */
 function fakeLidarr(sent: Sent[], options: Options = {}) {
     const albums = new Map<string, Album>();
     const synced = new Set<string>();
@@ -64,6 +61,7 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
         album.releases = releasesOf(album.foreignAlbumId);
         album.statistics = { trackFileCount: 0, totalTrackCount: 1 };
     };
+    // Loads the releases halfway, and at its end saves the albums it began with as they were
     const refresh = (added: Album) => {
         const whole = !synced.has(added.artist);
         let before: Album[] = [];

@@ -14,7 +14,7 @@ export async function waitForRefreshes(lidarrUrl: string, apiKey: string, deadli
 
     while (Date.now() < deadline) {
         // A list that cannot be read says nothing, so it does not end the wait
-        const refreshing = await getRefreshes(lidarrUrl, apiKey).catch(() => undefined);
+        const refreshing = await getRefreshes(lidarrUrl, apiKey).catch(() => null);
         if (refreshing)
             waiting = waiting?.filter(id => refreshing.includes(id)) ?? refreshing;
 
