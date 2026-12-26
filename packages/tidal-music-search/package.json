@@ -36,7 +36,7 @@
         "@spotify-to-plex/http-client": "workspace:*",
         "@spotify-to-plex/music-search": "workspace:*",
         "@spotify-to-plex/shared-utils": "workspace:*",
-        "axios": "^1.22.0",
+        "axios": "^1.23.0",
         "qs": "^6.17.2"
     },
     "devDependencies": {
