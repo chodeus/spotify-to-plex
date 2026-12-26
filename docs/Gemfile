@@ -4,3 +4,5 @@ gem "jekyll", "~> 4.4.1"
 gem "just-the-docs", "0.12.0"
 # liquid needs bigdecimal, which stopped being a default gem in Ruby 3.4.
 gem "bigdecimal", "~> 4.1", ">= 4.1.4"
+# eventmachine 1.2.7, the last release, does not compile on Ruby 4.1; this commit does. Drop the line at the next release.
+gem "eventmachine", git: "https://github.com/eventmachine/eventmachine.git", ref: "e4f55083c576148e97c50cfdb6714b32eff224f6"

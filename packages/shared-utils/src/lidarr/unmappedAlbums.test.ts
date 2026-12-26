@@ -57,6 +57,11 @@ describe('recordAwaitingLidarr', () => {
         expect(recordAwaitingLidarr(noStatus, deathwish, 500)[ID]).toMatchObject({ found_in_musicbrainz: 200, waiting_since: 500 });
     });
 
+    it('counts the wait for Lidarr to load the album from when that began', () => {
+        const loading = recordListing(recordAwaitingLidarr({}, deathwish, 200), deathwish, { stage: 'loading' }, 300);
+        expect(recordListing(loading, deathwish, { stage: 'loading' }, 400)[ID]).toMatchObject({ stage: 'loading', waiting_since: 300 });
+    });
+
     it('does not restart the wait of an album listed before it was kept', () => {
         const { waiting_since: _none, ...old } = recordAwaitingLidarr({}, deathwish, 200)[ID]!;
         expect(recordAwaitingLidarr({ [ID]: old }, deathwish, 300)[ID]).not.toHaveProperty('waiting_since');

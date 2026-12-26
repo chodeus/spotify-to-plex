@@ -34,7 +34,7 @@ type FakeOptions = { firstAddTimesOutAfterSaving?: boolean; releasesNeverLoad?: 
 
 /** A Lidarr whose add queues a refresh, which loads the album's releases after 6 s and at its end saves the album as it was before. */
 function fakeLidarr(options: FakeOptions = {}) {
-    let refresh = 'queued';
+    let refresh = 'started';
     const state: { album: FakeAlbum | null; searches: { pinned: boolean }[]; addAttempts: number } = { album: null, searches: [], addAttempts: 0 };
     const pinned = () => state.album?.anyReleaseOk === false && state.album.releases.find(r => r.foreignReleaseId === 'rel-spotify')?.monitored === true;
 
@@ -377,11 +377,8 @@ describe('addOrMonitorAlbum', () => {
         });
 
         // The page waits for this answer: the read after the wait decides the pin, and the message follows that read
-        it.each([
-            ['the refresh has not ended', { refreshMs: 600_000 }],
-            ["Lidarr's commands cannot be read", { commandsUnreadable: true }]
-        ])('stops waiting at 90 s and searches when %s', async (_case, options) => {
-            const lidarr = fakeLidarr(options);
+        it("stops waiting at 90 s and searches when Lidarr's commands cannot be read", async () => {
+            const lidarr = fakeLidarr({ commandsUnreadable: true });
 
             const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
             await vi.advanceTimersByTimeAsync(85_000);
@@ -393,19 +390,29 @@ describe('addOrMonitorAlbum', () => {
             expect(message).toContain('the wanted release selected');
         });
 
-        it('searches nothing and lists the album when the releases have not loaded at 90 s', async () => {
-            const lidarr = fakeLidarr({ refreshMs: 600_000, releasesNeverLoad: true });
+        // Its end would undo the pin, so loaded releases are not enough
+        it('searches nothing and lists the album when the refresh has not ended at 90 s', async () => {
+            const lidarr = fakeLidarr({ refreshMs: 600_000 });
 
             const outcome = await settle(addOrMonitorAlbum(lookup, spotify, settings, 'key'));
 
             expect(lidarr.searches).toEqual([]);
-            expect(outcome).toEqual({ result: 'added', ok: false, message: NOT_LOADED_MESSAGE, listing: { stage: 'lidarr' } });
+            expect(outcome).toEqual({ result: 'added', ok: false, message: NOT_LOADED_MESSAGE, listing: { stage: 'loading' } });
         });
 
-        it('does not wait for a refresh when the album was in Lidarr before', async () => {
+        it('does not wait at 90 s for a refresh that has not ended when any release will do', async () => {
             const lidarr = fakeLidarr({ refreshMs: 600_000 });
+
+            const outcome = await settle(addOrMonitorAlbum(lookup, spotify, unpinned, 'key'));
+
+            expect(outcome).toMatchObject({ result: 'added', ok: true });
+            expect(lidarr.searches).toEqual([{ pinned: false }]);
+        });
+
+        it("does not wait for another artist's refresh when the album was in Lidarr before", async () => {
+            const lidarr = fakeLidarr();
             await addToLidarr(lookup, spotify, settings, 'key');
-            await vi.advanceTimersByTimeAsync(7000);
+            await vi.advanceTimersByTimeAsync(20_000);
 
             await addOrMonitorAlbum({ ...lookup, id: 7 }, spotify, settings, 'key');
 

@@ -17,7 +17,7 @@ const MINUTE = 60 * SECOND;
 
 type Sent = { name: string; artist?: string; group?: string; release?: string; required?: boolean };
 type Release = { id: number; foreignReleaseId: string; title: string; monitored: boolean };
-type Album = { id: number; foreignAlbumId: string; title: string; artist: string; monitored: boolean; anyReleaseOk: boolean; releases: Release[]; statistics?: { trackFileCount: number; totalTrackCount: number } };
+type Album = { id: number; foreignAlbumId: string; title: string; artist: string; artistId: number; monitored: boolean; anyReleaseOk: boolean; releases: Release[]; statistics?: { trackFileCount: number; totalTrackCount: number } };
 type Command = { id: number; name: string; key: number | string; ms: number; start?: () => void; done: () => void; status: 'queued' | 'started' | 'completed' };
 
 const groupOf = ({ name, group = `rg-${name}` }: Sent) => group;
@@ -36,6 +36,7 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
     const releasesOf = (foreignAlbumId: string): Release[] => ['rel-first', ...sentFor(foreignAlbumId).flatMap(({ release }) => release ?? [])]
         .map((foreignReleaseId, i) => ({ id: i + 1, foreignReleaseId, title: i === 0 ? 'Single' : `Single (${foreignReleaseId})`, monitored: i === 0 }));
 
+    const artistIdOf = (artist: number | string) => sent.findIndex(item => artistOf(item) === artist) + 1;
     const withStatus = (wanted: Command['status']) => commands.filter(({ status }) => status === wanted);
     const run = () => {
         for (const command of withStatus('queued').slice(0, 3 - withStatus('started').length)) {
@@ -81,7 +82,7 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
         });
     };
     const add = (foreignAlbumId: string, title: string, artist: string, monitored: boolean) => {
-        const album: Album = { id: albums.size + 1, foreignAlbumId, title, artist, monitored, anyReleaseOk: true, releases: [] };
+        const album: Album = { id: albums.size + 1, foreignAlbumId, title, artist, artistId: artistIdOf(artist), monitored, anyReleaseOk: true, releases: [] };
         albums.set(foreignAlbumId, album);
 
         return album;
@@ -100,7 +101,7 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
     (axios.get as unknown as Mock).mockImplementation(async (url: string) => {
         // As Lidarr answers it: its scheduled refresh names no artist, "Update All" every one, and commands that ended stay listed for a while
         if (url.endsWith('/api/v1/command'))
-            return { data: [...[[], [1, 2, 3]].map((artistIds, i) => ({ id: -i, name: 'RefreshArtist', status: 'started', body: { artistIds } })), ...commands.map(({ id, name, status }) => ({ id, name, status, body: name === 'RefreshArtist' ? { artistIds: [id] } : {} }))] };
+            return { data: [...[[], [1, 2, 3]].map((artistIds, i) => ({ id: -i, name: 'RefreshArtist', status: 'started', body: { artistIds } })), ...commands.map(({ id, name, key, status }) => ({ id, name, status, body: name === 'RefreshArtist' ? { artistIds: [artistIdOf(key)] } : { albumId: key } }))] };
 
         const lookup = /lidarr:(.+)$/.exec(url)?.[1];
         if (!lookup) {
@@ -121,6 +122,9 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
         return { data: {} };
     });
     (axios.post as unknown as Mock).mockImplementation(async (url: string, body: any) => {
+        if (body.name === 'RefreshAlbum')
+            return { data: {} };
+
         if (url.endsWith('/command')) {
             const album = [...albums.values()].find(({ id }) => id === body.albumIds[0]);
             searches.push({ album: album?.title ?? '', selected: album?.releases.find(({ monitored }) => monitored)?.foreignReleaseId, anyReleaseOk: !!album?.anyReleaseOk });
@@ -139,7 +143,7 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
         return { data: album };
     });
 
-    return { albums, searches };
+    return { albums, searches, refresh };
 }
 
 describe('syncLidarr with albums that are new to Lidarr', () => {
@@ -274,6 +278,21 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
 
         expect(searches.map(({ album }) => album)).toEqual(searched);
         expect(took).toBeLessThan(MINUTE);
+    });
+
+    it('neither pins nor searches an album Lidarr has while its refresh runs, whose end would undo the pin', async () => {
+        const sent = [{ name: 'Had', release: 'rel-had' }];
+        const { albums, searches, refresh } = fakeLidarr(sent, { inLibrary: ['Had'] });
+        refresh([...albums.values()][0]!);
+
+        await sync(sent);
+        expect(searches).toEqual([]);
+        expect(logged()).toEqual([{ album_name: 'Had', status: 'error', error: NOT_LOADED_MESSAGE }]);
+
+        await vi.advanceTimersByTimeAsync(MINUTE);
+        await sync(sent);
+        expect(searches).toEqual([{ album: 'Had', selected: 'rel-had', anyReleaseOk: false }]);
+        expect(albums.get('rg-Had')?.anyReleaseOk).toBe(false);
     });
 
     // The refresh a new album starts saves the artist's other albums as they were when it began

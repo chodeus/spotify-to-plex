@@ -2,23 +2,26 @@ import axios from 'axios';
 import { LIDARR_TIMEOUT_MS } from './utils/lidarrTimeout';
 import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum, type LidarrAlbum } from './getLidarrAlbum';
+import { isRefreshing } from './waitForRefreshes';
 import { isOtherRecording } from '../music/isOtherRecording';
 
 /** The release wanted of the album, whether Lidarr may import only that one, and whether no other release will do. */
 export type SpotifyRelease = { id: string; pin: boolean; required?: boolean };
 
 export const RELEASE_NOT_LISTED_MESSAGE = "The wanted release is a different recording, and Lidarr's metadata does not list it";
-export const NOT_LOADED_MESSAGE = 'Lidarr has the album but has not loaded its releases yet, so it was not searched. Try again in a few minutes';
+export const NOT_LOADED_MESSAGE = 'Lidarr has the album but is still loading it, so it was not searched. Try again in a few minutes';
 
 type ReleaseChange = { change?: Partial<LidarrAlbum>; note?: string };
 type Refusal = { message: string; notLoaded?: true; releaseNotListed?: true; heldRelease?: string };
 type LidarrRelease = NonNullable<LidarrAlbum['releases']>[number];
 
+const NOT_LOADED: Refusal = { message: NOT_LOADED_MESSAGE, notLoaded: true };
+
 /**
  * Monitor an existing album in Lidarr and trigger a search to download it.
  * With a release, an album that has no files yet is pinned to it first, or freed from an earlier pin to it.
  * Lidarr holds one release per album, so an album pinned to another recording, or a required release that cannot be
- * pinned, is reported as a failure and not searched. So is one to pin before Lidarr has loaded its releases.
+ * pinned, is reported as a failure and not searched. So is one to pin while Lidarr loads or refreshes it.
  */
 export async function monitorAndSearchAlbum(
     foreignAlbumId: string,
@@ -41,11 +44,10 @@ export async function monitorAndSearchAlbum(
 
         const refusal = refusalFor(existingAlbum, release);
         if (refusal)
-            return { success: false, ...refusal };
+            return await refuse(refusal, existingAlbum.id, baseUrl, apiKey);
 
         // Lidarr holds every track of its chosen release, so a search would only re-download it as an "upgrade"
-        const { totalTrackCount = 0, trackFileCount = 0 } = existingAlbum.statistics ?? {};
-        if (totalTrackCount > 0 && trackFileCount >= totalTrackCount) {
+        if (isComplete(existingAlbum)) {
             return {
                 success: true,
                 message: 'Album complete in Lidarr, not searched'
@@ -53,6 +55,8 @@ export async function monitorAndSearchAlbum(
         }
 
         const pin = release && releaseChange(existingAlbum, release);
+        if (await wouldBeUndone(pin, existingAlbum, lidarrUrl, apiKey))
+            return { success: false, ...NOT_LOADED };
 
         if (!existingAlbum.monitored || pin?.change) {
             const updateUrl = `${baseUrl}/api/v1/album/${existingAlbum.id}`;
@@ -73,19 +77,7 @@ export async function monitorAndSearchAlbum(
         }
 
         // Trigger album search to start download
-        const commandUrl = `${baseUrl}/api/v1/command`;
-        await withRetry(
-            () => axios.post(commandUrl, {
-                name: 'AlbumSearch',
-                albumIds: [existingAlbum.id]
-            }, {
-                headers: {
-                    'X-Api-Key': apiKey,
-                    'Content-Type': 'application/json'
-                },
-                timeout: LIDARR_TIMEOUT_MS
-            })
-        );
+        await sendCommand(baseUrl, apiKey, { name: 'AlbumSearch', albumIds: [existingAlbum.id] });
 
         const monitoring = existingAlbum.monitored ? 'Album already monitored' : 'Album set to monitored';
 
@@ -104,6 +96,36 @@ export async function monitorAndSearchAlbum(
     }
 }
 
+/** A refresh that runs now undoes a pin at its end. */
+async function wouldBeUndone(pin: ReleaseChange | undefined, album: LidarrAlbum, lidarrUrl: string, apiKey: string) {
+    return pin?.change?.anyReleaseOk === false && isRefreshing(lidarrUrl, apiKey, album);
+}
+
+/** Lidarr drops an add's refresh when it is busy with the artist, and may then never load the album: ask again. */
+async function refuse(refusal: Refusal, albumId: number, baseUrl: string, apiKey: string) {
+    // If this fails, the next try asks
+    if (refusal.notLoaded)
+        await sendCommand(baseUrl, apiKey, { name: 'RefreshAlbum', albumId }).catch(() => null);
+
+    return { success: false, ...refusal };
+}
+
+async function sendCommand(baseUrl: string, apiKey: string, command: { name: string; albumIds?: number[]; albumId?: number }) {
+    await withRetry(
+        () => axios.post(`${baseUrl}/api/v1/command`, command, {
+            headers: {
+                'X-Api-Key': apiKey,
+                'Content-Type': 'application/json'
+            },
+            timeout: LIDARR_TIMEOUT_MS
+        })
+    );
+}
+
+function isComplete({ statistics }: LidarrAlbum) {
+    return !!statistics && statistics.totalTrackCount > 0 && statistics.trackFileCount >= statistics.totalTrackCount;
+}
+
 const heldBy = (album: LidarrAlbum, selected: LidarrRelease): Refusal => ({
     message: `Lidarr's album "${album.title}" is set to its release "${selected.title}" and holds one release per album, so this one was not searched`,
     heldRelease: selected.title
@@ -117,7 +139,7 @@ function refusalFor(album: LidarrAlbum, release: SpotifyRelease | undefined): Re
 
     // No statistics until Lidarr has loaded the album's tracks: a search now could fetch any release
     if ((release?.pin || release?.required) && !album.statistics)
-        return { message: NOT_LOADED_MESSAGE, notLoaded: true };
+        return NOT_LOADED;
 
     return release?.required ? requiredPinRefusal(album, release.id) : undefined;
 }

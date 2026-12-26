@@ -85,9 +85,8 @@ async function refusedListing(refusal: { notLoaded?: true; releaseNotListed?: tr
     if (refusal.releaseNotListed && releaseId)
         return { releaseNotListed: true as const, ...await notListedListing(releaseId) };
 
-    // Listed, so that the page can send it again
     if (refusal.notLoaded)
-        return { listing: { stage: 'lidarr' as const } };
+        return { listing: { stage: 'loading' as const } };
 
     if (refusal.heldRelease)
         return { listing: { stage: 'shared_album' as const, held_release: refusal.heldRelease, musicbrainz_release_group_id: releaseGroupId } };

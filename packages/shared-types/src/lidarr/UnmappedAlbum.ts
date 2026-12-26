@@ -1,5 +1,5 @@
-/** Why an album is listed: not in MusicBrainz, not yet in Lidarr's metadata, releases with no status, or its Lidarr album holding another release. */
-export type UnmappedStage = 'musicbrainz' | 'lidarr' | 'release_status' | 'shared_album';
+/** Why an album is listed: not in MusicBrainz, not yet in Lidarr's metadata, in Lidarr but its releases not loaded, releases with no status, or its Lidarr album holding another release. */
+export type UnmappedStage = 'musicbrainz' | 'lidarr' | 'loading' | 'release_status' | 'shared_album';
 
 /** An album the Lidarr sync could not add or search, kept across runs until Lidarr takes it or it stops being missing. */
 export type UnmappedAlbum = {
@@ -13,7 +13,7 @@ export type UnmappedAlbum = {
     stage?: UnmappedStage;
     /** When a check first found it in MusicBrainz. */
     found_in_musicbrainz?: number;
-    /** lidarr only: since when only Lidarr's metadata lacks it. Absent in lists written before this existed. */
+    /** lidarr and loading only: since when it waits for just that. Absent in lists written before this existed. */
     waiting_since?: number;
     /** release_status only: the MusicBrainz releases to set a status on. */
     releases_without_status?: string[];
