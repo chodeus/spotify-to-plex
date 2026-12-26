@@ -97,9 +97,9 @@ function fakeLidarr(sent: Sent[], options: Options = {}) {
         push({ name: 'RefreshArtist', key: 'other', ms: 10 * SECOND, done: () => { /* another artist's */ } });
 
     (axios.get as unknown as Mock).mockImplementation(async (url: string) => {
-        // As Lidarr answers it: the whole library's refresh names no artist, and commands that ended stay listed for a while
+        // As Lidarr answers it: its scheduled refresh names no artist, "Update All" every one, and commands that ended stay listed for a while
         if (url.endsWith('/api/v1/command'))
-            return { data: [{ id: 0, name: 'RefreshArtist', status: 'started', body: { artistIds: [] } }, ...commands.map(({ id, name, status }) => ({ id, name, status, body: name === 'RefreshArtist' ? { artistIds: [id] } : {} }))] };
+            return { data: [...[[], [1, 2, 3]].map((artistIds, i) => ({ id: -i, name: 'RefreshArtist', status: 'started', body: { artistIds } })), ...commands.map(({ id, name, status }) => ({ id, name, status, body: name === 'RefreshArtist' ? { artistIds: [id] } : {} }))] };
 
         const lookup = /lidarr:(.+)$/.exec(url)?.[1];
         if (!lookup) {

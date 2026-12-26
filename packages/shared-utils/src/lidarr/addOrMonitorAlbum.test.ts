@@ -47,7 +47,10 @@ function fakeLidarr(options: FakeOptions = {}) {
         if (options.commandsUnreadable)
             throw new Error('Request failed with status code 500');
 
-        return { data: [{ id: 3, name: 'RefreshArtist', status: refresh, body: { artistIds: [1] } }] };
+        // On every read another artist's refresh is the one queued last: those that came after the add's are not waited for
+        const later = { id: 100 + getMock.mock.calls.length, name: 'RefreshArtist', status: 'queued', body: { artistIds: [2] } };
+
+        return { data: [{ id: 3, name: 'RefreshArtist', status: refresh, body: { artistIds: [1] } }, later] };
     });
     putMock.mockImplementation(async (_url: string, body: FakeAlbum) => {
         if (options.putFails)
@@ -366,10 +369,11 @@ describe('addOrMonitorAlbum', () => {
         it("pins once Lidarr's refresh has ended, then searches once, after a clean add", async () => {
             const lidarr = fakeLidarr();
 
-            const outcome = await settle(addOrMonitorAlbum(lookup, spotify, settings, 'key'));
+            const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
+            await vi.advanceTimersByTimeAsync(30_000);
 
-            expect(outcome).toEqual({ result: 'added', ok: true, message: 'Album already monitored, the wanted release selected, search triggered' });
             expect(lidarr.searches).toEqual([{ pinned: true }]);
+            expect(await pending).toEqual({ result: 'added', ok: true, message: 'Album already monitored, the wanted release selected, search triggered' });
             // Pinned before it ended, the refresh would have undone it
             expect(lidarr.album?.anyReleaseOk).toBe(false);
         });

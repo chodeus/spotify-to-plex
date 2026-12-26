@@ -6,8 +6,8 @@ const POLL_MS = 3000;
 type LidarrCommand = { id: number; name: string; status: string; body?: { artistIds?: number[] } };
 
 /**
- * Waits for the refreshes Lidarr has queued or running now, until the deadline at most. An add queues one before it is answered.
- * A refresh loads a new album's releases, and saves each of the artist's albums as it was when it began: a pin made meanwhile is lost.
+ * Waits for the refreshes of one artist or album Lidarr has queued or running now, until the deadline at most. An add queues one before
+ * it is answered. It loads a new album's releases, and saves its albums as they were when it began: a pin made meanwhile is lost.
  */
 export async function waitForRefreshes(lidarrUrl: string, apiKey: string, deadline: number) {
     let waiting: number[] | undefined;
@@ -29,8 +29,9 @@ async function getRefreshes(lidarrUrl: string, apiKey: string) {
     const baseUrl = lidarrUrl.endsWith('/') ? lidarrUrl.slice(0, -1) : lidarrUrl;
     const { data } = await axios.get<LidarrCommand[]>(`${baseUrl}/api/v1/command`, { headers: { 'X-Api-Key': apiKey }, timeout: LIDARR_TIMEOUT_MS });
 
-    // No artist named means the whole library, which takes hours
+    // One naming no artist (the scheduled one) or many ("Update All") is not an add's, and can take hours
     return data
-        .filter(({ name, status, body }) => /^(Bulk)?Refresh(Artist|Album)$/.test(name) && /^(queued|started)$/.test(status) && body?.artistIds?.length !== 0)
+        .filter(({ name, body }) => name === 'RefreshAlbum' || (name === 'RefreshArtist' && body?.artistIds?.length === 1))
+        .filter(({ status }) => status === 'queued' || status === 'started')
         .map(({ id }) => id);
 }
