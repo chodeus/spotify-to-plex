@@ -33,6 +33,12 @@ test('one that Lidarr does not see yet waits for a day, then needs a fix', () =>
     expect(unmappedState({ ...lidarr(72), waiting_since: NOW - HOUR }, NOW).group).toBe('waiting');
 });
 
+test('one that Lidarr is still loading waits for a day, then needs a fix', () => {
+    const loading = (hours: number) => state({ stage: 'loading', found_in_musicbrainz: NOW - 72 * HOUR, waiting_since: NOW - hours * HOUR });
+    expect(loading(24)).toEqual({ group: 'waiting', label: 'Loading in Lidarr', color: 'warning' });
+    expect(loading(25)).toMatchObject({ group: 'fix', label: 'Not loading in Lidarr' });
+});
+
 test('the hints name how many releases to set, and the release that Lidarr holds', () => {
     const releases = (count: number) => state({ stage: 'release_status', releases_without_status: Array.from({ length: count }, (_, i) => `r${i}`) }).hint;
     expect([0, 1, 2, 3].map(count => releases(count))).toEqual(['Set the status on the release.', 'Set the status on the release.', 'Set the status on both releases.', 'Set the status on all 3 releases.']);

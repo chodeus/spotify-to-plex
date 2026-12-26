@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import { monitorAndSearchAlbum } from './monitorAndSearchAlbum';
+import { monitorAndSearchAlbum, NOT_LOADED_MESSAGE } from './monitorAndSearchAlbum';
 
 vi.mock('axios', () => ({
     default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), isAxiosError: () => false }
@@ -109,13 +109,25 @@ describe('monitorAndSearchAlbum', () => {
             expect(searched()).toBe(true);
         });
 
-        it('leaves an album alone when Lidarr sends no statistics, and says nothing was selected', async () => {
-            lidarrHas({ anyReleaseOk: true, releases });
+        it('neither changes nor searches an album whose releases Lidarr has not loaded', async () => {
+            lidarrHas({ anyReleaseOk: true, releases: [] });
 
             const outcome = await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', pinTo('rel-spotify'));
 
             expect(putMock).not.toHaveBeenCalled();
-            expect(outcome.message).toBe("Album already monitored, Lidarr had not loaded the album's releases yet, so none was selected, search triggered");
+            expect(searched()).toBe(false);
+            expect(outcome).toEqual({ success: false, message: NOT_LOADED_MESSAGE, notLoaded: true });
+        });
+
+        it.each([
+            ['is complete', { ...empty, statistics: { trackFileCount: 1, totalTrackCount: 1 } }, 'Album complete in Lidarr, not searched'],
+            ['is pinned already', { ...empty, anyReleaseOk: false, releases: releases.map(release => ({ ...release, monitored: release.id === 2 })) }, 'Album already monitored, search triggered']
+        ])('does not mind a refresh of an album that %s', async (_case, album, message) => {
+            lidarrHas(album);
+            const { data: albums } = await axios.get('album');
+            getMock.mockImplementation(async (url: string) => ({ data: url.endsWith('/command') ? [{ id: 1, name: 'RefreshArtist', status: 'started', body: { artistIds: [1] } }] : albums }));
+
+            expect(await monitorAndSearchAlbum('rg-1', 'http://lidarr:8686', 'key', pinTo('rel-spotify'))).toEqual({ success: true, message });
         });
 
         it("says so when Spotify's release is not in Lidarr's list, and still searches", async () => {
@@ -229,7 +241,7 @@ describe('monitorAndSearchAlbum', () => {
         // A search with any release allowed would fetch the original
         it.each([
             ['Lidarr has not loaded the releases', { title: 'Cola', anyReleaseOk: true, releases: cola }, 'rel-remix',
-                { message: "The wanted release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" }],
+                { message: NOT_LOADED_MESSAGE, notLoaded: true }],
             ["it is not in Lidarr's list", emptyCola, 'rel-elsewhere',
                 { message: "The wanted release is a different recording, and Lidarr's metadata does not list it", releaseNotListed: true }],
             ['the album has files of another release', { ...emptyCola, statistics: { trackFileCount: 1, totalTrackCount: 2 } }, 'rel-remix',

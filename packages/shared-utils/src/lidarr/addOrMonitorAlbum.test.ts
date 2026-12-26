@@ -2,6 +2,7 @@ import axios from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { LidarrLookupResult } from '@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult';
 import { addOrMonitorAlbum, addToLidarr, NO_RELEASE_STATUS_MESSAGE, pinAndSearch } from './addOrMonitorAlbum';
+import { NOT_LOADED_MESSAGE } from './monitorAndSearchAlbum';
 import { getReleaseStatus, getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
 vi.mock('axios', () => ({
@@ -33,7 +34,7 @@ type FakeOptions = { firstAddTimesOutAfterSaving?: boolean; releasesNeverLoad?: 
 
 /** A Lidarr whose add queues a refresh, which loads the album's releases after 6 s and at its end saves the album as it was before. */
 function fakeLidarr(options: FakeOptions = {}) {
-    let refresh = 'queued';
+    let refresh = 'started';
     const state: { album: FakeAlbum | null; searches: { pinned: boolean }[]; addAttempts: number } = { album: null, searches: [], addAttempts: 0 };
     const pinned = () => state.album?.anyReleaseOk === false && state.album.releases.find(r => r.foreignReleaseId === 'rel-spotify')?.monitored === true;
 
@@ -376,12 +377,8 @@ describe('addOrMonitorAlbum', () => {
         });
 
         // The page waits for this answer: the read after the wait decides the pin, and the message follows that read
-        it.each([
-            ['the refresh has not ended', { refreshMs: 600_000 }, 'the wanted release selected'],
-            ["Lidarr's commands cannot be read", { commandsUnreadable: true }, 'the wanted release selected'],
-            ['the releases never load', { refreshMs: 600_000, releasesNeverLoad: true }, "Lidarr had not loaded the album's releases yet, so none was selected"]
-        ])('stops waiting at 90 s and searches when %s', async (_case, options, said) => {
-            const lidarr = fakeLidarr(options);
+        it("stops waiting at 90 s and searches when Lidarr's commands cannot be read", async () => {
+            const lidarr = fakeLidarr({ commandsUnreadable: true });
 
             const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
             await vi.advanceTimersByTimeAsync(85_000);
@@ -390,16 +387,36 @@ describe('addOrMonitorAlbum', () => {
             await vi.advanceTimersByTimeAsync(10_000);
             expect(lidarr.searches).toHaveLength(1);
             const { message } = await pending;
-            expect(message).toContain(said);
+            expect(message).toContain('the wanted release selected');
         });
 
-        it('does not wait for a refresh when the album was in Lidarr before', async () => {
+        // Its end would undo the pin, so loaded releases are not enough
+        it('searches nothing and lists the album when the refresh has not ended at 90 s', async () => {
+            const lidarr = fakeLidarr({ refreshMs: 600_000 });
+
+            const outcome = await settle(addOrMonitorAlbum(lookup, spotify, settings, 'key'));
+
+            expect(lidarr.searches).toEqual([]);
+            expect(outcome).toEqual({ result: 'added', ok: false, message: NOT_LOADED_MESSAGE, listing: { stage: 'loading' } });
+        });
+
+        it('does not wait at 90 s for a refresh that has not ended when any release will do', async () => {
+            const lidarr = fakeLidarr({ refreshMs: 600_000 });
+
+            const outcome = await settle(addOrMonitorAlbum(lookup, spotify, unpinned, 'key'));
+
+            expect(outcome).toMatchObject({ result: 'added', ok: true });
+            expect(lidarr.searches).toEqual([{ pinned: false }]);
+        });
+
+        it("does not wait for another artist's refresh when the album was in Lidarr before", async () => {
             const lidarr = fakeLidarr();
             await addToLidarr(lookup, spotify, settings, 'key');
+            await vi.advanceTimersByTimeAsync(20_000);
 
             await addOrMonitorAlbum({ ...lookup, id: 7 }, spotify, settings, 'key');
 
-            expect(lidarr.searches).toHaveLength(1);
+            expect(lidarr.searches).toEqual([{ pinned: true }]);
         });
 
         it('pins a release no other will do for with pinning off, then searches once', async () => {

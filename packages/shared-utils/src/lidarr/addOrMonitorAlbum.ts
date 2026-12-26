@@ -81,9 +81,12 @@ export async function pinAndSearch(lidarrAlbum: LidarrLookupResult, found: Found
 }
 
 /** The row a refused search gets; a release Lidarr does not list also has its cached mapping rechecked. */
-async function refusedListing(refusal: { releaseNotListed?: true; heldRelease?: string }, releaseGroupId: string, releaseId: string | undefined) {
+async function refusedListing(refusal: { notLoaded?: true; releaseNotListed?: true; heldRelease?: string }, releaseGroupId: string, releaseId: string | undefined) {
     if (refusal.releaseNotListed && releaseId)
         return { releaseNotListed: true as const, ...await notListedListing(releaseId) };
+
+    if (refusal.notLoaded)
+        return { listing: { stage: 'loading' as const } };
 
     if (refusal.heldRelease)
         return { listing: { stage: 'shared_album' as const, held_release: refusal.heldRelease, musicbrainz_release_group_id: releaseGroupId } };

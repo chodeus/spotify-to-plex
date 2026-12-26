@@ -60,7 +60,7 @@ function record(list: UnmappedAlbums, album: AlbumRef, listing: UnmappedListing,
     const { stage, ...details } = listing;
     const foundInMusicBrainz = stage === 'musicbrainz' ? undefined : existing?.found_in_musicbrainz ?? now;
     // From now for one that waited for something else, such as a status: Lidarr sees the change hours later
-    const waitingSince = existing?.stage === 'lidarr' ? existing.waiting_since : now;
+    const waitingSince = existing?.stage === stage ? existing.waiting_since : now;
     const entry: UnmappedAlbum = {
         spotify_album_id: id,
         artist_name: album.artist_name,
@@ -70,7 +70,7 @@ function record(list: UnmappedAlbums, album: AlbumRef, listing: UnmappedListing,
         attempts: (existing?.attempts ?? 0) + 1,
         stage,
         ...(foundInMusicBrainz ? { found_in_musicbrainz: foundInMusicBrainz } : {}),
-        ...(stage === 'lidarr' && waitingSince ? { waiting_since: waitingSince } : {}),
+        ...((stage === 'lidarr' || stage === 'loading') && waitingSince ? { waiting_since: waitingSince } : {}),
         ...details,
         ...(existing?.dismissed ? { dismissed: true } : {})
     };
