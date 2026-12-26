@@ -100,6 +100,7 @@ COPY --from=node-builder /build/apps/web/dist/static/ /app/web/apps/web/dist/sta
 COPY --from=node-builder /build/apps/web/public/ /app/web/apps/web/public/
 
 COPY --chmod=644 LICENSE NOTICE /app/
+COPY --chmod=u=rwX,go=rX licenses/ /app/licenses/
 COPY supervisor/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 

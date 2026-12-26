@@ -1,10 +1,24 @@
 Playlists to Plex
+Copyright (C) 2026 chodeus and contributors
 https://github.com/chodeus/spotify-to-plex
 
-This is a modified version of spotify-to-plex by Jaap den Hertog and its contributors:
-https://github.com/jjdenhertog/spotify-to-plex
+This program is free software: you can redistribute it and/or modify it under the terms of the
+GNU Affero General Public License, version 3 only (AGPL-3.0-only). It comes without any warranty.
+A copy of the license is in the LICENSE file.
 
-Both are licensed under the Apache License, Version 2.0. A copy is in the LICENSE file.
+It is based on spotify-to-plex by Jaap den Hertog and its contributors:
+https://github.com/jjdenhertog/spotify-to-plex
 
 Files of the original have been changed, added and removed in this version. The git history of
 https://github.com/chodeus/spotify-to-plex says which, when and by whom.
+
+These parts stay licensed under the Apache License, Version 2.0. A copy is in licenses/Apache-2.0.txt.
+
+- What comes from the original.
+- What anyone other than chodeus contributed to this version up to commit
+  b82808a6e9b707fed3adc49702dead6f1cd40067.
+
+Up to that commit, and in every release before 2.0.0, this version as a whole was under that license.
+Copies of those stay under it.
+
+The names and logos of other products belong to their owners. Neither license covers them.

@@ -68,6 +68,6 @@ Change the redirect URI to the one above, in your Spotify app and in `SPOTIFY_AP
 
 Built on [spotify-to-plex](https://github.com/jjdenhertog/spotify-to-plex) by [Jaap den Hertog](https://github.com/jjdenhertog) and its contributors. Spotify's own playlists are read with [SpotifyScraper](https://github.com/AliAkhtari78/SpotifyScraper).
 
-Licensed under the [Apache License 2.0](LICENSE); [NOTICE](NOTICE) says what this version is based on and where its changes are recorded.
+Licensed under the [GNU Affero General Public License 3.0](LICENSE). The parts that come from the original, and earlier contributions by others, stay under the [Apache License 2.0](licenses/Apache-2.0.txt). [NOTICE](NOTICE) says which parts those are, what this version is based on and where its changes are recorded.
 
 Not affiliated with or endorsed by Spotify, Apple, ListenBrainz, Plex or Tidal. Their names and logos belong to their owners.
