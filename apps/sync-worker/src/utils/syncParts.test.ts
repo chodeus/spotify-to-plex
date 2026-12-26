@@ -58,13 +58,13 @@ describe('the latest results', () => {
     it('puts what failed first, then the newest, and leaves out what never synced or is off', () => {
         const items = ['old', 'new', 'never', 'cut', 'failed'].map(id => item(id));
         const results = latestResults([...items, item('off', { sync: false })], {
-            old: { synced_at: at(21, 3, 2) }, new: { synced_at: at(24, 3, 2) }, cut: { synced_at: at(23, 3, 0), first_tracks: 300 }, off: { synced_at: at(24, 4, 0) },
-            failed: { synced_at: at(20, 3, 0), error: 'Spotify did not return this playlist.', failed_at: at(22, 3, 0) }
+            old: { synced_at: at(21, 3, 2) }, new: { synced_at: at(24, 3, 2), songs: 50, found: 48 }, cut: { synced_at: at(23, 3, 0), first_tracks: 300 }, off: { synced_at: at(24, 4, 0) },
+            failed: { synced_at: at(20, 3, 0), songs: 9, found: 9, error: 'Spotify did not return this playlist.', failed_at: at(22, 3, 0) }
         }, NOW);
 
         expect(results.map(({ item: { id }, kind, note, when }) => [id, kind, when, note])).toEqual([
             ['failed', 'error', '22 Dec', 'Spotify did not return this playlist.'],
-            ['new', 'ok', '03:02', undefined],
+            ['new', 'ok', '03:02', '48 of 50 songs found (96%)'],
             ['cut', 'warning', 'Yesterday', "First 300 tracks only. Apple's public page does not list the rest."],
             ['old', 'ok', '21 Dec', undefined]
         ]);

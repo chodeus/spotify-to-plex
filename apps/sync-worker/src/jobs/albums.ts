@@ -135,9 +135,10 @@ async function runAlbums(force: boolean) {
 
                 return result.some((track: SearchResponse) => track.title == trackTitle && trackArtists.indexOf(track.artist) > - 1 && track.result.length == 0)
             })
+            const counts = { songs: data.tracks.length, found: result.filter(item => item.result.length > 0).length }
             if (!result.some((item: SearchResponse) => item.result.length == 0)) {
-                syncState.record(id, emptyMissingLists())
-                logComplete(itemLog);
+                syncState.record(id, emptyMissingLists(), counts)
+                logComplete(itemLog, counts);
 
                 // Store album id
                 add(result, 'plex', { id: data.id })
@@ -145,12 +146,12 @@ async function runAlbums(force: boolean) {
             }
 
             console.log(`Some tracks on the album seem to be missing ${data.tracks.length}/ ${missingTracks.length}: ${data.title}`)
-            syncState.record(id, await missingAlbumListsFor(data.id, missingTracks))
+            syncState.record(id, await missingAlbumListsFor(data.id, missingTracks), counts)
 
             /////////////////////////////
             // Store logs
             /////////////////////////////
-            logComplete(itemLog)
+            logComplete(itemLog, counts)
         }
 
         // Built from every enrolled album's last sync, so one skipped or failed this run stays on the

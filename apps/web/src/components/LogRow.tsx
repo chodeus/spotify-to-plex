@@ -25,7 +25,7 @@ export default function LogRow({ row, source }: Props) {
                     {!!source && <SourceLogo source={source} size={18} />}
                     <Typography sx={{ minWidth: 0, fontSize: 16 }}>{title}</Typography>
                 </Box>
-                {!!note && <Box sx={{ color: STATUS_COLORS[kind], fontSize: 14 }}>{note}</Box>}
+                {!!note && <Box sx={{ color: kind === 'ok' ? undefined : STATUS_COLORS[kind], fontSize: 14 }}>{note}</Box>}
             </Box>
             {!!harmony && <Button href={harmony} target="_blank" rel="noopener noreferrer" startIcon={<OpenInNew />}>Import with Harmony</Button>}
             <Box sx={{ width: { md: 110 } }}>{!!start && <BMoment date={start} format="D MMM HH:mm" />}</Box>

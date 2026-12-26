@@ -1,8 +1,9 @@
+import type { SyncCounts } from '@spotify-to-plex/shared-types/common/sync';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { sourceOf, type Source } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 
 /** What is known of an item's last sync: when it last worked, and why the try after that failed. */
-export type LastSync = { synced_at?: number; first_tracks?: number; error?: string; failed_at?: number };
+export type LastSync = SyncCounts & { synced_at?: number; error?: string; failed_at?: number };
 
 export type CardStatus = { kind: 'ok' | 'warning' | 'error' | 'off' | 'running'; text: string; detail?: string };
 
@@ -112,7 +113,19 @@ export function sourceStatus(items: SavedItem[], lastSyncs: Record<string, LastS
     return { kind: 'off', text: `${added}, ${items.some(item => item.sync) ? 'not synced yet' : 'automatic sync is off'}` };
 }
 
-/** The card's last line: how the item's last sync went. */
+/** "277 of 293 songs found (94%)"; undefined when that sync counted none. */
+export function songsFound({ songs, found }: SyncCounts) {
+    if (!songs || found === undefined)
+        return;
+
+    if (found >= songs)
+        return songs === 1 ? 'Its one song was found' : `All ${songs} songs found`;
+
+    // Rounded down, so 100% is only said of all
+    return `${found} of ${songs} songs found (${Math.floor(found / songs * 100)}%)`;
+}
+
+/** How the item's last sync went. */
 export function cardStatus(item: SavedItem, last: LastSync | undefined, now: Date): CardStatus {
     if (item.type === 'plex-media')
         return { kind: 'off', text: 'For Home Assistant' };
