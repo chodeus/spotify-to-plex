@@ -1,8 +1,9 @@
+import { guideUrl } from "@/helpers/guideUrl";
 import { songCount } from "@/helpers/playlistSongs";
 import { Close, OpenInNew } from "@mui/icons-material";
 import Message from "./Message";
 
-const SETUP = 'https://github.com/chodeus/spotify-to-plex/blob/main/docs/integrations/tidal.md';
+const SETUP = guideUrl('integrations/tidal');
 
 type Props = {
     /** Whether Tidal is set up; undefined until that is known */

@@ -1,4 +1,4 @@
-const REPOSITORY = 'https://github.com/chodeus/spotify-to-plex';
+const REPOSITORY = 'https://github.com/chodeus/playlists-to-plex';
 const COMMIT = process.env.NEXT_PUBLIC_SOURCE_COMMIT;
 
 /** The code this app was built from, or the repository when the build was not given its commit. */

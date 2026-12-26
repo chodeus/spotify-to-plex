@@ -50,14 +50,14 @@ docker run -d \
     -e PORT=9030 \
     -e SPOTIFY_API_CLIENT_ID=YOUR_CLIENT_ID \
     -e SPOTIFY_API_CLIENT_SECRET=YOUR_CLIENT_SECRET \
-    -e SPOTIFY_API_REDIRECT_URI=https://chodeus.github.io/spotify-to-plex/callback.html \
+    -e SPOTIFY_API_REDIRECT_URI=https://chodeus.github.io/playlists-to-plex/callback.html \
     -e ENCRYPTION_KEY=YOUR_ENCRYPTION_KEY \
     -e PLEX_APP_ID=eXf+f9ktw3CZ8i45OY468WxriOCtoFxuNPzVeDcAwfw= \
     -v /local/directory/:/app/config:rw \
-    --name=spotify-to-plex \
+    --name=playlists-to-plex \
     --network=host \
     --restart on-failure:4 \
-    ghcr.io/chodeus/spotify-to-plex:latest
+    ghcr.io/chodeus/playlists-to-plex:latest
 ```
 
 {: .note }
@@ -67,7 +67,13 @@ All data is stored in `/app/config` - make sure to mount this as a volume for pe
 
 - `:latest` is the stable line.
 - `:nightly` has every merged change as soon as it lands, and can break.
-- `:testing`, which this page named before, follows `:nightly` until the first numbered release and gets no updates after that. Move to one of the two above.
+- `:testing`, which this page named before, is at the old image address only. It follows `:nightly` until the first numbered release and gets no updates after that. Move to one of the two above.
+
+### Moving from the old name
+
+This app was called Spotify to Plex, and its image was `ghcr.io/chodeus/spotify-to-plex`. That address still gets every new `:latest` and `:nightly`, so your container keeps updating.
+
+To move, change the image address of your container to `ghcr.io/chodeus/playlists-to-plex`, with the tag `:latest` or `:nightly`. Keep the config folder and the redirect URI as they are: the old sign-in address still works.
 
 ### Optional Environment Variables
 
@@ -99,8 +105,8 @@ Create a new stack with the following configuration:
 
 ```yaml
 services:
-    spotify-to-plex:
-        container_name: spotify-to-plex
+    playlists-to-plex:
+        container_name: playlists-to-plex
         restart: unless-stopped
         volumes:
             - '/local/directory:/app/config'
@@ -108,11 +114,11 @@ services:
             - PORT=9030
             - SPOTIFY_API_CLIENT_ID=YOUR_CLIENT_ID
             - SPOTIFY_API_CLIENT_SECRET=YOUR_CLIENT_SECRET
-            - SPOTIFY_API_REDIRECT_URI=https://chodeus.github.io/spotify-to-plex/callback.html
+            - SPOTIFY_API_REDIRECT_URI=https://chodeus.github.io/playlists-to-plex/callback.html
             - ENCRYPTION_KEY=YOUR_ENCRYPTION_KEY
             - PLEX_APP_ID=eXf+f9ktw3CZ8i45OY468WxriOCtoFxuNPzVeDcAwfw=
         network_mode: "host"
-        image: 'ghcr.io/chodeus/spotify-to-plex:latest'
+        image: 'ghcr.io/chodeus/playlists-to-plex:latest'
 ```
 
 Add optional integrations as needed:
@@ -129,7 +135,7 @@ Add optional integrations as needed:
 
 ## Unraid Installation
 
-Install from the Community Applications (CA) store by searching for "spotify-to-plex". Check that **Repository** says `ghcr.io/chodeus/spotify-to-plex:latest` before you apply it: another image is the original project's.
+Install from the Community Applications (CA) store by searching for "spotify-to-plex". The template there is the original project's: set **Repository** to `ghcr.io/chodeus/playlists-to-plex:latest` before you apply it.
 
 {: .important }
 The Unraid template from CA does **not** include the Lidarr and SLSKD environment variables by default. You must add these manually if you want to use those integrations.

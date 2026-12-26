@@ -47,7 +47,7 @@ describe('GET /api/spotify/token, when the sign-in fails', () => {
         const { status, text, page } = await signIn({ code: 'code' });
         expect(status).toBe(500);
         expect(text).toContain('ENCRYPTION_KEY must have 64 characters');
-        expect(page).toContain('href="https://chodeus.github.io/spotify-to-plex/spotify/users#encryption"');
+        expect(page).toContain('href="https://github.com/chodeus/playlists-to-plex/blob/main/docs/spotify/users.md#encryption"');
     });
 
     it('says that access was refused only when Spotify says so', async () => {
