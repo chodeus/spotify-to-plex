@@ -1,6 +1,7 @@
+import { SOURCE_URL } from "@/helpers/guideUrl";
 import type { CardStatus } from "@/helpers/playlistCard";
 import MainLayout from "@/layouts/MainLayout";
-import { ChevronRight } from "@mui/icons-material";
+import { ChevronRight, OpenInNew } from "@mui/icons-material";
 import { Box, Paper, type SxProps, type Theme, Typography } from "@mui/material";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -74,6 +75,10 @@ export default function SettingsLayout({ page, about, status, action, children }
                             <ChevronRight sx={{ display: { md: 'none' }, color: 'text.secondary' }} />
                         </Box>
                     ))}
+                    <Box component="a" href={SOURCE_URL} target="_blank" rel="noreferrer" sx={linkStyle(false)}>
+                        Source code
+                        <OpenInNew sx={{ color: 'text.secondary', fontSize: 20 }} />
+                    </Box>
                 </Box>
                 {!!page &&
                     <Paper variant="outlined" component="section" sx={{ flex: 1, minWidth: 0, p: { xs: 2, md: 3 } }}>

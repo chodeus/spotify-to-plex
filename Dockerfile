@@ -19,8 +19,10 @@ RUN pnpm install --frozen-lockfile
 
 RUN pnpm run build:packages
 
+# The commit that Settings > Source code links to
+ARG SOURCE_COMMIT=""
 # Type checking is disabled for this build via next.config.js
-RUN pnpm --filter @spotify-to-plex/web run build
+RUN NEXT_PUBLIC_SOURCE_COMMIT="$SOURCE_COMMIT" pnpm --filter @spotify-to-plex/web run build
 
 # Swap the dev install for the sync worker's production dependencies only: the web app
 # already carries its own in the standalone output, and the jobs run TypeScript through tsx
@@ -100,6 +102,7 @@ COPY --from=node-builder /build/apps/web/dist/static/ /app/web/apps/web/dist/sta
 COPY --from=node-builder /build/apps/web/public/ /app/web/apps/web/public/
 
 COPY --chmod=644 LICENSE NOTICE /app/
+COPY --chmod=u=rwX,go=rX licenses/ /app/licenses/
 COPY supervisor/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY docker-entrypoint.sh /docker-entrypoint.sh
 
