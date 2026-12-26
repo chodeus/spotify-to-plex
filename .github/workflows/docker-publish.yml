@@ -111,9 +111,10 @@ jobs:
       push: ${{ github.event_name != 'pull_request' }}
       # Wait for the image's own HEALTHCHECK on every platform before pushing.
       smoke_healthcheck: true
-      # A new value per build re-runs the image's apt upgrade, which a refresh build exists for
+      # BUILD_DATE: a new value per build re-runs the image's apt upgrade, which a refresh build exists for
       build_args: |
         BUILD_DATE=${{ needs.stamp.outputs.date }}
+        SOURCE_COMMIT=${{ github.sha }}
       # Set only on the push to main that a release was cut from: docker-build then adds the X.Y.Z and X.Y tags.
       release_version: ${{ needs.stamp.outputs.version }}
 
