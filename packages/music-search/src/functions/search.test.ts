@@ -40,6 +40,15 @@ describe('guests that only one title names', () => {
         expect(search(find, [albumCut, radio])[0]?.id).toBe('radio');
     });
 
+    it.each([['standard', DEFAULT_MATCH_FILTERS], ['strict', STRICT_MATCH_FILTERS]])('do not hide the song without brackets either, and a remix is no guest: %s', (_name, rules) => {
+        useRules(rules);
+        const song = { ...radio, title: 'GDFR' };
+        const credited = { ...song, id: 'credited', title: 'GDFR feat. Sage the Gemini' };
+        expect(search(song, [credited])).toHaveLength(1);
+        expect(search(credited, [song])).toHaveLength(1);
+        expect(search(song, [{ ...song, title: 'GDFR (feat. Sage the Gemini Remix)' }])).toEqual([]);
+    });
+
     it('do not hide it from a rule that asks for the same title', () => {
         useRules(['artist:match AND title:match']);
         expect(search({ ...find, title: 'GDFR (feat. Sage the Gemini)' }, [{ ...radio, title: 'GDFR' }])).toHaveLength(1);
