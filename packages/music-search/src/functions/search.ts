@@ -1,6 +1,6 @@
 import { Track } from "../types/Track";
 import { compareTitles } from '@spotify-to-plex/shared-utils/music/compareTitles';
-import { removeFeaturing } from '@spotify-to-plex/shared-utils/music/removeFeaturing';
+import { namesGuests, removeFeaturing, withoutGuests } from '@spotify-to-plex/shared-utils/music/removeFeaturing';
 import { durationSimilarity } from '@spotify-to-plex/shared-utils/music/durationSimilarity';
 import { compareVersions } from "../utils/compareVersions";
 import { isWantedEdit } from "../utils/isWantedEdit";
@@ -49,18 +49,20 @@ export function search(find: Track, options: Track[], analyze: boolean = false) 
         })
 
     if (analyze) {
+        const passes = (item: Track) => matchFilters.some(({ filter }) => filter(item));
+
         return results
             .map(item => {
-
-                const isMatchingApproach = matchFilters.some(filter => filter.filter(item)) && !isAnotherSong(item);
-                if (!item.matching)
+                // The scores its rule saw: a song that passes without its guests has the same title
+                const scored = passes(item) ? item : ignoringGuests(find, item);
+                if (!scored.matching)
                     return null;
 
                 return {
-                    ...item,
+                    ...scored,
                     matching: {
-                        ...item.matching,
-                        isMatchingApproach
+                        ...scored.matching,
+                        isMatchingApproach: passes(scored) && !isAnotherSong(item)
                     }
                 }
             })
@@ -68,18 +70,27 @@ export function search(find: Track, options: Track[], analyze: boolean = false) 
             .slice(0, 10);
     }
 
+    // title:contains reads "Paper Lanterns" in "Other Paper Lanterns", which would otherwise pass another song
+    const candidates = results.filter(item => !isAnotherSong(item));
+    const asWritten = searchByRules(find, candidates);
+    if (asWritten.wanted)
+        return asWritten.tracks.map(withoutScores);
+
+    const guestless = searchByRules(find, candidates.map(item => ignoringGuests(find, item)));
+    const { tracks } = guestless.wanted || asWritten.tracks.length == 0 ? guestless : asWritten;
+
+    return tracks.map(withoutScores);
+}
+
+const withoutScores = ({ id, title, artist, album, duration_ms }: Track): Track => ({ id, title, artist, album, duration_ms });
+
+/** The first rule's tracks, unless a later rule finds the wanted edit. */
+function searchByRules(find: Track, candidates: Track[]) {
     // "Song" passes title:match while "Song (Radio Edit)" only passes a later title:contains,
     // so the first filter with a match is kept only until one finds the wanted edit
     let fallback: Track[] = [];
-    // title:contains reads "Paper Lanterns" in "Other Paper Lanterns", which would otherwise pass another song
-    const candidates = results.filter(item => !isAnotherSong(item));
 
-    for (let i = 0; i < matchFilters.length; i++) {
-        const matchFilter = matchFilters[i];
-        if (!matchFilter)
-            continue;
-
-        const { reason, filter } = matchFilter;
+    for (const { filter } of getRuntimeFilters()) {
         const result = candidates.filter(filter)
         if (result.length == 0)
             continue;
@@ -90,22 +101,22 @@ export function search(find: Track, options: Track[], analyze: boolean = false) 
         if (!find.duration_ms)
             others.sort((a, b) => Number(b.matching?.version?.match ?? false) - Number(a.matching?.version?.match ?? false));
 
-        const tracks: Track[] = [...wanted, ...others].map(item => ({
-            id: item.id,
-            title: item.title,
-            artist: item.artist,
-            album: item.album,
-            duration_ms: item.duration_ms,
-            matching: analyze ? item.matching : undefined,
-            reason: analyze ? reason : undefined
-        }))
-
         if (wanted.length > 0)
-            return tracks;
+            return { wanted: true, tracks: [...wanted, ...others] };
 
         if (fallback.length == 0)
-            fallback = tracks;
+            fallback = others;
     }
 
-    return fallback
+    return { wanted: false, tracks: fallback };
+}
+
+/** The track with its title compared without the guests, when only one of the two songs names any there. */
+function ignoringGuests(find: Track, item: Track): Track {
+    // The original titles: a trimmed one has lost the guests it named, and Tidal keeps them apart
+    const oneNamesGuests = namesGuests(item.originalTitle ?? item.title) !== namesGuests(find.originalTitle ?? find.title);
+    if (!item.matching || !oneNamesGuests || !compareTitles(withoutGuests(item.title), withoutGuests(find.title)).match)
+        return item;
+
+    return { ...item, matching: { ...item.matching, title: { ...item.matching.title, match: true } } };
 }

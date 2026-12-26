@@ -5,7 +5,6 @@ export type Track = {
     title: string
     album?: string
     duration_ms?: number
-    reason?: string
     // The title before search text-processing, which cuts at "(" the qualifier a version check reads.
     // A Tidal result's: its title with the version that Tidal keeps apart
     originalTitle?: string
