@@ -178,6 +178,16 @@ describe('playlist sync into a Plex collection', () => {
         expect(read('collections.json').data).toEqual([{ id: 'p2', plex: '900' }]);
     });
 
+    it('leaves the collection of a removed playlist to an item that was added because it was played', async () => {
+        await sync();
+        saved({ plex_target: 'collection', id: 'p2', uri: 'spotify:playlist:p2', played: true });
+        spotify.tracks = [{ id: 't4', plex: 4 }];
+        await sync();
+
+        expect(errorOf('p2')).toBe('Plex already has a collection named "Mix" that no synced playlist uses: rename or delete it in Plex to sync this playlist as a collection');
+        expect(membersOf('900')).toEqual(keys(1, 2, 3));
+    });
+
     it('does not say that a synced playlist has the collection when that playlist was removed', async () => {
         await sync();
         saved({ plex_target: 'collection', id: 'p2', uri: 'spotify:playlist:p2', title: 'Other' });

@@ -66,12 +66,20 @@ export default function PlexPlaylist(props: Props) {
     const [refused, setRefused] = useState<{ title: string; songs: string }>();
     const url = `/api/playlists/${encodeURIComponent(id)}`;
     useEffect(() => {
+        let latest = true;
+        const show = (found?: GetPlexPlaylistIdResponse) => {
+            if (latest)
+                setInPlex(found);
+        };
         // One that was never sent answers 404
         errorBoundary(async () => {
             const { data } = await axios.get<GetPlexPlaylistIdResponse>(url);
-            setInPlex(data);
-        }, undefined, true);
-    }, [url]);
+            show(data);
+        }, () => show(), true);
+
+        return () => { latest = false };
+        // By name too: before its first sync an item takes over a playlist of its name
+    }, [url, item.title]);
 
     const onSave = useCallback(() => {
         setSaving(true);

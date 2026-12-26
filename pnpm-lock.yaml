@@ -434,6 +434,9 @@ importers:
 
   packages/plex-config:
     dependencies:
+      '@spotify-to-plex/shared-types':
+        specifier: workspace:*
+        version: link:../shared-types
       '@spotify-to-plex/shared-utils':
         specifier: workspace:*
         version: link:../shared-utils

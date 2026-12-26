@@ -27,6 +27,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@spotify-to-plex/shared-types": "workspace:*",
     "@spotify-to-plex/shared-utils": "workspace:*",
     "fs-extra": "^11.4.1"
   },

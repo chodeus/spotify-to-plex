@@ -62,7 +62,7 @@ async function addRecentlyPlayed({ id, label }: SpotifyUser, savedItems: ReturnT
             if (!data)
                 throw new Error('Spotify gave no data.');
 
-            savedItems.add({ type: data.type as SavedItem['type'], uri, id: data.id, title: data.title, image: data.image, sync: true, sync_interval: '0', label, user: id });
+            savedItems.add({ type: data.type as SavedItem['type'], uri, id: data.id, title: data.title, image: data.image, sync: true, sync_interval: '0', label, user: id, played: true });
         } catch (e: unknown) {
             const reason = e instanceof Error ? e.message : String(e);
             console.error(`Could not add ${uri}, played by ${id}: ${reason}`);

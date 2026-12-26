@@ -48,6 +48,7 @@ describe('findItemPlaylist', () => {
         ["not a removed album's, for a playlist", [['gone', '800', 'spotify-album']], [['new', 'Mix']], undefined],
         ["not a removed playlist's, for an album", [['gone', '800']], [['new', 'Mix', 'spotify-album']], undefined],
         ["a removed album's, for an album", [['gone', '800', 'spotify-album']], [['new', 'Mix', 'spotify-album']], '800'],
+        ['one whose title differs in case and spacing only', [['gone', '800']], [['new', 'mix ']], '800'],
         ['none for an item that is not in the app', [['gone', '800']], [['other', 'Mix']], undefined]
     ] as [string, [string, string, string?][], [string, string, string?][], string | undefined][])('finds %s', async (_name, recorded, items, found) => {
         saved(...items);
@@ -57,6 +58,14 @@ describe('findItemPlaylist', () => {
         const playlist = await findItemPlaylist(plex, 'new');
 
         expect(playlist?.ratingKey).toBe(found);
+    });
+
+    it('takes nothing over for an item that was added because it was played', async () => {
+        write('spotify_saved_items.json', [{ type: 'spotify-playlist', id: 'new', title: 'Mix', played: true }]);
+        records(['gone', '800']);
+        inPlex(['800', 'Mix']);
+
+        expect(await findItemPlaylist(plex, 'new')).toBeUndefined();
     });
 
     it('takes nothing over when the list of items is gone', async () => {

@@ -58,7 +58,7 @@ it('adds what an account played, and leaves out what is no playlist or album', a
 
     expect(run()).toMatchObject({ status: 'success' });
     expect(accounts()).toEqual([{ id: 'dean', title: 'dean name', error: undefined }]);
-    expect(read('spotify_saved_items.json')).toEqual([{ type: 'spotify-album', uri: `spotify:album:${ALBUM}`, id: ALBUM, title: 'Drones', image: 'https://i.scdn.co/image/drones', sync: true, sync_interval: '0', label: 'dean label', user: 'dean' }]);
+    expect(read('spotify_saved_items.json')).toEqual([{ type: 'spotify-album', uri: `spotify:album:${ALBUM}`, id: ALBUM, title: 'Drones', image: 'https://i.scdn.co/image/drones', sync: true, sync_interval: '0', label: 'dean label', user: 'dean', played: true }]);
 });
 
 it('says which account failed and why, syncs the others, and does not throw: that would stop "Sync now"', async () => {
