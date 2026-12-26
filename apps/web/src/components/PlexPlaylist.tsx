@@ -66,18 +66,17 @@ export default function PlexPlaylist(props: Props) {
     const [refused, setRefused] = useState<{ title: string; songs: string }>();
     const url = `/api/playlists/${encodeURIComponent(id)}`;
     useEffect(() => {
-        let latest = true;
-        const show = (found?: GetPlexPlaylistIdResponse) => {
-            if (latest)
-                setInPlex(found);
-        };
+        const controller = new AbortController();
         // One that was never sent answers 404
         errorBoundary(async () => {
-            const { data } = await axios.get<GetPlexPlaylistIdResponse>(url);
-            show(data);
-        }, () => show(), true);
+            const { data } = await axios.get<GetPlexPlaylistIdResponse>(url, { signal: controller.signal });
+            setInPlex(data);
+        }, (error: unknown) => {
+            if (!axios.isCancel(error))
+                setInPlex(undefined);
+        }, true);
 
-        return () => { latest = false };
+        return () => controller.abort();
         // By name too: before its first sync an item takes over a playlist of its name
     }, [url, item.title]);
 

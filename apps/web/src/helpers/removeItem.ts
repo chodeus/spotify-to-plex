@@ -6,10 +6,11 @@ import { errorBoundary } from "./errors/errorBoundary";
 
 /** Asks first, then takes the item out of the app. */
 export function removeItem({ id, title, type, sync }: SavedItem, onRemoved: () => void) {
+    const kind = type === 'spotify-album' ? 'album' : 'playlist';
     errorBoundary(async () => {
         await confirm({
             title: `Remove “${title}”?`,
-            content: `${sync ? 'It stops syncing. ' : ''}What is in Plex stays${type === 'plex-media' ? '' : ', until you add another item with this name: that one takes it over'}.`,
+            content: `${sync ? 'It stops syncing. ' : ''}What is in Plex stays${type === 'plex-media' ? '' : `, until you add another ${kind} with this name: that one takes it over`}.`,
             confirmationText: 'Remove'
         });
         await axios.delete('/api/saved-items', { params: { id } });
