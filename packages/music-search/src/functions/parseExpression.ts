@@ -126,10 +126,7 @@ function parseCondition(conditionStr: string): ParsedCondition {
     throw new Error(`Invalid operation: ${operation}`);
 }
 
-/**
- * The rule without its length checks, when the wanted song has no known length: no copy of it could pass them.
- * Only for a rule that still asks for the artist and the exact title, or another song could get through.
- */
+/** The rule without its length checks when the wanted song has no length, if it still asks for the artist and the exact title. */
 function withoutUnknownLength(item: Track, parsed: ParsedExpression): ParsedExpression {
     const { conditions, operators } = parsed;
     if (item.matching?.duration?.wantedKnown !== false || operators.includes('OR'))

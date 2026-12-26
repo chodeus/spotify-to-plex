@@ -33,7 +33,7 @@ export const DEFAULT_MATCH_FILTERS: MatchFilterConfig[] = [
     'artist:similarity>=0.7 AND album:match AND title:similarity>=0.85'
 ];
 
-// Also compares length and version. The exact-title rules come first: the first rule that fits wins
+// Also compares length and version. The first rule that fits wins, unless a later one finds the wanted edit
 export const STRICT_MATCH_FILTERS: MatchFilterConfig[] = [
     'artist:match AND title:match AND duration:similarity>=0.65 AND version:match',
     'artist:contains AND title:match AND duration:similarity>=0.65 AND version:match',
