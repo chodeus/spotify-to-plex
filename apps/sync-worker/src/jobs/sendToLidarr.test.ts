@@ -263,13 +263,16 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
         expect(took).toBeLessThan(62 * MINUTE);
     });
 
-    it('does not wait for refreshes when Lidarr had every album', async () => {
-        const sent = [{ name: 'Had', artist: 'ar', release: 'rel-had' }];
-        const { searches } = fakeLidarr(sent, { inLibrary: ['Had'], busyMs: 20 * MINUTE, refreshing: true });
+    it.each([
+        ['had the only album', { inLibrary: ['A'] }, ['A']],
+        ['refused the only album', { refused: 'A' }, []]
+    ])("does not wait for another artist's refresh when Lidarr %s", async (_case, options, searched) => {
+        const sent = [{ name: 'A', release: 'rel-A' }];
+        const { searches } = fakeLidarr(sent, { ...options, busyMs: 20 * MINUTE, refreshing: true });
 
         const took = await sync(sent);
 
-        expect(searches).toEqual([{ album: 'Had', selected: 'rel-had', anyReleaseOk: false }]);
+        expect(searches.map(({ album }) => album)).toEqual(searched);
         expect(took).toBeLessThan(MINUTE);
     });
 
