@@ -113,8 +113,8 @@ function searchByRules(find: Track, candidates: Track[]) {
 
 /** The track with its title compared without the guests, when only one of the two songs names any there. */
 function ignoringGuests(find: Track, item: Track): Track {
-    // The original title: a trimmed one has lost the guests it named
-    const oneNamesGuests = namesGuests(item.title) !== namesGuests(find.originalTitle ?? find.title);
+    // The original titles: a trimmed one has lost the guests it named, and Tidal keeps them apart
+    const oneNamesGuests = namesGuests(item.originalTitle ?? item.title) !== namesGuests(find.originalTitle ?? find.title);
     if (!item.matching || !oneNamesGuests || !compareTitles(withoutGuests(item.title), withoutGuests(find.title)).match)
         return item;
 

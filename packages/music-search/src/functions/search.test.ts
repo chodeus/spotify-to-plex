@@ -83,6 +83,14 @@ describe('guests that only one title names', () => {
         expect(search(wanted, [{ ...sameLength, title: 'Stay (feat. Bob)' }])).toEqual([]);
         expect(search({ ...wanted, originalTitle: 'Stay' }, [{ ...sameLength, title: 'Stay (feat. Bob)' }])).toHaveLength(1);
     });
+
+    it('count when Tidal keeps them apart from the title', () => {
+        useRules(['artist:match AND title:match']);
+        const wanted = { id: 'wanted', artist: 'The Night Owls', title: 'Stay (feat. Ann)', originalTitle: 'Stay (feat. Ann)', duration_ms: 200_000 };
+        const plain = { id: 'plain', artist: 'The Night Owls', title: 'Stay', originalTitle: 'Stay', duration_ms: 200_000 };
+        expect(search(wanted, [{ ...plain, originalTitle: 'Stay (feat. Bob)' }])).toEqual([]);
+        expect(search(wanted, [plain])).toHaveLength(1);
+    });
 });
 
 describe('with the strict rules', () => {
