@@ -14,4 +14,4 @@ spotifyscraper==3.9.2
 requests==2.34.2
 
 # Environment and configuration
-python-dotenv==1.2.4
+python-dotenv==1.2.5
