@@ -13,10 +13,7 @@ const REFRESH_WAIT_MS = 60 * 60_000;
 /** An album looked up in MusicBrainz and Lidarr; its log is finished once it is sent. */
 export type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; lidarrAlbum: LidarrLookupResult; release: FoundRelease };
 
-/**
- * Sends the albums and returns their finished logs. Every add goes first: Lidarr's searches take minutes,
- * and hold up the refresh that loads a new album's releases.
- */
+/** Sends the albums and returns their finished logs: every add first, since Lidarr's searches take minutes and hold up its refreshes. */
 export async function sendToLidarr(resolved: ResolvedAlbum[], settings: LidarrAddSettings, apiKey: string) {
     const artistAlbums = albumsByArtist(resolved);
     // A release no other will do pins its album before another Spotify album of it is searched with any release

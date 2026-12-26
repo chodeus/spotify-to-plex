@@ -53,10 +53,7 @@ export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: 
     return pinAndSearch(lidarrAlbum, found, settings, apiKey, added.result);
 }
 
-/**
- * Add the album to Lidarr, or take the one it already has. Only an ok outcome goes on to waitForRefreshes and pinAndSearch.
- * artistAlbums: every release group of this artist being sent, which a new artist's add keeps monitored.
- */
+/** Add the album to Lidarr, or take the one it already has; a new artist's add keeps artistAlbums, the release groups sent of the artist, monitored. */
 export async function addToLidarr(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
     // Lidarr cannot select a release it does not list, and searched with any release allowed, the album would get the original
     if (found.releaseRequired && found.releaseId && lidarrAlbum.releases.length > 0 && !lidarrAlbum.releases.some(release => release.foreignReleaseId === found.releaseId))

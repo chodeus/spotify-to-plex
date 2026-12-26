@@ -31,10 +31,7 @@ type FakeAlbum = { id: number; foreignAlbumId: string; title: string; monitored:
 
 type FakeOptions = { firstAddTimesOutAfterSaving?: boolean; releasesNeverLoad?: boolean; putFails?: boolean; refreshMs?: number; commandsUnreadable?: boolean };
 
-/**
- * A Lidarr whose add saves the album without releases and queues a refresh. That loads them after 6 s, and at its end
- * saves the album as it was before. Each AlbumSearch records whether Spotify's release was pinned at that moment.
- */
+/** A Lidarr whose add queues a refresh, which loads the album's releases after 6 s and at its end saves the album as it was before. */
 function fakeLidarr(options: FakeOptions = {}) {
     let refresh = 'queued';
     const state: { album: FakeAlbum | null; searches: { pinned: boolean }[]; addAttempts: number } = { album: null, searches: [], addAttempts: 0 };

@@ -5,10 +5,7 @@ const POLL_MS = 3000;
 
 type LidarrCommand = { id: number; name: string; status: string; body?: { artistIds?: number[] } };
 
-/**
- * Waits for the refreshes of one artist or album Lidarr has queued or running now, until the deadline at most. An add queues one before
- * it is answered. It loads a new album's releases, and saves its albums as they were when it began: a pin made meanwhile is lost.
- */
+/** Waits until Lidarr's refreshes of a single artist or album, as an add queues, have ended or the deadline is reached: one still running undoes a pin. */
 export async function waitForRefreshes(lidarrUrl: string, apiKey: string, deadline: number) {
     let waiting: number[] | undefined;
 
