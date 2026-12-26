@@ -14,11 +14,12 @@ https://github.com/chodeus/spotify-to-plex says which, when and by whom.
 
 These parts stay licensed under the Apache License, Version 2.0. A copy is in licenses/Apache-2.0.txt.
 
-- What comes from the original.
+- What comes from the original. Its LICENSE file is that license; its README and four package.json
+  files say MIT.
 - What anyone other than chodeus contributed to this version up to commit
   b82808a6e9b707fed3adc49702dead6f1cd40067.
 
-Up to that commit, and in every release before 2.0.0, this version as a whole was under that license.
-Copies of those stay under it.
+Up to that commit, and in every release before 2.0.0, the LICENSE file of this version was that
+license too. Copies of those stay under it.
 
 The names and logos of other products belong to their owners. Neither license covers them.

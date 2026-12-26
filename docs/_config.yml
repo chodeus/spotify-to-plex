@@ -9,7 +9,7 @@ aux_links:
   GitHub: https://github.com/chodeus/spotify-to-plex
 
 # Footer
-footer_content: "Based on <a href=\"https://github.com/jjdenhertog/spotify-to-plex\">spotify-to-plex</a> by Jaap den Hertog. GNU Affero General Public License 3.0."
+footer_content: "Playlists to Plex is licensed under the GNU Affero General Public License 3.0. Based on <a href=\"https://github.com/jjdenhertog/spotify-to-plex\">spotify-to-plex</a> by Jaap den Hertog."
 
 # Enable search
 search_enabled: true
