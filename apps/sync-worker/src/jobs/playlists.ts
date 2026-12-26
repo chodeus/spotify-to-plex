@@ -75,6 +75,10 @@ async function runPlaylists(force: boolean) {
             updateSyncTypeProgress('playlists', i + 1, toSyncPlaylists.length);
 
             const { id, title, uri, user, sync_interval } = item;
+            // Removed, or no longer kept in sync, since the run began: its Plex playlist may be another item's by now
+            if (!getSavedPlaylists().toSyncPlaylists.some(playlist => playlist.id === id))
+                continue;
+
             const plexTarget = plexTargetOf(item);
             let days = Number(sync_interval)
             if (isNaN(days))

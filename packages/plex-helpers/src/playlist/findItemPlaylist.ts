@@ -8,7 +8,10 @@ import { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { getAPIUrl } from '@spotify-to-plex/shared-utils/utils/getAPIUrl';
 import { handleOneRetryAttempt } from '../retry';
 
-/** The item's playlist that the token's Plex account sees: its recorded one, else one this app made under its title for an item since removed. */
+// An album and a playlist can share a name
+const isAlbum = (item: { readonly type: string }) => item.type === 'spotify-album';
+
+/** The item's playlist that the token's Plex account sees: its recorded one, else one this app made under its title for an item of its kind since removed. */
 export async function findItemPlaylist(plex: { readonly uri: string, readonly token: string }, id: string): Promise<Playlist | undefined> {
     const { data: records = [] } = await getPlaylists();
     const recorded = records.find(record => record.id === id)?.plex;
@@ -24,8 +27,12 @@ export async function findItemPlaylist(plex: { readonly uri: string, readonly to
         return own;
 
     const saved = await readJSON<SavedItem[]>('spotify_saved_items.json');
-    const title = saved?.find(item => item.id === id)?.title;
+    const item = saved?.find(savedItem => savedItem.id === id);
+    if (!item)
+        return undefined;
+
+    const keys = new Set(removed.filter(record => isAlbum(record) === isAlbum(item)).map(record => String(record.plex)));
 
     // Never one the app did not make: a sync replaces the songs
-    return playlists.find(playlist => playlist.title === title && removed.some(({ plex: key }) => key == playlist.ratingKey));
+    return playlists.find(playlist => playlist.title === item.title && keys.has(String(playlist.ratingKey)));
 }

@@ -211,6 +211,23 @@ describe('an item added again from another source', () => {
         expect(records()).toEqual([{ type: 'playlist', id: 'new', plex: '800' }, { type: 'playlist', id: 'old', plex: '900' }]);
     });
 
+    it('leaves out the removed item when a sync that began before the move reaches it', async () => {
+        write('spotify_saved_items.json', [saved('first'), saved('old')]);
+        loadSpotifyData.mockImplementationOnce(async () => {
+            write('spotify_saved_items.json', [saved('first'), saved('new')]);
+            await callRoute('PUT', { id: 'new', name: 'P1', items: [track(1)] }, 'playlists/[id]');
+
+            return null;
+        });
+        const { syncPlaylists } = await import('../jobs/playlists');
+
+        await syncPlaylists(true);
+
+        expect([...server.playlists.keys()]).toEqual(['800']);
+        expect(playlistItems('800')).toEqual(['/library/metadata/1']);
+        expect(records()).toEqual([{ type: 'playlist', id: 'new', plex: '800' }]);
+    });
+
     it('makes its own playlist beside one of the same name that this app did not make', async () => {
         write('playlists.json', { data: [] });
         const { syncPlaylists } = await import('../jobs/playlists');

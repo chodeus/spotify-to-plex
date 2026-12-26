@@ -11,8 +11,8 @@ const { AxiosRequest } = await import('@spotify-to-plex/http-client/AxiosRequest
 const plex = { uri: 'http://plex.test:32400', token: 'token' };
 let dir: string;
 const write = (name: string, data: unknown) => { writeFileSync(join(dir, name), JSON.stringify(data)) };
-const records = (...data: [id: string, key: string][]) => write('playlists.json', { data: data.map(([id, key]) => ({ type: 'playlist', id, plex: key })) });
-const saved = (...items: [id: string, title: string][]) => write('spotify_saved_items.json', items.map(([id, title]) => ({ type: 'spotify-playlist', id, title })));
+const records = (...data: [id: string, key: string, type?: string][]) => write('playlists.json', { data: data.map(([id, key, type = 'playlist']) => ({ type, id, plex: key })) });
+const saved = (...items: [id: string, title: string, type?: string][]) => write('spotify_saved_items.json', items.map(([id, title, type = 'spotify-playlist']) => ({ type, id, title })));
 const inPlex = (...items: [ratingKey: string, title: string][]) => vi.mocked(AxiosRequest.get).mockResolvedValue({ data: { MediaContainer: { size: items.length, ...(items.length > 0 ? { Metadata: items.map(([ratingKey, title]) => ({ ratingKey, title })) } : {}) } } } as never);
 
 beforeEach(() => {
@@ -45,8 +45,11 @@ describe('findItemPlaylist', () => {
         ['not the one of an item still in the app', [['other', '800']], [['new', 'Mix'], ['other', 'Mix']], undefined],
         ['not one this app has no record of', [['gone', '100']], [['new', 'Mix']], undefined],
         ['not one with another title', [['gone', '800']], [['new', 'Mix 2']], undefined],
+        ["not a removed album's, for a playlist", [['gone', '800', 'spotify-album']], [['new', 'Mix']], undefined],
+        ["not a removed playlist's, for an album", [['gone', '800']], [['new', 'Mix', 'spotify-album']], undefined],
+        ["a removed album's, for an album", [['gone', '800', 'spotify-album']], [['new', 'Mix', 'spotify-album']], '800'],
         ['none for an item that is not in the app', [['gone', '800']], [['other', 'Mix']], undefined]
-    ] as [string, [string, string][], [string, string][], string | undefined][])('finds %s', async (_name, recorded, items, found) => {
+    ] as [string, [string, string, string?][], [string, string, string?][], string | undefined][])('finds %s', async (_name, recorded, items, found) => {
         saved(...items);
         records(...recorded);
         inPlex(['800', 'Mix']);
