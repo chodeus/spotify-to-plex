@@ -1,4 +1,4 @@
-import { cardOrigin, cardSource, cardStatus, type LastSync, songsFound } from "@/helpers/playlistCard";
+import { cardOrigin, cardSource, type CardStatus, cardStatus, type LastSync } from "@/helpers/playlistCard";
 import { removeItem } from "@/helpers/removeItem";
 import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 import { DeleteOutlined, MoreHoriz, QueueMusic, Tune } from "@mui/icons-material";
@@ -21,13 +21,21 @@ type Props = {
     readonly onRemoved: () => void
 }
 
+function LastSyncLines({ status }: { readonly status: CardStatus }) {
+    return (
+        <>
+            <StatusLine status={status} />
+            {!!status.songs && <Box>{status.songs}</Box>}
+        </>
+    );
+}
+
 export default function PlaylistCard(props: Props) {
     const { item, lastSync, known, selected, onSelect, onSettings, onRemoved } = props;
     const { id, title, image, type } = item;
     const selecting = selected !== undefined;
     const source = cardSource(item);
     const status = known ? cardStatus(item, lastSync, new Date()) : undefined;
-    const counts = lastSync && (status?.kind === 'ok' || status?.kind === 'warning') ? songsFound(lastSync) : undefined;
     const songsPath = type === 'plex-media' ? undefined : `/import/${encodeURIComponent(id)}`;
     // While cards are being selected, a click on the title selects too
     const href = selecting ? undefined : songsPath;
@@ -62,8 +70,7 @@ export default function PlaylistCard(props: Props) {
                     {source !== 'plex' && <SourceLogo source={source} size={16} decorative />}
                     {cardOrigin(item)}
                 </Box>
-                {!!status && <StatusLine status={status} />}
-                {!!counts && <Box>{counts}</Box>}
+                {!!status && <LastSyncLines status={status} />}
             </Box>
             {selecting ?
                 <Checkbox checked={selected} slotProps={{ input: { 'aria-label': title, readOnly: true } }} /> :

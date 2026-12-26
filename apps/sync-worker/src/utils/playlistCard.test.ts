@@ -52,6 +52,14 @@ test('says how many songs the last sync found, and 100% only of all', () => {
     expect(songsFound({ songs: 0, found: 0 })).toBeUndefined();
 });
 
+test('a card tells the songs found of a completed sync, not beside a failure or with its sync off', () => {
+    const last = { synced_at: at(2026, 11, 24, 3, 2), songs: 293, found: 277 };
+    expect(status(last)).toEqual({ kind: 'ok', text: 'Synced today, 03:02', songs: '277 of 293 songs found (94%)' });
+    expect(status({ ...last, first_tracks: 293 })).toMatchObject({ kind: 'warning', songs: '277 of 293 songs found (94%)' });
+    expect(status({ ...last, error: 'Plex did not answer' }).songs).toBeUndefined();
+    expect(status(last, { sync: false }).songs).toBeUndefined();
+});
+
 test('without a sync to tell of, the card says why', () => {
     expect(status(undefined).text).toBe('Not synced yet');
     expect(status({ error: 'gone', synced_at: 1 }, { sync: false }).text).toBe('Automatic sync is off');
