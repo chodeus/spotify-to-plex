@@ -3,7 +3,6 @@ import { getLidarrSettings } from "@spotify-to-plex/plex-config/functions/getLid
 import { getStorageDir } from "@spotify-to-plex/shared-utils/utils/getStorageDir";
 import { LidarrAlbumData } from "@spotify-to-plex/shared-types/lidarr/LidarrAlbumData";
 import { LidarrSyncLog } from "@spotify-to-plex/shared-types/lidarr/LidarrSyncLog";
-import type { LidarrLookupResult } from "@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult";
 import { existsSync, readFileSync } from "node:fs";
 import { writeJsonFileAtomic } from "@spotify-to-plex/shared-utils/utils/writeJsonFileAtomic";
 import { basename, join } from "node:path";
@@ -13,13 +12,13 @@ import { clearSyncTypeLogs } from "../utils/clearSyncTypeLogs";
 import { completeSyncType } from "../utils/completeSyncType";
 import { errorSyncType } from "../utils/errorSyncType";
 import { updateSyncTypeProgress } from "../utils/updateSyncTypeProgress";
-import { recheckMusicBrainzRelease, getMusicBrainzIds } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
+import { getMusicBrainzIds } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
 import { musicBrainzDownForMs } from "@spotify-to-plex/shared-utils/lidarr/utils/musicBrainzGet";
 import { lookupLidarrAlbum } from "@spotify-to-plex/shared-utils/lidarr/lookupLidarrAlbum";
-import { addOrMonitorAlbum, type FoundRelease } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
-import { clearMissingFromMusicBrainz, clearUnmapped, listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordListing, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
+import { listedUnmapped, pruneUnmapped, readUnmappedAlbums, recordAwaitingLidarr, recordUnmapped, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
 import { runExclusive } from "@spotify-to-plex/shared-utils/utils/syncLock";
 import { mergeAlbums } from "../utils/missingLists";
+import { sendToLidarr, type ResolvedAlbum } from "./sendToLidarr";
 
 // Outage waits per run, never reset: an album answered from the cache says nothing about MusicBrainz
 const MAX_OUTAGE_WAITS_PER_RUN = 5;
@@ -44,21 +43,6 @@ function musicBrainzLookup() {
 
         return lookUp();
     };
-}
-
-/** An album looked up in MusicBrainz and Lidarr, waiting for step 3. */
-type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; logId: string; lidarrAlbum: LidarrLookupResult; release: FoundRelease };
-
-/** The release groups sent per Lidarr artist, a required release's aside. */
-function albumsByArtist(albums: ResolvedAlbum[]) {
-    const byArtist = new Map<string, string[]>();
-    // Its pin monitors a required release's group: named, the group would be monitored with any release before it
-    const required = new Set(albums.filter(({ release }) => release.releaseRequired).map(({ lidarrAlbum }) => lidarrAlbum.foreignAlbumId));
-
-    for (const { lidarrAlbum } of albums.filter(({ lidarrAlbum }) => !required.has(lidarrAlbum.foreignAlbumId)))
-        byArtist.set(lidarrAlbum.artist.foreignArtistId, [...byArtist.get(lidarrAlbum.artist.foreignArtistId) ?? [], lidarrAlbum.foreignAlbumId]);
-
-    return byArtist;
 }
 
 export async function syncLidarr() {
@@ -149,9 +133,6 @@ async function runLidarr() {
         const lidarrLogs: Record<string, LidarrSyncLog> = {};
 
         // Process each album
-        let successCount = 0;
-        let errorCount = 0;
-        let notFoundCount = 0;
         const toSend: ResolvedAlbum[] = [];
         const lookUpMusicBrainz = musicBrainzLookup();
 
@@ -181,7 +162,6 @@ async function runLidarr() {
                     albumLog.status = 'error';
                     albumLog.error = 'Album ID is unknown (likely from simplified mode or incomplete data)';
                     albumLog.end = Date.now();
-                    errorCount++;
                     lidarrLogs[logId] = albumLog;
                     console.log(`⚠️  Skipping album (unknown ID): ${album.artist_name} - ${album.album_name}`);
                     continue;
@@ -192,7 +172,6 @@ async function runLidarr() {
                     albumLog.status = 'error';
                     albumLog.error = 'Missing spotify_album_id';
                     albumLog.end = Date.now();
-                    errorCount++;
                     lidarrLogs[logId] = albumLog;
                     continue;
                 }
@@ -214,8 +193,6 @@ async function runLidarr() {
                     albumLog.status = unavailable ? 'error' : 'not_found';
                     albumLog.error = unavailable ? 'MusicBrainz unavailable, retrying next sync' : 'No MusicBrainz entry found';
                     albumLog.end = Date.now();
-                    errorCount += unavailable ? 1 : 0;
-                    notFoundCount += unavailable ? 0 : 1;
                     lidarrLogs[logId] = albumLog;
                     continue;
                 }
@@ -233,18 +210,16 @@ async function runLidarr() {
                     albumLog.status = 'not_found';
                     albumLog.error = 'Album not found in Lidarr database';
                     albumLog.end = Date.now();
-                    notFoundCount++;
                     lidarrLogs[logId] = albumLog;
                     continue;
                 }
 
-                toSend.push({ album, albumLog, logId, lidarrAlbum, release: { releaseId, releaseRequired } });
+                toSend.push({ album, albumLog, lidarrAlbum, release: { releaseId, releaseRequired } });
 
             } catch (error: unknown) {
                 albumLog.status = 'error';
                 albumLog.error = error instanceof Error ? error.message : 'Unknown error';
                 albumLog.end = Date.now();
-                errorCount++;
                 lidarrLogs[logId] = albumLog;
             }
 
@@ -254,53 +229,8 @@ async function runLidarr() {
         }
 
         // STEP 3 once all are looked up: a new artist's first add must name every album of it this run sends
-        const artistAlbums = albumsByArtist(toSend);
-        // A release no other will do pins its album before another Spotify album of it is searched with any release
-        toSend.sort((a, b) => Number(!!b.release.releaseRequired) - Number(!!a.release.releaseRequired));
-
-        for (const [i, { album, albumLog, logId, lidarrAlbum, release }] of toSend.entries()) {
-            updateSyncTypeProgress('lidarr', i + 1, toSend.length);
-
-            try {
-                // Add to Lidarr, or monitor the album it has, then search
-                const outcome = await addOrMonitorAlbum(lidarrAlbum, release, settings, apiKey, artistAlbums.get(lidarrAlbum.artist.foreignArtistId));
-
-                if (outcome.releaseNotListed)
-                    await recheckMusicBrainzRelease(album.spotify_album_id);
-
-                // Listed when Lidarr cannot take it, dropped once it has; a failure says nothing about Lidarr, only that MusicBrainz has it
-                const { listing } = outcome;
-                if (listing)
-                    updateUnmappedAlbums(list => recordListing(list, album, listing));
-                else if (outcome.ok)
-                    updateUnmappedAlbums(list => clearUnmapped(list, album.spotify_album_id));
-                else
-                    updateUnmappedAlbums(list => clearMissingFromMusicBrainz(list, album.spotify_album_id));
-
-                if (outcome.result === 'not_found') {
-                    albumLog.status = 'not_found';
-                    albumLog.error = outcome.message;
-                    albumLog.end = Date.now();
-                    notFoundCount++;
-                    lidarrLogs[logId] = albumLog;
-                    continue;
-                }
-
-                albumLog.status = outcome.ok ? 'success' : 'error';
-                albumLog.error = outcome.message;
-                albumLog.end = Date.now();
-                successCount += outcome.ok ? 1 : 0;
-                errorCount += outcome.ok ? 0 : 1;
-                lidarrLogs[logId] = albumLog;
-
-            } catch (error: unknown) {
-                albumLog.status = 'error';
-                albumLog.error = error instanceof Error ? error.message : 'Unknown error';
-                albumLog.end = Date.now();
-                errorCount++;
-                lidarrLogs[logId] = albumLog;
-            }
-        }
+        for (const albumLog of await sendToLidarr(toSend, settings, apiKey))
+            lidarrLogs[albumLog.id] = albumLog;
 
         // Save Lidarr logs
         writeJsonFileAtomic(lidarrLogsPath, lidarrLogs, 2);
@@ -312,7 +242,8 @@ async function runLidarr() {
         // Complete sync log
         logComplete(syncLog);
 
-        console.log(`Lidarr sync complete: ${successCount} success, ${notFoundCount} not found, ${errorCount} errors`);
+        const count = (status: LidarrSyncLog['status']) => Object.values(lidarrLogs).filter(log => log.status === status).length;
+        console.log(`Lidarr sync complete: ${count('success')} success, ${count('not_found')} not found, ${count('error')} errors`);
 
         settle();
     } catch (e: unknown) {
