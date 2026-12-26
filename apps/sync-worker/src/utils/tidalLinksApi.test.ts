@@ -271,6 +271,12 @@ describe('POST /api/tidal', () => {
 
         process.env.TIDAL_API_COUNTRY_CODE = 'AU';
         expect(await shown()).toEqual([[], '']);
+        tidal = () => { throw new Error('Tidal is down'); };
+        expect(await findMissingTidalTracks(missing)).toEqual([{ id: 'a', tidal_id: 'anywhere' }]);
+        expect(await shown()).toEqual([[], '']);
+        hasSongs();
+        expect(await findMissingTidalTracks(missing)).toEqual([]);
+        hasSongs(trackData('australian', 'Found', { duration: 'PT3M20S' }));
         expect(await findMissingTidalTracks(missing)).toEqual([{ id: 'a', tidal_id: 'australian' }]);
         expect(await shown()).toEqual([[expect.objectContaining({ tidal_ids: ['australian'] })], 'https://tidal.com/browse/track/australian']);
 

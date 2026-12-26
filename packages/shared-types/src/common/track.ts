@@ -8,7 +8,7 @@ export type TrackLink = {
     // When a search last confirmed plex_id (ms); a week later the link is searched again
     plex_checked_at?: number
     tidal_id?: string[]
-    // The country that tidal_id was found for; none when no country was set, or on an older link
+    // The country that tidal_id was found for; none when no country was set, or when an older version saved it
     tidal_country?: string
     slskd_files?: {
         username: string;

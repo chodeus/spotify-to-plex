@@ -42,7 +42,7 @@ environment:
 
 Set `TIDAL_API_COUNTRY_CODE` to the two letters of your own country, such as `US` or `AU`. Tidal does not have the same songs in every country, so a link found for another one may not play in yours. Tidal has no worldwide setting: when you leave this one out, it picks a country itself, with about the same songs as `US`.
 
-Links that were saved for another country are looked up again.
+When you set or change it, the links that were saved before are looked up again.
 
 ---
 
