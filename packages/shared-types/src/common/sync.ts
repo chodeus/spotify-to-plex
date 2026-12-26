@@ -3,7 +3,7 @@
 export type SyncCounts = {
     /** Set when the source listed only the playlist's first tracks, the only ones the sync works with: how many it listed. */
     first_tracks?: number;
-    /** The songs it lists; one listed twice counts twice. */
+    /** The songs read from its list; one listed twice counts twice. */
     songs?: number;
     /** Those of them that have a song in Plex. */
     found?: number;

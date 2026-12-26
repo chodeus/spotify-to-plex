@@ -44,6 +44,8 @@ test('a playlist cut short by its source says how many tracks synced', () => {
 test('says how many songs the last sync found, never 100% while one is missing', () => {
     expect(songsFound({ songs: 293, found: 277 })).toBe('277 of 293 songs found (94%)');
     expect(songsFound({ songs: 1000, found: 999 })).toBe('999 of 1000 songs found (99%)');
+    // 29 / 50 * 100 is 57.99… in JavaScript
+    expect(songsFound({ songs: 50, found: 29 })).toBe('29 of 50 songs found (58%)');
     expect(songsFound({ songs: 12, found: 0 })).toBe('0 of 12 songs found (0%)');
     expect(songsFound({ songs: 106, found: 106 })).toBe('All 106 songs found');
     expect(songsFound({ songs: 1, found: 1 })).toBe('Its one song was found');

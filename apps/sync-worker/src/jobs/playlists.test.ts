@@ -17,7 +17,7 @@ const playlistTracks: Record<string, typeof tracks> = {
 };
 const spotifyData = (uri: string) => ({ title: 'Playlist', image: '', tracks: playlistTracks[uri] ?? [] });
 
-const { loadSpotifyData, cachedLinks, plexTv, connection } = vi.hoisted(() => ({ loadSpotifyData: vi.fn(), cachedLinks: [] as object[], plexTv: { get: vi.fn(), post: vi.fn() }, connection: { checked: false } }));
+const { loadSpotifyData, cachedLinks, standIns, plexTv, connection } = vi.hoisted(() => ({ loadSpotifyData: vi.fn(), cachedLinks: [] as object[], standIns: [] as [string, string][], plexTv: { get: vi.fn(), post: vi.fn() }, connection: { checked: false } }));
 vi.mock('@spotify-to-plex/http-client/plexTvClient', () => ({ plexTvClient: plexTv }));
 
 // The job finds its Plex connection only after the connection check has run
@@ -27,7 +27,7 @@ vi.mock('@spotify-to-plex/music-search/functions/getMusicSearchConfig', () => ({
 vi.mock('@spotify-to-plex/http-client/AxiosRequest', () => ({ AxiosRequest: { get: vi.fn() } }));
 vi.mock('@/helpers/errors/generateError', async () => import('../../../web/src/helpers/errors/generateError'));
 vi.mock('../utils/loadSpotifyData', () => ({ loadSpotifyData }));
-vi.mock('../utils/getCachedPlexTracks', () => ({ getCachedPlexTracks: async () => ({ result: cachedLinks, add: vi.fn(), markChecked: vi.fn(), recheck: [], standIns: new Map() }) }));
+vi.mock('../utils/getCachedPlexTracks', () => ({ getCachedPlexTracks: async () => ({ result: cachedLinks, add: vi.fn(), markChecked: vi.fn(), recheck: [], standIns: new Map(standIns) }) }));
 vi.mock('../utils/matchByIsrc', () => ({ matchByIsrc: async (_config: unknown, results: unknown) => results }));
 vi.mock('../utils/putPlexTracks', () => ({ putPlexPlaylist: vi.fn() }));
 vi.mock('../utils/findMissingTidalTracks', () => ({ findMissingTidalTracks: async () => [] }));
@@ -66,6 +66,7 @@ const spotifyList = () => read('missing_tracks_spotify.txt')
 beforeEach(() => {
     connection.checked = false;
     cachedLinks.length = 0;
+    standIns.length = 0;
     dir = mkdtempSync(join(tmpdir(), 'playlists-job-'));
     process.env.STORAGE_DIR = dir;
     enrol({ id: 'p1', interval: '0' });
@@ -101,6 +102,13 @@ describe('syncPlaylists missing lists', () => {
         expect(logged().error).toBeTruthy();
         expect(logged()).not.toHaveProperty('songs');
         expect(logged()).not.toHaveProperty('found');
+    });
+
+    it('counts a song that keeps its saved match while Plex does not answer', async () => {
+        standIns.push([sp('unasked'), '/library/metadata/2']);
+
+        await syncPlaylists(false);
+        expect(readState().p1).toMatchObject({ songs: 2, found: 1 });
     });
 
     it('keeps an unsearched track in the lists when the last sync had it missing', async () => {
