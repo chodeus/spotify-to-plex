@@ -3,7 +3,7 @@ import type { FieldType, OperationType, Pill } from "@/types/MatchFilterTypes";
 // A Record, so a field added to MATCH_FILTER_FIELDS does not compile until it has a name here
 export const FIELDS: Record<FieldType, { name: string; about: string }> = {
     artist: { name: 'Artist', about: 'Artist name' },
-    title: { name: 'Title', about: 'Song title' },
+    title: { name: 'Title', about: 'Song title. A guest that only one title names does not count' },
     album: { name: 'Album', about: 'Album name' },
     artistWithTitle: { name: 'Artist with title', about: 'The found title, compared with artist and title' },
     artistInTitle: { name: 'Artist in title', about: 'The found title, compared with the artist' },
