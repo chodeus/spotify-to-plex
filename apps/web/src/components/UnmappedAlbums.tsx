@@ -16,7 +16,7 @@ const GROUPS: { group: UnmappedGroup; name: string; none: string }[] = [
 
 const LABELS = [
     ['Waiting for Lidarr', 'the album is in MusicBrainz now. Lidarr sees new entries after 2 to 3 hours. The next sync, or “Check again now”, sends it.'],
-    ['Loading in Lidarr', 'Lidarr has the album but is still loading its releases. The next sync, or “Check again now”, searches it.'],
+    ['Loading in Lidarr', 'Lidarr has the album but is still loading its releases. The next sync, or “Check again now”, tries again, and searches it once they are loaded.'],
     ['No release status', 'Lidarr skips releases that have no status. Set it on each release (usually Official), then wait the same 2 to 3 hours.'],
     ['Shares a Lidarr album', 'Lidarr holds one release per album, and it already holds another one. If one is a remix of the other, give the remix a release group of its own in MusicBrainz. Otherwise pick the release in Lidarr.'],
     ['Not reaching Lidarr', 'in MusicBrainz for over a day, but still not in Lidarr. Check that the release has a status.'],

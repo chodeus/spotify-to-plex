@@ -60,6 +60,8 @@ function busyLidarr({ dropped = false } = {}) {
 
         return { data: {} };
     });
+
+    return { album: () => album };
 }
 
 async function send() {
@@ -98,14 +100,16 @@ describe('POST /api/lidarr/send-album with a busy Lidarr', () => {
         ['its refresh runs', {}],
         ['it dropped the refresh, which is then asked for', { dropped: true }]
     ])('does not search while Lidarr loads the album, says so, and does when it is sent again: %s', async (_case, options) => {
-        busyLidarr(options);
+        const lidarr = busyLidarr(options);
 
         expect(await send()).toEqual(notYet);
         expect(await send()).toEqual(notYet);
         expect(listed()).toMatchObject({ stage: 'loading' });
 
-        await vi.advanceTimersByTimeAsync(LOAD_MS - 2 * 95_000);
+        // The refresh asked for after a drop starts within the first send
+        await vi.advanceTimersByTimeAsync(LOAD_MS - 95_000);
         // Loaded, but the refresh has not ended: it would undo the choice of release
+        expect(lidarr.album()?.statistics).toBeDefined();
         expect(await send()).toEqual(notYet);
         expect(searched).toEqual([]);
 
