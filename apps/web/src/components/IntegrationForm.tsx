@@ -45,7 +45,7 @@ export default function IntegrationForm({ page, sends, about, integration, onEna
         <SettingsLayout page={page} status={hasKey ? { kind: 'ok', text: 'API key found' } : undefined}>
             <Box component="form" onSubmit={onSave} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 2.75 }}>
                 {!hasKey &&
-                    <Alert severity="warning" action={<Button href={guideUrl(`integrations/${page.toLowerCase()}`)} target="_blank" rel="noreferrer" color="inherit" size="small">Open GitHub</Button>}>
+                    <Alert severity="warning" action={<Button href={guideUrl(`integrations/${page.toLowerCase()}`)} target="_blank" rel="noreferrer" color="inherit" size="small">Open guide</Button>}>
                         <AlertTitle>The {page} API key is missing</AlertTitle>
                         Add {page.toUpperCase()}_API_KEY to the container, then restart it. Until then you cannot turn {page} on.
                     </Alert>

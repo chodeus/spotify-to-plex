@@ -26,8 +26,8 @@ export default function TidalMessages({ ready, looked, problem, linked, notThere
     return (
         <>
             {ready === false &&
-                <Message severity="info" title="Tidal is not set up" action={{ label: 'Open GitHub', icon: <OpenInNew />, href: SETUP }}>
-                    Add your Tidal credentials to get Tidal links. The project page on GitHub shows how.
+                <Message severity="info" title="Tidal is not set up" action={{ label: 'Open guide', icon: <OpenInNew />, href: SETUP }}>
+                    Add your Tidal credentials to get Tidal links. The guide shows how.
                 </Message>
             }
             {!!problem && (!ready || notAsked > 0) && <Message severity="error" title={ready ? `${songCount(notAsked)} not looked up on Tidal` : 'Tidal links could not be loaded'}>First error: {problem}</Message>}

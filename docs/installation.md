@@ -71,7 +71,7 @@ All data is stored in `/app/config` - make sure to mount this as a volume for pe
 
 ### Moving from the old name
 
-This app was called Spotify to Plex, and its image was `ghcr.io/chodeus/spotify-to-plex`. That address still gets every new `:latest` and `:nightly`, so your container keeps updating.
+This app was called Spotify to Plex, and its image was `ghcr.io/chodeus/spotify-to-plex`. That address still gets every new `:latest` and `:nightly`, so you can stay on it for now.
 
 To move, change the image address of your container to `ghcr.io/chodeus/playlists-to-plex`, with the tag `:latest` or `:nightly`. Keep the config folder and the redirect URI as they are: the old sign-in address still works.
 

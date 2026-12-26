@@ -77,7 +77,7 @@ const TestPage: NextPage = () => {
                 <Alert key={place} severity="info" sx={{ mt: 2 }}>
                     <AlertTitle>{PLACES[place]} is not set up</AlertTitle>
                     Add your {PLACES[place]} credentials to test there. <MuiLink href={guideUrl('installation')} target="_blank" rel="noreferrer">
-                        The installation guide on GitHub shows how.
+                        The installation guide shows how.
                     </MuiLink>
                 </Alert>
             ))}
