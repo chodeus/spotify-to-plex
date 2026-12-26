@@ -34,7 +34,7 @@ The app has two ready-made lists of match filters. A new install starts with **S
 
 To switch, go to **Settings → Matching** and click **Use Strict** or **Use Standard**. Only the match filters change; text processing and search approaches stay as they are. If you have your own match filters, **Export** them first.
 
-The next sync uses the new filters. A song that already has a match is searched again once that match is a week old, or when you click **Search again** on its playlist's page. Matches you made by hand stay.
+The next sync uses the new filters. Matches you made by hand stay. Any other matched song is searched again once its match is a week old, or when you click **Search again** on its playlist's page.
 
 {: .warning }
 Going back to v1.0.107 or earlier? Click **Use Standard** first. Those versions cannot read the Strict filters, and your playlists would come out empty.
