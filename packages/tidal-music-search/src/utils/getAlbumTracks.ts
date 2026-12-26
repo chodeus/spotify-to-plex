@@ -13,7 +13,7 @@ export async function getAlbumTracks(id: string) {
 
     for (let page = 0; page < MAX_PAGES; page++) {
         const cursor = next;
-        // A page that fails names no next one
+        // Never the page before's: one that Tidal does not answer names no next one
         next = undefined;
         try {
             const { data = [], links } = await tidalGet(`/albums/${id}/relationships/items`, { 'page[cursor]': cursor });
