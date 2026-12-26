@@ -5,14 +5,12 @@ import { playlistWriteError } from '@/helpers/plex/playlistWriteError';
 import { addItemsToPlaylist } from '@spotify-to-plex/plex-helpers/playlist/addItemsToPlaylist';
 import { putPlaylistPoster } from '@spotify-to-plex/plex-helpers/playlist/putPlaylistPoster';
 import { plexSettingsForItem, withPlexConnection } from '@spotify-to-plex/plex-helpers/utils/plexSettingsFor';
-import { findPlaylist } from '@spotify-to-plex/plex-helpers/playlist/findPlaylist';
+import { claimItemPlaylist } from '@spotify-to-plex/plex-helpers/playlist/claimItemPlaylist';
+import { findItemPlaylist } from '@spotify-to-plex/plex-helpers/playlist/findItemPlaylist';
 import { removeItemsFromPlaylist } from '@spotify-to-plex/plex-helpers/playlist/removeItemsFromPlaylist';
 import { updatePlaylist } from '@spotify-to-plex/plex-helpers/playlist/updatePlaylist';
-import type { PlexPlaylists } from '@spotify-to-plex/plex-config/types/PlexPlaylists';
-import type { PlaylistItem } from '@spotify-to-plex/plex-config/types/PlaylistItem';
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { createRouter } from 'next-connect';
-import { getPlaylists } from '@spotify-to-plex/plex-config/functions/getPlaylists';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
 
 export type GetPlexPlaylistIdResponse = {
@@ -46,25 +44,16 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 if (typeof id !== 'string')
                     return res.status(400).json({ msg: "Invalid ID given" });
 
-                const playlistsData = await getPlaylists();
-                const playlists: PlexPlaylists["data"] = playlistsData.data || [];
-                if (!playlists)
-                    return res.status(400).json({ msg: "Invalid playlists" });
-
-                const playlistIds = playlists.find((item: PlaylistItem) => item.id === id)
-                if (!playlistIds)
-                    return res.status(404).json({ error: `Playlist not found connected to ${id}` })
-
                 // Looked up as the item's Plex Home user when its Spotify user has one, as the sync does
                 const found = await withPlexConnection(() => plexSettingsForItem(id), async plex => ({
-                    playlist: await findPlaylist(plex, playlistIds.plex),
+                    playlist: await findItemPlaylist(plex, id),
                     homeUser: plex.homeUser
                 }))
                 if (!found.playlist)
-                    return res.status(404).json({ error: `Playlist not found with id ${playlistIds.plex}` })
+                    return res.status(404).json({ error: `Plex has no playlist for ${id}` })
 
                 const link = getPlaylistLink(settings, found.playlist.ratingKey, found.homeUser)
-                const response: GetPlexPlaylistIdResponse = { id: playlistIds.plex, link }
+                const response: GetPlexPlaylistIdResponse = { id: found.playlist.ratingKey, link }
                 res.json(response)
 
             } catch (error) {
@@ -75,7 +64,7 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
     .put(
         async (req, res) => {
             try {
-                const { id, name, label: _label, thumb } = req.body;
+                const { id, name, thumb } = req.body;
                 const items: { key: string, source?: string }[] = req.body.items;
                 const invalid = playlistWriteError(req.body)
                 if (invalid)
@@ -86,18 +75,9 @@ const router = createRouter<NextApiRequest, NextApiResponse>()
                 if (!settings.uri || !settings.token || !settings.id)
                     return res.status(400).json({ msg: "No plex connection found" });
 
-                const playlistsData = await getPlaylists();
-                const playlists: PlexPlaylists["data"] = playlistsData.data || [];
-                if (!playlists)
-                    return res.status(400).json({ msg: "Invalid playlists" });
-
-                const playlistIds = playlists.find((item: PlaylistItem) => item.id === id)
-                if (!playlistIds)
-                    return res.status(404).json({ error: `Playlist not found connected to ${id}` })
-
                 // Written as the item's Plex Home user when its Spotify user has one, as the sync does
                 const written = await withPlexConnection(() => plexSettingsForItem(id), async plex => {
-                    const playlist = await findPlaylist(plex, playlistIds.plex)
+                    const playlist = await claimItemPlaylist(plex, id)
                     if (!playlist)
                         return null
 

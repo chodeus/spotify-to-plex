@@ -2,7 +2,6 @@ import { describeHttpError } from '@spotify-to-plex/http-client/describeHttpErro
 import { SearchResponse } from "@spotify-to-plex/plex-music-search/types/SearchResponse";
 import { getMusicSearchConfig } from "@spotify-to-plex/music-search/functions/getMusicSearchConfig";
 import { matchPlaylistTracks } from "./matchPlaylistTracks";
-import { getPlexPlaylists } from "../utils/getPlexPlaylists";
 import { getSavedPlaylists } from "../utils/getSavedPlaylists";
 import { getNestedSyncLogsForType } from "../utils/getNestedSyncLogsForType";
 import { startSyncType } from "../utils/startSyncType";
@@ -18,7 +17,7 @@ import { putPlexCollection } from "../utils/putPlexCollection";
 import { plexItemsFor } from "../utils/plexItemsFor";
 import { plexTargetOf } from "@spotify-to-plex/shared-types/spotify/PlexTargets";
 import { plexSettingsForUser, withPlexConnection } from "@spotify-to-plex/plex-helpers/utils/plexSettingsFor";
-import { findPlaylist } from "@spotify-to-plex/plex-helpers/playlist/findPlaylist";
+import { claimItemPlaylist } from "@spotify-to-plex/plex-helpers/playlist/claimItemPlaylist";
 import { getSettings } from "@spotify-to-plex/plex-config/functions/getSettings";
 import { findMissingTracks } from "../utils/findMissingTracks";
 import { emptyMissingLists, missingListsFor, underLastAlbum, writeMissingLists } from "../utils/missingLists";
@@ -141,8 +140,7 @@ async function runPlaylists(force: boolean) {
                 if (plexTarget !== 'collection') {
                     await withPlexConnection(() => plexSettingsForUser(user), async plexConnection => {
                         // Read again on a retry: the first run may have stored the playlist it created
-                        const { playlists } = await getPlexPlaylists()
-                        const plexPlaylist = await findPlaylist(plexConnection, playlists.find(playlist => playlist.id === id)?.plex)
+                        const plexPlaylist = await claimItemPlaylist(plexConnection, id)
                         await putPlexPlaylist(plexConnection, id, plexPlaylist, items, plexTitle, data.image)
                     })
                 }

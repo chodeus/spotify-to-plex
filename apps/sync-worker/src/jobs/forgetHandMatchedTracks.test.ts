@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Plex is the only thing faked: the lists, the state, the cache and the lock are the real ones
 vi.mock('@spotify-to-plex/plex-config/functions/getSettings', () => ({ getSettings: async () => ({ uri: 'http://plex.test:32400', token: 'token' }) }));
-vi.mock('../utils/getPlexPlaylists', () => ({ getPlexPlaylists: async () => ({ playlists: [] }) }));
 
 const { runExclusive } = await import('@spotify-to-plex/shared-utils/utils/syncLock');
 const { setManualTrackLink } = await import('@spotify-to-plex/shared-utils/cache/setManualTrackLink');

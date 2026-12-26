@@ -20,3 +20,13 @@ body {
 strong{
     font-weight: 500;
 }
+
+// An iPhone zooms in when a field with text under 16px is tapped, and stays zoomed in
+@media (pointer: coarse) {
+    input,
+    select,
+    textarea,
+    .MuiInputBase-input {
+        font-size: 16px !important;
+    }
+}
