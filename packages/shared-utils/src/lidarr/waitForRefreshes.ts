@@ -7,7 +7,7 @@ type LidarrCommand = { id: number; name: string; status: string; body?: { artist
 
 /**
  * Waits for the refreshes Lidarr has queued or running now, until the deadline at most. An add queues one before it is answered.
- * A refresh loads a new album's releases, and at its end saves each album as it was at its start: a pin made meanwhile is lost.
+ * A refresh loads a new album's releases, and saves each of the artist's albums as it was when it began: a pin made meanwhile is lost.
  */
 export async function waitForRefreshes(lidarrUrl: string, apiKey: string, deadline: number) {
     let waiting: number[] | undefined;
