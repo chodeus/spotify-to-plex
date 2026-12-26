@@ -1,10 +1,14 @@
 import type { LidarrAlbumData } from "@spotify-to-plex/shared-types/lidarr/LidarrAlbumData";
 import type { LidarrSyncLog } from "@spotify-to-plex/shared-types/lidarr/LidarrSyncLog";
 import type { LidarrLookupResult } from "@spotify-to-plex/shared-types/musicbrainz/LidarrLookupResult";
-import { addToLidarr, pinAndSearch, waitForReleases, type AddOrMonitorOutcome, type FoundRelease, type LidarrAddSettings } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
+import { addToLidarr, pinAndSearch, type AddOrMonitorOutcome, type FoundRelease, type LidarrAddSettings } from "@spotify-to-plex/shared-utils/lidarr/addOrMonitorAlbum";
 import { recheckMusicBrainzRelease } from "@spotify-to-plex/shared-utils/lidarr/getMusicBrainzIds";
 import { clearMissingFromMusicBrainz, clearUnmapped, recordListing, updateUnmappedAlbums } from "@spotify-to-plex/shared-utils/lidarr/unmappedAlbums";
+import { waitForRefreshes } from "@spotify-to-plex/shared-utils/lidarr/waitForRefreshes";
 import { updateSyncTypeProgress } from "../utils/updateSyncTypeProgress";
+
+// For the whole run: searches already in Lidarr's queue can hold its refreshes up for most of an hour
+const REFRESH_WAIT_MS = 60 * 60_000;
 
 /** An album looked up in MusicBrainz and Lidarr; its log is finished once it is sent. */
 export type ResolvedAlbum = { album: LidarrAlbumData; albumLog: LidarrSyncLog; lidarrAlbum: LidarrLookupResult; release: FoundRelease };
@@ -19,6 +23,7 @@ export async function sendToLidarr(resolved: ResolvedAlbum[], settings: LidarrAd
     const albums = [...resolved].sort((a, b) => Number(!!b.release.releaseRequired) - Number(!!a.release.releaseRequired));
 
     const added = new Map<ResolvedAlbum, AddOrMonitorOutcome['result']>();
+    const deadline = Date.now() + REFRESH_WAIT_MS;
     let sent = 0;
 
     for (const round of onePerArtist(albums)) {
@@ -33,7 +38,8 @@ export async function sendToLidarr(resolved: ResolvedAlbum[], settings: LidarrAd
                 await finish(item, outcome);
         }
 
-        await waitForReleases(round.filter(item => added.has(item)).map(({ lidarrAlbum }) => lidarrAlbum), settings, apiKey);
+        if (round.some(item => added.has(item) && !item.lidarrAlbum.id))
+            await waitForRefreshes(settings.url, apiKey, deadline);
     }
 
     let searched = 0;

@@ -17,16 +17,19 @@ const MINUTE = 60 * SECOND;
 type Sent = { name: string; artist?: string; group?: string; release?: string; required?: boolean };
 type Release = { id: number; foreignReleaseId: string; title: string; monitored: boolean };
 type Album = { id: number; foreignAlbumId: string; title: string; artist: string; monitored: boolean; anyReleaseOk: boolean; releases: Release[]; statistics?: { trackFileCount: number; totalTrackCount: number } };
-type Command = { key: string; ms: number; start?: () => void; done: () => void; state: 'queued' | 'started' };
+type Command = { id: number; name: string; key: number | string; ms: number; start?: () => void; done: () => void; status: 'queued' | 'started' | 'completed' };
 
 const groupOf = ({ name, group = `rg-${name}` }: Sent) => group;
 const artistOf = ({ name, artist = `ar-${name}` }: Sent) => artist;
 
+type Options = { refused?: string; unreadable?: string; neverLoad?: string[]; inLibrary?: string[]; busyMs?: number; refreshing?: boolean };
+
 /**
- * A Lidarr that runs three commands at a time, in order. An add queues its artist's refresh, 5 s, which loads the releases
- * of the albums there when it started; one that is queued or running swallows the next. A search takes 4 minutes.
+ * A Lidarr that runs three commands at a time, in order. An add queues its artist's refresh, 10 s: halfway it loads the releases of
+ * the albums there when it started, and at its end it saves those albums as they were. One queued or running swallows the next.
+ * A search takes 4 minutes. busyMs: three searches of that length were running before the job; refreshing: with an artist's refresh behind them.
  */
-function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: string; neverLoad?: string[] } = {}) {
+function fakeLidarr(sent: Sent[], options: Options = {}) {
     const albums = new Map<string, Album>();
     const synced = new Set<string>();
     const commands: Command[] = [];
@@ -35,23 +38,25 @@ function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: stri
     const releasesOf = (foreignAlbumId: string): Release[] => ['rel-first', ...sentFor(foreignAlbumId).flatMap(({ release }) => release ?? [])]
         .map((foreignReleaseId, i) => ({ id: i + 1, foreignReleaseId, title: i === 0 ? 'Single' : `Single (${foreignReleaseId})`, monitored: i === 0 }));
 
+    const withStatus = (wanted: Command['status']) => commands.filter(({ status }) => status === wanted);
     const run = () => {
-        for (const command of commands.filter(({ state }) => state === 'queued').slice(0, 3 - commands.filter(({ state }) => state === 'started').length)) {
-            command.state = 'started';
+        for (const command of withStatus('queued').slice(0, 3 - withStatus('started').length)) {
+            command.status = 'started';
             command.start?.();
             setTimeout(() => {
                 command.done();
-                commands.splice(commands.indexOf(command), 1);
+                command.status = 'completed';
                 run();
             }, command.ms);
         }
     };
-    const push = (command: Omit<Command, 'state'>) => {
-        if (!commands.some(({ key }) => key === command.key))
-            commands.push({ ...command, state: 'queued' });
+    const push = (command: Omit<Command, 'id' | 'status'>) => {
+        if (![...withStatus('queued'), ...withStatus('started')].some(({ name, key }) => name === command.name && key === command.key))
+            commands.push({ ...command, id: commands.length + 1, status: 'queued' });
 
         run();
     };
+    const search = (key: number | string, ms: number) => push({ name: 'AlbumSearch', key, ms, done: () => { /* nothing found */ } });
     const load = (album: Album) => {
         if (options.neverLoad?.includes(album.title))
             return;
@@ -59,26 +64,45 @@ function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: stri
         album.releases = releasesOf(album.foreignAlbumId);
         album.statistics = { trackFileCount: 0, totalTrackCount: 1 };
     };
-    const refresh = (album: Album) => {
-        if (synced.has(album.artist)) {
-            push({ key: `refresh album ${album.id}`, ms: 5 * SECOND, done: () => load(album) });
-
-            return;
-        }
-
-        let listed: Album[] = [];
+    const refresh = (added: Album) => {
+        const whole = !synced.has(added.artist);
+        let before: Album[] = [];
         push({
-            key: `refresh artist ${album.artist}`,
-            ms: 5 * SECOND,
-            start: () => { listed = [...albums.values()].filter(({ artist }) => artist === album.artist) },
+            name: whole ? 'RefreshArtist' : 'RefreshAlbum',
+            key: whole ? added.artist : added.id,
+            ms: 10 * SECOND,
+            start: () => {
+                before = structuredClone([...albums.values()].filter(({ id, artist }) => (whole ? artist === added.artist : id === added.id)));
+                setTimeout(() => { before.forEach(({ foreignAlbumId }) => load(albums.get(foreignAlbumId)!)) }, 5 * SECOND);
+            },
             done: () => {
-                listed.forEach(load);
-                synced.add(album.artist);
+                before.forEach(({ foreignAlbumId, monitored, anyReleaseOk }) => Object.assign(albums.get(foreignAlbumId)!, { monitored, anyReleaseOk }));
+                synced.add(added.artist);
             }
         });
     };
+    const add = (foreignAlbumId: string, title: string, artist: string, monitored: boolean) => {
+        const album: Album = { id: albums.size + 1, foreignAlbumId, title, artist, monitored, anyReleaseOk: true, releases: [] };
+        albums.set(foreignAlbumId, album);
+
+        return album;
+    };
+
+    // In the library, and not monitored: as Lidarr takes in the rest of a discography
+    for (const item of sent.filter(({ name }) => options.inLibrary?.includes(name)))
+        load(add(groupOf(item), item.name, artistOf(item), false));
+
+    if (options.busyMs)
+        ['x', 'y', 'z'].forEach(key => { search(key, options.busyMs!) });
+
+    if (options.refreshing)
+        push({ name: 'RefreshArtist', key: 'other', ms: 10 * SECOND, done: () => { /* another artist's */ } });
 
     (axios.get as unknown as Mock).mockImplementation(async (url: string) => {
+        // As Lidarr answers it: the whole library's refresh names no artist, and commands that ended stay listed for a while
+        if (url.endsWith('/api/v1/command'))
+            return { data: [{ id: 0, name: 'RefreshArtist', status: 'started', body: { artistIds: [] } }, ...commands.map(({ id, name, status }) => ({ id, name, status, body: name === 'RefreshArtist' ? { artistIds: [id] } : {} }))] };
+
         const lookup = /lidarr:(.+)$/.exec(url)?.[1];
         if (!lookup) {
             const album = albums.get(new URL(url).searchParams.get('foreignAlbumId') ?? '');
@@ -101,7 +125,7 @@ function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: stri
         if (url.endsWith('/command')) {
             const album = [...albums.values()].find(({ id }) => id === body.albumIds[0]);
             searches.push({ album: album?.title ?? '', selected: album?.releases.find(({ monitored }) => monitored)?.foreignReleaseId, anyReleaseOk: !!album?.anyReleaseOk });
-            push({ key: `search ${album?.id}`, ms: 4 * MINUTE, done: () => { /* nothing found */ } });
+            search(album?.id ?? 0, 4 * MINUTE);
 
             return { data: {} };
         }
@@ -110,8 +134,7 @@ function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: stri
         if (body.title === options.refused || albums.has(body.foreignAlbumId))
             throw Object.assign(new Error('Request failed with status code 400'), { isAxiosError: true, response: { status: 400, data: refusal } });
 
-        const album: Album = { id: albums.size + 1, foreignAlbumId: body.foreignAlbumId, title: body.title, artist: body.artist.foreignArtistId, monitored: body.monitored, anyReleaseOk: true, releases: [] };
-        albums.set(album.foreignAlbumId, album);
+        const album = add(body.foreignAlbumId, body.title, body.artist.foreignArtistId, body.monitored);
         refresh(album);
 
         return { data: album };
@@ -139,7 +162,7 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
         const ended = syncLidarr().finally(() => { state.done = true });
         // In steps: one long jump can pass while the run reads a file, before it sets its next timer
         while (!state.done)
-            await vi.advanceTimersByTimeAsync(SECOND);
+            await vi.advanceTimersByTimeAsync(3 * SECOND);
 
         await ended;
 
@@ -206,16 +229,59 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
         expect(logged().map(({ album_name, status }) => ({ album_name, status }))).toEqual([{ album_name: 'A', status: 'error' }, { album_name: 'B', status: 'success' }]);
     });
 
-    it('gives up once for all the albums that never load, and searches those another release will do for', async () => {
-        const sent = [{ name: 'A', release: 'rel-A' }, { name: 'B', release: 'rel-B' }, { name: 'C', release: 'rel-C', required: true }, { name: 'D', release: 'rel-D' }];
-        const { searches } = fakeLidarr(sent, { neverLoad: ['A', 'B', 'C'] });
+    it('searches an album that never loads when another release will do, and does not wait for it', async () => {
+        const sent = [{ name: 'A', release: 'rel-A' }, { name: 'B', release: 'rel-B', required: true }, { name: 'C', release: 'rel-C' }];
+        const { searches } = fakeLidarr(sent, { neverLoad: ['A', 'B'] });
 
         const took = await sync(sent);
 
-        expect(searches).toEqual([{ album: 'A', selected: undefined, anyReleaseOk: true }, { album: 'B', selected: undefined, anyReleaseOk: true }, { album: 'D', selected: 'rel-D', anyReleaseOk: false }]);
-        expect(logged().find(({ album_name }) => album_name === 'C')).toMatchObject({ status: 'error', error: expect.stringContaining("had not loaded the album's releases yet; not searched") });
-        expect(took).toBeGreaterThan(90 * SECOND);
-        expect(took).toBeLessThan(3 * MINUTE);
+        expect(searches).toEqual([{ album: 'A', selected: undefined, anyReleaseOk: true }, { album: 'C', selected: 'rel-C', anyReleaseOk: false }]);
+        expect(logged().find(({ album_name }) => album_name === 'B')).toMatchObject({ status: 'error', error: expect.stringContaining("had not loaded the album's releases yet; not searched") });
+        expect(took).toBeLessThan(MINUTE);
+    });
+
+    it('waits while searches from before the run hold the refreshes up', async () => {
+        const names = ['A', 'B', 'C', 'D', 'E'];
+        const sent = names.map(name => ({ name, release: `rel-${name}`, required: name === 'E' }));
+        const { searches } = fakeLidarr(sent, { busyMs: 20 * MINUTE });
+
+        await sync(sent);
+
+        expect(searches.map(({ album, selected }) => ({ album, selected }))).toEqual(['E', 'A', 'B', 'C', 'D'].map(name => ({ album: name, selected: `rel-${name}` })));
+        expect(logged().every(({ status }) => status === 'success')).toBe(true);
+    });
+
+    it('gives up after an hour when Lidarr never starts the refreshes, once for the whole run', async () => {
+        const sent = [{ name: 'A', artist: 'ar', release: 'rel-A' }, { name: 'B', artist: 'ar', release: 'rel-B' }, { name: 'C', release: 'rel-C', required: true }];
+        const { searches } = fakeLidarr(sent, { busyMs: 24 * 60 * MINUTE });
+
+        const took = await sync(sent);
+
+        expect(searches.map(({ album }) => album)).toEqual(['A', 'B']);
+        expect(logged().find(({ album_name }) => album_name === 'C')).toMatchObject({ status: 'error' });
+        expect(took).toBeGreaterThan(60 * MINUTE);
+        expect(took).toBeLessThan(62 * MINUTE);
+    });
+
+    it('does not wait for refreshes when Lidarr had every album', async () => {
+        const sent = [{ name: 'Had', artist: 'ar', release: 'rel-had' }];
+        const { searches } = fakeLidarr(sent, { inLibrary: ['Had'], busyMs: 20 * MINUTE, refreshing: true });
+
+        const took = await sync(sent);
+
+        expect(searches).toEqual([{ album: 'Had', selected: 'rel-had', anyReleaseOk: false }]);
+        expect(took).toBeLessThan(MINUTE);
+    });
+
+    // The refresh a new album starts saves the artist's other albums as they were when it began
+    it('leaves an album Lidarr had monitored and pinned when a new one of its artist is sent with it', async () => {
+        const sent = [{ name: 'Had', artist: 'ar', release: 'rel-had' }, { name: 'New', artist: 'ar', release: 'rel-new' }];
+        const { albums } = fakeLidarr(sent, { inLibrary: ['Had'] });
+
+        await sync(sent);
+        await vi.advanceTimersByTimeAsync(MINUTE);
+
+        expect([...albums.values()].map(({ title, monitored, anyReleaseOk }) => ({ title, monitored, anyReleaseOk }))).toEqual([{ title: 'Had', monitored: true, anyReleaseOk: false }, { title: 'New', monitored: true, anyReleaseOk: false }]);
     });
 
     // The original is first on the list; searched first, its download would no longer fit the remix's pin

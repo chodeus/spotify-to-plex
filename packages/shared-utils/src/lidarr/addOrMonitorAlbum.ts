@@ -7,10 +7,11 @@ import { LIDARR_TIMEOUT_MS } from './utils/lidarrTimeout';
 import { withRetry } from './utils/withRetry';
 import { getLidarrAlbum } from './getLidarrAlbum';
 import { monitorAndSearchAlbum, RELEASE_NOT_LISTED_MESSAGE } from './monitorAndSearchAlbum';
+import { waitForRefreshes } from './waitForRefreshes';
 import { getReleaseStatus, getReleasesWithoutStatus } from '../musicbrainz/getReleasesWithoutStatus';
 
-const RELEASE_WAIT_MS = 90_000;
-const RELEASE_POLL_MS = 3000;
+// The page waits for the answer
+const REFRESH_WAIT_MS = 90_000;
 
 export type LidarrAddSettings = {
     url: string;
@@ -40,19 +41,20 @@ type AddResult = { result: 'added' | 'existing' } | { result: 'failed'; message:
 export const NO_RELEASES_MESSAGE = "Lidarr's metadata has no releases for this album yet";
 export const NO_RELEASE_STATUS_MESSAGE = "MusicBrainz's releases of this album have no status, which Lidarr's metadata skips - set it (usually Official) on each release";
 
-/** Send one album: the three steps below, in order. */
+/** Send one album: add it, wait for Lidarr's refresh of it, then pin and search. */
 export async function addOrMonitorAlbum(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string): Promise<AddOrMonitorOutcome> {
     const added = await addToLidarr(lidarrAlbum, found, settings, apiKey);
     if (!added.ok)
         return added;
 
-    await waitForReleases([lidarrAlbum], settings, apiKey);
+    if (!lidarrAlbum.id)
+        await waitForRefreshes(settings.url, apiKey, Date.now() + REFRESH_WAIT_MS);
 
     return pinAndSearch(lidarrAlbum, found, settings, apiKey, added.result);
 }
 
 /**
- * Add the album to Lidarr, or take the one it already has. Only an ok outcome goes on to waitForReleases and pinAndSearch.
+ * Add the album to Lidarr, or take the one it already has. Only an ok outcome goes on to waitForRefreshes and pinAndSearch.
  * artistAlbums: every release group of this artist being sent, which a new artist's add keeps monitored.
  */
 export async function addToLidarr(lidarrAlbum: LidarrLookupResult, found: FoundRelease, settings: LidarrAddSettings, apiKey: string, artistAlbums: string[] = []): Promise<AddOrMonitorOutcome> {
@@ -132,30 +134,6 @@ async function addAlbum(lidarrAlbum: LidarrLookupResult, settings: LidarrAddSett
             return { result: 'existing' };
 
         return { result: 'failed', message: lidarrErrorMessage(error) };
-    }
-}
-
-/**
- * Wait until Lidarr has loaded the releases of the albums just added; gives up once none has loaded for RELEASE_WAIT_MS.
- * Fresh albums, "already added" ones the lookup missed included, get releases only after Lidarr's post-add refresh.
- */
-export async function waitForReleases(lidarrAlbums: LidarrLookupResult[], settings: LidarrAddSettings, apiKey: string) {
-    const waiting = new Set(lidarrAlbums.filter(({ id }) => !id).map(({ foreignAlbumId }) => foreignAlbumId));
-    let deadline = Date.now() + RELEASE_WAIT_MS;
-
-    while (waiting.size > 0) {
-        for (const foreignAlbumId of waiting) {
-            // A failed read is monitorAndSearchAlbum's to report
-            const album = await getLidarrAlbum(foreignAlbumId, settings.url, apiKey).catch(() => null);
-            if (album?.releases?.length && album.statistics) {
-                waiting.delete(foreignAlbumId);
-                deadline = Date.now() + RELEASE_WAIT_MS;
-            } else if (Date.now() >= deadline)
-                return;
-        }
-
-        if (waiting.size > 0)
-            await new Promise(resolve => { setTimeout(resolve, RELEASE_POLL_MS) });
     }
 }
 

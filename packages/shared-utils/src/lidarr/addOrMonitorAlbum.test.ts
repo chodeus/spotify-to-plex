@@ -29,15 +29,26 @@ const searches = () => postMock.mock.calls.filter(([, body]) => body?.name === '
 
 type FakeAlbum = { id: number; foreignAlbumId: string; title: string; monitored: boolean; artistId: number; anyReleaseOk: boolean; releases: { id: number; foreignReleaseId: string; title: string; monitored: boolean }[]; statistics?: { trackFileCount: number; totalTrackCount: number } };
 
+type FakeOptions = { firstAddTimesOutAfterSaving?: boolean; releasesNeverLoad?: boolean; putFails?: boolean; refreshMs?: number; commandsUnreadable?: boolean };
+
 /**
- * A Lidarr whose add saves the album without releases, which the refresh it queues loads 6 s later.
- * Each AlbumSearch records whether Spotify's release was pinned at that moment.
+ * A Lidarr whose add saves the album without releases and queues a refresh. That loads them after 6 s, and at its end
+ * saves the album as it was before. Each AlbumSearch records whether Spotify's release was pinned at that moment.
  */
-function fakeLidarr(options: { firstAddTimesOutAfterSaving?: boolean; releasesNeverLoad?: boolean; putFails?: boolean } = {}) {
+function fakeLidarr(options: FakeOptions = {}) {
+    let refresh = 'queued';
     const state: { album: FakeAlbum | null; searches: { pinned: boolean }[]; addAttempts: number } = { album: null, searches: [], addAttempts: 0 };
     const pinned = () => state.album?.anyReleaseOk === false && state.album.releases.find(r => r.foreignReleaseId === 'rel-spotify')?.monitored === true;
 
-    getMock.mockImplementation(async () => ({ data: state.album ? [structuredClone(state.album)] : [] }));
+    getMock.mockImplementation(async (url: string) => {
+        if (!url.endsWith('/api/v1/command'))
+            return { data: state.album ? [structuredClone(state.album)] : [] };
+
+        if (options.commandsUnreadable)
+            throw new Error('Request failed with status code 500');
+
+        return { data: [{ id: 3, name: 'RefreshArtist', status: refresh, body: { artistIds: [1] } }] };
+    });
     putMock.mockImplementation(async (_url: string, body: FakeAlbum) => {
         if (options.putFails)
             throw Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: [{ errorMessage: 'Invalid album' }] } });
@@ -65,6 +76,10 @@ function fakeLidarr(options: { firstAddTimesOutAfterSaving?: boolean; releasesNe
             state.album!.releases = releases.map(r => ({ ...r }));
             state.album!.statistics = { trackFileCount: 0, totalTrackCount: 10 };
         }, 6000);
+        setTimeout(() => {
+            refresh = 'completed';
+            Object.assign(state.album!, { monitored: body.monitored, anyReleaseOk: true });
+        }, options.refreshMs ?? 20_000);
 
         if (options.firstAddTimesOutAfterSaving && state.addAttempts === 1)
             throw Object.assign(new Error('timeout of 30000ms exceeded'), { isAxiosError: true, code: 'ECONNABORTED' });
@@ -329,76 +344,6 @@ describe('addOrMonitorAlbum', () => {
         });
     });
 
-    describe("a new album's releases, which Lidarr loads after the add", () => {
-        const notLoaded = { data: [{ id: 7, foreignAlbumId: 'rg-1', title: 'Hooked', monitored: true, artistId: 1, anyReleaseOk: true, releases: [] }] };
-
-        beforeEach(() => { vi.useFakeTimers() });
-        afterEach(() => { vi.useRealTimers() });
-
-        // Releases arrive before the tracks; until the tracks do, Lidarr sends no statistics to tell an empty album by
-        it('are waited for, with their tracks, then the release is pinned and searched once', async () => {
-            const loaded = await getMock();
-            const releasesOnly = { data: [{ ...notLoaded.data[0], releases }] };
-            getMock.mockReset();
-            getMock.mockResolvedValueOnce(notLoaded).mockResolvedValueOnce(releasesOnly)
-                .mockResolvedValueOnce(releasesOnly)
-                .mockResolvedValue(loaded);
-
-            const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
-            await vi.advanceTimersByTimeAsync(10_000);
-            const outcome = await pending;
-
-            expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false });
-            expect(searches()).toHaveLength(1);
-            expect(outcome.message).toBe("Album already monitored, the wanted release selected, search triggered");
-        });
-
-        it('that never load still get a search, and the message says nothing was selected', async () => {
-            getMock.mockResolvedValue(notLoaded);
-
-            const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
-            await vi.advanceTimersByTimeAsync(120_000);
-            const outcome = await pending;
-
-            expect(putMock).not.toHaveBeenCalled();
-            expect(searches()).toHaveLength(1);
-            expect(outcome.message).toContain("Lidarr had not loaded the album's releases yet, so none was selected");
-        });
-
-        it('that never load leave a release no other will do for unsearched, and say why', async () => {
-            getMock.mockResolvedValue(notLoaded);
-
-            const pending = addOrMonitorAlbum(lookup, { ...spotify, releaseRequired: true }, settings, 'key');
-            await vi.advanceTimersByTimeAsync(120_000);
-
-            expect(await pending).toEqual({ result: 'added', ok: false, message: "The wanted release is a different recording, and Lidarr had not loaded the album's releases yet; not searched" });
-            expect(searches()).toHaveLength(0);
-        });
-
-        // The wait gives up at 90 s; the read after it decides the pin, so the message follows that read
-        it('that load just after the wait gives up are still pinned, and the message says so', async () => {
-            const loaded = await getMock();
-            const start = Date.now();
-            let readsAtDeadline = 0;
-            getMock.mockReset();
-            getMock.mockImplementation(async () => {
-                if (Date.now() - start < 90_000)
-                    return notLoaded;
-
-                readsAtDeadline++;
-
-                return readsAtDeadline === 1 ? notLoaded : loaded;
-            });
-
-            const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
-            await vi.advanceTimersByTimeAsync(120_000);
-            const outcome = await pending;
-
-            expect(putMock.mock.calls[0]?.[1]).toMatchObject({ anyReleaseOk: false });
-            expect(outcome.message).toBe("Album already monitored, the wanted release selected, search triggered");
-        });
-    });
-
     it("reports Lidarr's reason for refusing the add, and searches nothing", async () => {
         rejectAdd(400, [{ errorMessage: 'Root folder path does not exist' }]);
 
@@ -418,13 +363,42 @@ describe('addOrMonitorAlbum', () => {
             return pending;
         }
 
-        it('pins, then searches once, after a clean add', async () => {
+        it("pins once Lidarr's refresh has ended, then searches once, after a clean add", async () => {
             const lidarr = fakeLidarr();
 
             const outcome = await settle(addOrMonitorAlbum(lookup, spotify, settings, 'key'));
 
-            expect(outcome).toMatchObject({ result: 'added', ok: true });
+            expect(outcome).toEqual({ result: 'added', ok: true, message: 'Album already monitored, the wanted release selected, search triggered' });
             expect(lidarr.searches).toEqual([{ pinned: true }]);
+            // Pinned before it ended, the refresh would have undone it
+            expect(lidarr.album?.anyReleaseOk).toBe(false);
+        });
+
+        // The page waits for this answer: the read after the wait decides the pin, and the message follows that read
+        it.each([
+            ['the refresh has not ended', { refreshMs: 600_000 }, 'the wanted release selected'],
+            ["Lidarr's commands cannot be read", { commandsUnreadable: true }, 'the wanted release selected'],
+            ['the releases never load', { refreshMs: 600_000, releasesNeverLoad: true }, "Lidarr had not loaded the album's releases yet, so none was selected"]
+        ])('stops waiting at 90 s and searches when %s', async (_case, options, said) => {
+            const lidarr = fakeLidarr(options);
+
+            const pending = addOrMonitorAlbum(lookup, spotify, settings, 'key');
+            await vi.advanceTimersByTimeAsync(85_000);
+            expect(lidarr.searches).toHaveLength(0);
+
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect(lidarr.searches).toHaveLength(1);
+            const { message } = await pending;
+            expect(message).toContain(said);
+        });
+
+        it('does not wait for a refresh when the album was in Lidarr before', async () => {
+            const lidarr = fakeLidarr();
+            await addToLidarr(lookup, spotify, settings, 'key');
+
+            await addOrMonitorAlbum({ ...lookup, id: 7 }, spotify, settings, 'key');
+
+            expect(lidarr.searches).toHaveLength(1);
         });
 
         it('pins a release no other will do for with pinning off, then searches once', async () => {
