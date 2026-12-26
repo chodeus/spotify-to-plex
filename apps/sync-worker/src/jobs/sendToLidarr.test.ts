@@ -19,6 +19,9 @@ type Release = { id: number; foreignReleaseId: string; title: string; monitored:
 type Album = { id: number; foreignAlbumId: string; title: string; artist: string; monitored: boolean; anyReleaseOk: boolean; releases: Release[]; statistics?: { trackFileCount: number; totalTrackCount: number } };
 type Command = { key: string; ms: number; start?: () => void; done: () => void; state: 'queued' | 'started' };
 
+const groupOf = ({ name, group = `rg-${name}` }: Sent) => group;
+const artistOf = ({ name, artist = `ar-${name}` }: Sent) => artist;
+
 /**
  * A Lidarr that runs three commands at a time, in order. An add queues its artist's refresh, 5 s, which loads the releases
  * of the albums there when it started; one that is queued or running swallows the next. A search takes 4 minutes.
@@ -28,7 +31,6 @@ function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: stri
     const synced = new Set<string>();
     const commands: Command[] = [];
     const searches: { album: string; selected?: string; anyReleaseOk: boolean }[] = [];
-    const groupOf = ({ name, group }: Sent) => group ?? `rg-${name}`;
     const sentFor = (foreignAlbumId: string) => sent.filter(item => groupOf(item) === foreignAlbumId);
     const releasesOf = (foreignAlbumId: string): Release[] => ['rel-first', ...sentFor(foreignAlbumId).flatMap(({ release }) => release ?? [])]
         .map((foreignReleaseId, i) => ({ id: i + 1, foreignReleaseId, title: i === 0 ? 'Single' : `Single (${foreignReleaseId})`, monitored: i === 0 }));
@@ -84,7 +86,9 @@ function fakeLidarr(sent: Sent[], options: { refused?: string; unreadable?: stri
             return { data: album ? [structuredClone(album)] : [] };
         }
 
-        const [{ name, artist = `ar-${name}` } = { name: '' }] = sentFor(lookup);
+        const [item = { name: '' }] = sentFor(lookup);
+        const { name } = item;
+        const artist = artistOf(item);
 
         return { data: [{ id: albums.get(lookup)?.id ?? 0, foreignAlbumId: lookup, title: name, releases: name === options.unreadable ? null : releasesOf(lookup), artist: { foreignArtistId: artist, artistName: artist } }] };
     });
@@ -126,8 +130,8 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
     async function sync(sent: Sent[]) {
         const ids = sent.map((_, i) => `${i}aawyAB9vmqN3uQ7FjRGT`);
         writeFileSync(join(dir, 'missing_albums_lidarr.json'), JSON.stringify(sent.map(({ name }, i) => ({ artist_name: 'Artist', album_name: name, spotify_album_id: ids[i] }))));
-        writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify(sent.map(({ name, group, artist, release, required }, i) => (
-            { spotify_album_id: ids[i], musicbrainz_release_group_id: group ?? `rg-${name}`, musicbrainz_artist_id: artist ?? `ar-${name}`, musicbrainz_release_id: release ?? null, musicbrainz_release_required: !!required, cached_at: Date.now() }
+        writeFileSync(join(dir, 'album_musicbrainz_links.json'), JSON.stringify(sent.map((item, i) => (
+            { spotify_album_id: ids[i], musicbrainz_release_group_id: groupOf(item), musicbrainz_artist_id: artistOf(item), musicbrainz_release_id: item.release ?? null, musicbrainz_release_required: !!item.required, cached_at: Date.now() }
         ))));
 
         const start = Date.now();
