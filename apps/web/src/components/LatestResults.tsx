@@ -42,7 +42,7 @@ export default function LatestResults() {
                                 <Box sx={{ pt: '3px', lineHeight: 0 }}>{source !== 'plex' && <SourceLogo source={source} size={18} />}</Box>
                                 <Box sx={{ flex: 1, minWidth: 0 }}>
                                     <Typography noWrap sx={{ fontSize: 16 }}>{item.title}</Typography>
-                                    {!!note && <Box sx={{ color: STATUS_COLORS[kind], fontSize: 14 }}>{note}</Box>}
+                                    {!!note && <Box sx={{ color: kind === 'ok' ? 'text.secondary' : STATUS_COLORS[kind], fontSize: 14 }}>{note}</Box>}
                                 </Box>
                                 <Box sx={{ pt: '2px', color: 'text.secondary', fontSize: 14, whiteSpace: 'nowrap' }}>{when}</Box>
                             </Box>

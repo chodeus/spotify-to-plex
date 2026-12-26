@@ -2,6 +2,7 @@ import SettingsLayout from "@/components/layouts/SettingsLayout";
 import TrackAnalyzer from "@/components/TrackAnalyzer";
 import { ANALYZER_TRACK_ID_KEY, trackToAnalyze } from "@/helpers/analyzerHandoff";
 import { errorBoundary } from "@/helpers/errors/errorBoundary";
+import { guideUrl } from "@/helpers/guideUrl";
 import type { GetSpotifyTrackByIdResponse } from "@/pages/api/spotify/tracks/[id]";
 import { spotifyTrackIdInText } from "@spotify-to-plex/shared-utils/spotify/spotifyLink";
 import { Alert, AlertTitle, Box, Button, CircularProgress, Divider, Link as MuiLink, TextField, Typography } from "@mui/material";
@@ -9,7 +10,6 @@ import axios from "axios";
 import type { NextPage } from "next";
 import { type ChangeEvent, type ComponentProps, type SubmitEvent, useCallback, useEffect, useState } from "react";
 
-const README = 'https://github.com/chodeus/spotify-to-plex/blob/main/docs/installation.md';
 const PLACES = { plex: 'Plex', tidal: 'Tidal', slskd: 'SLSKD' };
 type Place = keyof typeof PLACES;
 const PLACE_IDS = Object.keys(PLACES) as Place[];
@@ -76,7 +76,7 @@ const TestPage: NextPage = () => {
             {missing.map(place => (
                 <Alert key={place} severity="info" sx={{ mt: 2 }}>
                     <AlertTitle>{PLACES[place]} is not set up</AlertTitle>
-                    Add your {PLACES[place]} credentials to test there. <MuiLink href={README} target="_blank" rel="noreferrer">
+                    Add your {PLACES[place]} credentials to test there. <MuiLink href={guideUrl('installation')} target="_blank" rel="noreferrer">
                         The installation guide on GitHub shows how.
                     </MuiLink>
                 </Alert>

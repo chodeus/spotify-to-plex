@@ -4,10 +4,10 @@ import type { LidarrSyncLog } from '@spotify-to-plex/shared-types/lidarr/LidarrS
 import type { SlskdSyncLog } from '@spotify-to-plex/shared-types/slskd/SlskdSyncLog';
 import { harmonyImportUrl } from '@spotify-to-plex/shared-utils/musicbrainz/importLinks';
 import type { CardStatus } from './playlistCard';
-import { firstTracksOnly, partStatus } from './syncParts';
+import { partStatus, syncNote } from './syncParts';
 import { STEP_NAMES } from '@spotify-to-plex/shared-utils/sync/syncProblem';
 
-/** One line of a log: its result in a word, and why when it is no success. */
+/** One line of a log: its result in a word, and what there is to say about it. */
 export type LogRowData = { id: string; title: string; kind: CardStatus['kind']; word: string; start?: number; end?: number; note?: string; harmony?: string };
 
 const WORDS: Record<CardStatus['kind'], string> = { ok: 'Success', error: 'Error', warning: 'Did not finish', running: 'Running', off: 'Never run' };
@@ -31,7 +31,8 @@ export function partRow(type: SyncType, part: SyncPart, now: Date): LogRowData {
 }
 
 /** The last sync of one playlist, album or account. */
-export function itemRow({ id, title, start, end, error, first_tracks }: SyncLog, running: boolean): LogRowData {
+export function itemRow(log: SyncLog, running: boolean): LogRowData {
+    const { id, title, start, end, error, first_tracks } = log;
     const row = { id, title, start, end };
     if (error)
         return { ...row, kind: 'error', word: WORDS.error, note: error };
@@ -43,9 +44,9 @@ export function itemRow({ id, title, start, end, error, first_tracks }: SyncLog,
     }
 
     if (first_tracks)
-        return { ...row, kind: 'warning', word: `First ${first_tracks}`, note: firstTracksOnly(first_tracks) };
+        return { ...row, kind: 'warning', word: `First ${first_tracks}`, note: syncNote(log) };
 
-    return { ...row, kind: 'ok', word: WORDS.ok };
+    return { ...row, kind: 'ok', word: WORDS.ok, note: syncNote(log) };
 }
 
 const RESULTS: Record<SlskdSyncLog['status'], Pick<LogRowData, 'kind' | 'word'>> = {

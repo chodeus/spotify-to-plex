@@ -2,6 +2,7 @@ import MatchFilterSets from "@/components/MusicSearchConfig/MatchFilterSets";
 import MatchingTools from "@/components/MusicSearchConfig/MatchingTools";
 import ProcessingStep from "@/components/MusicSearchConfig/ProcessingStep";
 import SettingsLayout from "@/components/layouts/SettingsLayout";
+import { guideUrl } from "@/helpers/guideUrl";
 import { Box, Divider, Link as MuiLink, Typography } from "@mui/material";
 import type { NextPage } from "next";
 import Link from "next/link";
@@ -22,13 +23,21 @@ const PAGES = [
     { title: 'Test a song', path: 'test', about: 'Shows what one song matches with your settings.' }
 ];
 
+const ABOUT = (
+    <>
+        A song often has a different name in Plex. These settings decide when two names are the same song. <MuiLink href={guideUrl('matching#fine-tune')} target="_blank" rel="noreferrer">
+            Which one to change, and when
+        </MuiLink>
+    </>
+);
+
 const MatchingPage: NextPage = () => {
     // A new key reads the match filters again
     const [replaced, setReplaced] = useState(0);
     const onReplaced = useCallback(() => setReplaced(times => times + 1), []);
 
     return (
-        <SettingsLayout page="Matching" about="A song often has a different name in Plex. These settings decide when two names are the same song.">
+        <SettingsLayout page="Matching" about={ABOUT}>
             <Box component="ol" sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: 1.25, m: 0, p: 0, listStyle: 'none' }}>
                 {STEPS.map(([title, description], index) => <ProcessingStep key={title} step={index + 1} title={title} description={description} />)}
             </Box>

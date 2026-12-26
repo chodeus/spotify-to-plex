@@ -51,6 +51,23 @@ Going back to v1.0.107 or earlier? Click **Use Standard** first. Those versions 
 
 A wrong match is easy to miss, while a missing song can be downloaded and is matched once its file arrives. That is why Strict prefers the miss. It downloads nothing by itself: turn on the automatic sync of [Lidarr](integrations/lidarr) or [SLSKD](integrations/slskd) for that.
 
+### Fine-tune
+
+The defaults fit most libraries. When songs are missing, open the playlist, click **View missing songs**, then **See why** beside one or two of them:
+
+| What you see | What to do |
+|---|---|
+| The song is not in Plex | No setting finds it. [Lidarr](integrations/lidarr) or [SLSKD](integrations/slskd) can download it |
+| Plex has it, and it is only this song | Pick it with **Match in Plex**. Every later sync uses your pick |
+| Strict refuses several songs because of the same words, such as `(Club Mix)`, and you accept that version | Add the words without the brackets, `club mix`, to `filterOutWords` under **Text processing** |
+| Strict refuses the right songs because of their length | Lower `duration:similarity>=0.65` in the **Match filters**. Every sync then searches for those songs again |
+| A playlist holds remixes or live versions you did not ask for | Click **Use Strict** |
+
+Then click **Search again** on the playlist's page to see what changed.
+
+- **Text processing:** never add words such as `live`, `mix` or `remix`. Strict could then no longer tell those versions apart, and `live` is also cut out of `Alive`.
+- **Search approaches:** keep all five. With fewer, a search is faster and can find less. **Fast** uses only the first one.
+
 ---
 
 ## Analyzing Unmatched Tracks

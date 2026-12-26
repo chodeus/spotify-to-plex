@@ -108,8 +108,6 @@ async function runPlaylists(force: boolean) {
                 }
 
                 console.log(`---- Syncing ${data.title} ----`)
-                // Saved with the entry's outcome below
-                itemLog.first_tracks = external?.first_tracks
                 // A blank saved title would leave the playlist or collection with no readable name in Plex
                 const plexTitle = title?.trim() ? title : data.title
 
@@ -164,12 +162,13 @@ async function runPlaylists(force: boolean) {
                 if (plexTarget !== 'playlist')
                     await putPlexCollection(await plexSettingsForUser(), id, items.map(({ key }) => key), plexTitle, data.image)
 
-                syncState.record(id, await missingListsFor(missingTracks), external?.first_tracks)
+                const counts = { first_tracks: external?.first_tracks, songs: data.tracks.length, found: items.length }
+                syncState.record(id, await missingListsFor(missingTracks), counts)
 
                 /////////////////////////////
                 // Store logs
                 /////////////////////////////
-                logComplete(itemLog)
+                logComplete(itemLog, counts)
 
             } catch (e) {
                 const message = e instanceof Error ? e.message : 'Unknown error';

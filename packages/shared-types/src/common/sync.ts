@@ -1,12 +1,20 @@
 /* eslint-disable custom/no-export-only-files */
-export type SyncLog = {
+/** What a playlist's or album's last completed sync counted. An older version saved no songs or found. */
+export type SyncCounts = {
+    /** Set when the source listed only the playlist's first tracks, the only ones the sync works with: how many it listed. */
+    first_tracks?: number;
+    /** The songs read from its list; one listed twice counts twice. */
+    songs?: number;
+    /** Those of them that have a song in Plex. */
+    found?: number;
+};
+
+export type SyncLog = SyncCounts & {
     id: string;
     title: string;
     start: number;
     end?: number;
     error?: string;
-    /** Set when the source listed only the playlist's first tracks, the only ones the sync works with: how many it listed. */
-    first_tracks?: number;
 };
 
 export type SyncType = 'users' | 'albums' | 'playlists' | 'lidarr' | 'mqtt' | 'slskd';

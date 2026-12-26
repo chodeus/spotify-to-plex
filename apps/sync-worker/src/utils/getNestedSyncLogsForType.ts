@@ -1,4 +1,4 @@
-import { SyncLog, SyncType } from "@spotify-to-plex/shared-types/common/sync";
+import { SyncCounts, SyncLog, SyncType } from "@spotify-to-plex/shared-types/common/sync";
 import { getNestedSyncLogs } from "./getNestedSyncLogs";
 import { saveNestedSyncLogs } from "./saveNestedSyncLogs";
 
@@ -17,6 +17,8 @@ export function getNestedSyncLogsForType(syncType: SyncType) {
             itemLog.end = undefined;
             itemLog.error = undefined;
             itemLog.first_tracks = undefined;
+            itemLog.songs = undefined;
+            itemLog.found = undefined;
         } else {
             itemLog = { id, title, start: Date.now() };
             logs.push(itemLog);
@@ -33,7 +35,8 @@ export function getNestedSyncLogsForType(syncType: SyncType) {
         save();
     };
 
-    const logComplete = (item: SyncLog) => {
+    const logComplete = (item: SyncLog, counts?: SyncCounts) => {
+        Object.assign(item, counts);
         item.error = undefined;
         item.end = Date.now();
         save();

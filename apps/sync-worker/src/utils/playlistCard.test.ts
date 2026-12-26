@@ -1,6 +1,6 @@
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { expect, test } from 'vitest';
-import { cardOrigin, cardStatus, groupByLabel, groupNames, type LastSync, sourceCounts, sourceStatus } from '../../../web/src/helpers/playlistCard';
+import { cardOrigin, cardStatus, groupByLabel, groupNames, type LastSync, songsFound, sourceCounts, sourceStatus } from '../../../web/src/helpers/playlistCard';
 
 const item = (id: string, rest: Partial<SavedItem> = {}): SavedItem => ({ type: 'spotify-playlist', uri: `spotify:playlist:${id}`, id, title: id, image: '', ...rest });
 const NOW = new Date(2026, 11, 24, 10, 30);
@@ -39,6 +39,27 @@ test('a failed sync comes before what synced earlier, with the reason and the la
 test('a playlist cut short by its source says how many tracks synced', () => {
     const { kind, text } = status({ synced_at: at(2026, 11, 24, 3, 2), first_tracks: 299 });
     expect([kind, text]).toEqual(['warning', 'First 299 tracks synced']);
+});
+
+test('says how many songs the last sync found, never 100% while one is missing', () => {
+    expect(songsFound({ songs: 293, found: 277 })).toBe('277 of 293 songs found (94%)');
+    expect(songsFound({ songs: 1000, found: 999 })).toBe('999 of 1000 songs found (99%)');
+    // 29 / 50 * 100 is 57.99… in JavaScript
+    expect(songsFound({ songs: 50, found: 29 })).toBe('29 of 50 songs found (58%)');
+    expect(songsFound({ songs: 12, found: 0 })).toBe('0 of 12 songs found (0%)');
+    expect(songsFound({ songs: 106, found: 106 })).toBe('All 106 songs found');
+    expect(songsFound({ songs: 1, found: 1 })).toBe('Its one song was found');
+    // Synced by an older version, or a playlist without songs
+    expect(songsFound({ first_tracks: 300 })).toBeUndefined();
+    expect(songsFound({ songs: 0, found: 0 })).toBeUndefined();
+});
+
+test('a card tells the songs found of a completed sync, not beside a failure or with its sync off', () => {
+    const last = { synced_at: at(2026, 11, 24, 3, 2), songs: 293, found: 277 };
+    expect(status(last)).toEqual({ kind: 'ok', text: 'Synced today, 03:02', songs: '277 of 293 songs found (94%)' });
+    expect(status({ ...last, first_tracks: 293 })).toMatchObject({ kind: 'warning', songs: '277 of 293 songs found (94%)' });
+    expect(status({ ...last, error: 'Plex did not answer' }).songs).toBeUndefined();
+    expect(status(last, { sync: false }).songs).toBeUndefined();
 });
 
 test('without a sync to tell of, the card says why', () => {

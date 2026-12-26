@@ -39,18 +39,17 @@ test('an item counts as synced as soon as its own sync ends, while the job goes 
     expect(await lastSyncs()).toEqual({});
 
     vi.advanceTimersByTime(HOUR);
-    log.first_tracks = 299;
-    logComplete(log);
+    logComplete(log, { first_tracks: 299, songs: 299, found: 280 });
     putLog('b', 'B');
 
-    expect(await lastSyncs()).toEqual({ a: { synced_at: NOW.getTime() + HOUR, first_tracks: 299 } });
+    expect(await lastSyncs()).toEqual({ a: { synced_at: NOW.getTime() + HOUR, first_tracks: 299, songs: 299, found: 280 } });
 });
 
 test('while an item syncs again, and when that fails, its last good sync stands', async () => {
     const state = openSyncState(PLAYLISTS_STATE_FILE);
-    state.record('a', emptyMissingLists(), 299);
+    state.record('a', emptyMissingLists(), { first_tracks: 299, songs: 299, found: 280 });
     state.settle([{ id: 'a' }]);
-    const good = { synced_at: NOW.getTime(), first_tracks: 299 };
+    const good = { synced_at: NOW.getTime(), first_tracks: 299, songs: 299, found: 280 };
 
     vi.advanceTimersByTime(HOUR);
     const { putLog, logError } = getNestedSyncLogsForType('playlists');

@@ -1,11 +1,10 @@
+import { guideUrl } from "@/helpers/guideUrl";
 import type { useIntegration } from "@/hooks/useIntegration";
 import { Alert, AlertTitle, Box, Button, Divider } from "@mui/material";
 import type { ReactNode } from "react";
 import Choice from "./Choice";
 import SettingsLayout from "./layouts/SettingsLayout";
 import SettingsUnread from "./SettingsUnread";
-
-const GUIDES = 'https://github.com/chodeus/spotify-to-plex/blob/main/docs/integrations';
 
 type Props = {
     readonly page: 'Lidarr' | 'SLSKD'
@@ -46,7 +45,7 @@ export default function IntegrationForm({ page, sends, about, integration, onEna
         <SettingsLayout page={page} status={hasKey ? { kind: 'ok', text: 'API key found' } : undefined}>
             <Box component="form" onSubmit={onSave} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 2.75 }}>
                 {!hasKey &&
-                    <Alert severity="warning" action={<Button href={`${GUIDES}/${page.toLowerCase()}.md`} target="_blank" rel="noreferrer" color="inherit" size="small">Open GitHub</Button>}>
+                    <Alert severity="warning" action={<Button href={guideUrl(`integrations/${page.toLowerCase()}`)} target="_blank" rel="noreferrer" color="inherit" size="small">Open GitHub</Button>}>
                         <AlertTitle>The {page} API key is missing</AlertTitle>
                         Add {page.toUpperCase()}_API_KEY to the container, then restart it. Until then you cannot turn {page} on.
                     </Alert>

@@ -39,6 +39,8 @@ describe('the rows of the logs', () => {
         expect(itemRow(log(), false)).toEqual({ id: 'a', title: 'Drones', start: START, end: START + 4000, kind: 'ok', word: 'Success' });
         expect(itemRow(log({ error: 'Spotify did not return this playlist.' }), false)).toMatchObject({ kind: 'error', word: 'Error', note: 'Spotify did not return this playlist.' });
         expect(itemRow(log({ first_tracks: 300 }), false)).toMatchObject({ kind: 'warning', word: 'First 300', note: expect.stringContaining('First 300 tracks only.') });
+        expect(itemRow(log({ songs: 293, found: 277 }), false)).toMatchObject({ kind: 'ok', word: 'Success', note: '277 of 293 songs found (94%)' });
+        expect(itemRow(log({ first_tracks: 300, songs: 300, found: 300 }), false).note).toBe("First 300 tracks only. Apple's public page does not list the rest. All 300 songs found");
         expect(itemRow(log({ end: undefined }), true)).toMatchObject({ kind: 'running', word: 'Running' });
         expect(itemRow(log({ end: undefined }), false)).toMatchObject({ kind: 'warning', word: 'Did not finish' });
     });

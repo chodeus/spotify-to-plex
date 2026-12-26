@@ -74,6 +74,13 @@ describe('syncAlbums missing lists', () => {
         expect(readState().a2.missing.spotify).toEqual([]);
     });
 
+    it('counts the songs of each album and those Plex has', async () => {
+        await syncAlbums(false);
+
+        expect(readState()).toMatchObject({ a1: { songs: 2, found: 1 }, a2: { songs: 1, found: 1 } });
+        expect(JSON.parse(read('sync_log.json')).albums).toMatchObject([{ id: 'a1', songs: 2, found: 1 }, { id: 'a2', songs: 1, found: 1 }]);
+    });
+
     // Otherwise the album search finds nothing again and the track goes back to Lidarr and slskd
     it('counts a track matched by hand as found', async () => {
         manualPicks.push({ id: 't1', title: 'Song t1', artist: 'Artist', album: 'Album', result: [{ id: '/library/metadata/9' }] });

@@ -1,7 +1,7 @@
 import type { SyncPart } from '@/pages/api/sync/parts';
-import type { SyncType } from '@spotify-to-plex/shared-types/common/sync';
+import type { SyncCounts, SyncType } from '@spotify-to-plex/shared-types/common/sync';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
-import { cardStatus, type CardStatus, type LastSync, when } from './playlistCard';
+import { cardStatus, type CardStatus, type LastSync, songsFound, when } from './playlistCard';
 
 /** The parts of the sync in the page's order: what each does, and what it needs before it can run. */
 export const SYNC_PARTS: { type: SyncType; about: string; needs?: string }[] = [
@@ -49,23 +49,26 @@ export function partStatus({ ready, running, run, problem }: SyncPart, now: Date
     return problem ? { kind: 'error', text: capitalised(time), detail: problem } : { kind: 'ok', text: capitalised(time) };
 }
 
-/** What to say of a playlist whose source lists only its first tracks. */
-export const firstTracksOnly = (count: number) => `First ${count} tracks only. Apple's public page does not list the rest.`;
+/** What a completed sync has to say: how many songs it found, and whether its source listed only the first tracks. */
+export function syncNote(counts: SyncCounts) {
+    const cut = counts.first_tracks ? `First ${counts.first_tracks} tracks only. Apple's public page does not list the rest.` : undefined;
+
+    return [cut, songsFound(counts)].filter(Boolean).join(' ') || undefined;
+}
 
 /** The last sync of each item, the failed ones first, then the newest. */
 export function latestResults(items: SavedItem[], lastSyncs: Record<string, LastSync>, now: Date) {
     return items
         .flatMap(item => {
-            const last = lastSyncs[item.id];
+            const last = lastSyncs[item.id] ?? {};
             const { kind } = cardStatus(item, last, now);
-            const time = kind === 'error' ? last?.failed_at : last?.synced_at;
+            const time = kind === 'error' ? last.failed_at : last.synced_at;
             if (kind === 'off' || !time)
                 return [];
 
-            const cut = last?.first_tracks ? firstTracksOnly(last.first_tracks) : undefined;
             const [day = '', clock] = when(time, now).split(', ');
 
-            return [{ item, kind, note: kind === 'error' ? last?.error : cut, time, when: day === 'today' ? clock : capitalised(day) }];
+            return [{ item, kind, note: kind === 'error' ? last.error : syncNote(last), time, when: day === 'today' ? clock : capitalised(day) }];
         })
         .sort((a, b) => Number(b.kind === 'error') - Number(a.kind === 'error') || b.time - a.time);
 }

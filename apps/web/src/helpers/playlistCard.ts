@@ -1,10 +1,11 @@
+import type { SyncCounts } from '@spotify-to-plex/shared-types/common/sync';
 import type { SavedItem } from '@spotify-to-plex/shared-types/spotify/SavedItem';
 import { sourceOf, type Source } from '@spotify-to-plex/shared-utils/sources/sourceLinks';
 
 /** What is known of an item's last sync: when it last worked, and why the try after that failed. */
-export type LastSync = { synced_at?: number; first_tracks?: number; error?: string; failed_at?: number };
+export type LastSync = SyncCounts & { synced_at?: number; error?: string; failed_at?: number };
 
-export type CardStatus = { kind: 'ok' | 'warning' | 'error' | 'off' | 'running'; text: string; detail?: string };
+export type CardStatus = { kind: 'ok' | 'warning' | 'error' | 'off' | 'running'; text: string; detail?: string; songs?: string };
 
 export const SOURCE_NAMES: Record<Source | 'plex', string> = { spotify: 'Spotify', listenbrainz: 'ListenBrainz', applemusic: 'Apple Music', plex: 'Plex' };
 
@@ -112,7 +113,19 @@ export function sourceStatus(items: SavedItem[], lastSyncs: Record<string, LastS
     return { kind: 'off', text: `${added}, ${items.some(item => item.sync) ? 'not synced yet' : 'automatic sync is off'}` };
 }
 
-/** The card's last line: how the item's last sync went. */
+/** "277 of 293 songs found (94%)"; undefined when that sync counted none. */
+export function songsFound({ songs, found }: SyncCounts) {
+    if (!songs || found === undefined)
+        return;
+
+    if (found >= songs)
+        return songs === 1 ? 'Its one song was found' : `All ${songs} songs found`;
+
+    // Rounded down: 999 of 1000 is not 100%
+    return `${found} of ${songs} songs found (${Math.floor(found * 100 / songs)}%)`;
+}
+
+/** How the item's last sync went. */
 export function cardStatus(item: SavedItem, last: LastSync | undefined, now: Date): CardStatus {
     if (item.type === 'plex-media')
         return { kind: 'off', text: 'For Home Assistant' };
@@ -127,8 +140,9 @@ export function cardStatus(item: SavedItem, last: LastSync | undefined, now: Dat
     if (!synced)
         return { kind: 'off', text: 'Not synced yet' };
 
+    const songs = songsFound(last ?? {});
     if (last?.first_tracks)
-        return { kind: 'warning', text: `First ${last.first_tracks} tracks synced`, detail: `${synced}. Apple Music's free public page does not list the rest.` };
+        return { kind: 'warning', text: `First ${last.first_tracks} tracks synced`, detail: `${synced}. Apple Music's free public page does not list the rest.`, songs };
 
-    return { kind: 'ok', text: synced };
+    return { kind: 'ok', text: synced, songs };
 }

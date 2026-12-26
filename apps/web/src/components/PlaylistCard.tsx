@@ -1,4 +1,4 @@
-import { cardOrigin, cardSource, cardStatus, type LastSync } from "@/helpers/playlistCard";
+import { cardOrigin, cardSource, type CardStatus, cardStatus, type LastSync } from "@/helpers/playlistCard";
 import { removeItem } from "@/helpers/removeItem";
 import type { SavedItem } from "@spotify-to-plex/shared-types/spotify/SavedItem";
 import { DeleteOutlined, MoreHoriz, QueueMusic, Tune } from "@mui/icons-material";
@@ -19,6 +19,15 @@ type Props = {
     readonly onSelect: (id: string, shiftKey: boolean) => void
     readonly onSettings: (item: SavedItem) => void
     readonly onRemoved: () => void
+}
+
+function LastSyncLines({ status }: { readonly status: CardStatus }) {
+    return (
+        <>
+            <StatusLine status={status} />
+            {!!status.songs && <Box>{status.songs}</Box>}
+        </>
+    );
 }
 
 export default function PlaylistCard(props: Props) {
@@ -61,7 +70,7 @@ export default function PlaylistCard(props: Props) {
                     {source !== 'plex' && <SourceLogo source={source} size={16} decorative />}
                     {cardOrigin(item)}
                 </Box>
-                {!!status && <StatusLine status={status} />}
+                {!!status && <LastSyncLines status={status} />}
             </Box>
             {selecting ?
                 <Checkbox checked={selected} slotProps={{ input: { 'aria-label': title, readOnly: true } }} /> :
