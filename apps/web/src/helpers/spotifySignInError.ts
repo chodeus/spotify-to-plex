@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { guideUrl } from './guideUrl';
 
 type SignInProblem = {
     readonly text: string
@@ -49,7 +50,7 @@ export function signInProblem(error: unknown): SignInProblem {
 
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('Invalid key length'))
-        return { text: 'ENCRYPTION_KEY must have 64 characters: the digits 0 to 9 and the letters a to f. Check it in the settings of the container.', details: { error: 'invalid_key_length', error_description: message }, guide: 'https://chodeus.github.io/spotify-to-plex/spotify/users#encryption' };
+        return { text: 'ENCRYPTION_KEY must have 64 characters: the digits 0 to 9 and the letters a to f. Check it in the settings of the container.', details: { error: 'invalid_key_length', error_description: message }, guide: guideUrl('spotify/users#encryption') };
 
     return { text: UNKNOWN, details: { error: 'internal_error', error_description: message } };
 }

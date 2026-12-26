@@ -19,7 +19,7 @@ Spotify requires HTTPS for redirect URIs, with one exception: loopback addresses
 A public redirect page solves this problem:
 
 ```
-https://chodeus.github.io/spotify-to-plex/callback.html
+https://chodeus.github.io/playlists-to-plex/callback.html
 ```
 
 **How it works:**
@@ -36,7 +36,7 @@ https://chodeus.github.io/spotify-to-plex/callback.html
 ### Step 1: Set Environment Variable
 
 ```sh
-SPOTIFY_API_REDIRECT_URI=https://chodeus.github.io/spotify-to-plex/callback.html
+SPOTIFY_API_REDIRECT_URI=https://chodeus.github.io/playlists-to-plex/callback.html
 ```
 
 ### Step 2: Configure Spotify Developer App
@@ -46,12 +46,15 @@ In your [Spotify Developer Dashboard](https://developer.spotify.com/dashboard):
 1. Open your app settings
 2. Add the redirect URI:
    ```
-   https://chodeus.github.io/spotify-to-plex/callback.html
+   https://chodeus.github.io/playlists-to-plex/callback.html
    ```
 3. Save changes
 
 {: .important }
 The redirect URI in your Spotify app **must exactly match** the `SPOTIFY_API_REDIRECT_URI` environment variable.
+
+{: .note }
+The address from before this app was renamed, `https://chodeus.github.io/spotify-to-plex/callback.html`, still works. If you have it, leave it in both places.
 
 ---
 

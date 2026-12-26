@@ -108,6 +108,7 @@ jobs:
     # chodeus-ops pins, and @main would run every new commit with a write token.
     uses: chodeus/chodeus-ops/.github/workflows/docker-build.yml@3dd606d5193ceb36366beed1f1ec90bc3d2084ee # main
     with:
+      image_name: playlists-to-plex
       push: ${{ github.event_name != 'pull_request' }}
       # Wait for the image's own HEALTHCHECK on every platform before pushing.
       smoke_healthcheck: true
@@ -118,34 +119,42 @@ jobs:
       # Set only on the push to main that a release was cut from: docker-build then adds the X.Y.Z and X.Y tags.
       release_version: ${{ needs.stamp.outputs.version }}
 
-  # Temporary: :testing follows :nightly for installs that predate the two tags.
-  # Remove once the first release's notes have told them to move.
-  retag:
+  # Installs from before the rename pull ghcr.io/<owner>/spotify-to-plex, so it gets each new :latest and :nightly.
+  old-name:
     needs: build
     # Keep the status function: without one, the release job skipped upstream of build skips this job too.
-    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/nightly' }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/nightly') }}
     permissions:
       packages: write
     runs-on: ubuntu-latest
     steps:
-      - name: Point :testing at :nightly
+      - name: Copy the image to its old name
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # The name docker-build pushes to
-          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          owner="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
+          old="${owner}/spotify-to-plex"
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            tag=latest
+            to=(--tag "${old}:latest")
+          else
+            tag=nightly
+            # Temporary: :testing follows :nightly for installs that predate the two tags.
+            # Remove once the first release's notes have told them to move.
+            to=(--tag "${old}:nightly" --tag "${old}:testing")
+          fi
           docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$GHCR_TOKEN"
-          docker buildx imagetools create --tag "${image}:testing" "${image}:nightly"
+          docker buildx imagetools create "${to[@]}" "${owner}/playlists-to-plex:${tag}"
 
   notify:
     if: always() && github.event_name != 'pull_request'
-    needs: [release, release-guard, stamp, build, retag]
+    needs: [release, release-guard, stamp, build, old-name]
     permissions: {}
     uses: chodeus/chodeus-ops/.github/workflows/notify-discord.yml@cbd544d21103cfe854c8e0ec717ee2be4f097ad7 # main
     with:
       event_type: build
-      # release, release-guard and retag are each skipped on some runs by design
+      # release, release-guard and old-name are each skipped on some runs by design
       status: ${{ needs.build.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && 'success' || 'failure' }}
       # Names the jobs that failed: with a good build, that is another one
       needs: ${{ toJSON(needs) }}

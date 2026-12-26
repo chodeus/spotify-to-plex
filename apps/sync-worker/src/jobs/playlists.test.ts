@@ -74,7 +74,10 @@ beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => { /* expected */ });
 });
 
-afterEach(() => { rmSync(dir, { recursive: true, force: true }) });
+afterEach(() => {
+    vi.useRealTimers();
+    rmSync(dir, { recursive: true, force: true });
+});
 
 describe('syncPlaylists missing lists', () => {
     it('still rewrites the lists when Plex could not search one track', async () => {
@@ -265,6 +268,8 @@ describe('syncPlaylists with an Apple Music playlist', () => {
     }
 
     it('syncs the listed tracks of a longer playlist and logs how many the page lists, until it lists them all', async () => {
+        // One time for the log and the state: a millisecond between them changes what the page shows
+        vi.useFakeTimers({ toFake: ['Date'] });
         const appleMusic = vi.spyOn(axios, 'get').mockResolvedValue(page({ nextIntent: { $kind: 'PlaylistPaginationIntent' } }));
         enrol({ id: APPLE, interval: '0', uri: `applemusic:playlist:us:${APPLE}` });
         const logged = () => JSON.parse(read('sync_log.json')).playlists.map(({ error, first_tracks: firstTracks }: { error?: string; first_tracks?: number }) => ({ error, firstTracks }));

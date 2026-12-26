@@ -40,7 +40,7 @@ FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae
 # Referenced by the apt layer so a refresh build re-runs the upgrade instead of reusing a cached one
 ARG BUILD_DATE
 
-LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/chodeus/spotify-to-plex/main/apps/web/public/img/logo.png"
+LABEL net.unraid.docker.icon="https://raw.githubusercontent.com/chodeus/playlists-to-plex/main/apps/web/public/img/logo.png"
 
 ENV TZ=UTC \
     LANG=C.UTF-8 \

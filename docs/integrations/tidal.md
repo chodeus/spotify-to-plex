@@ -98,7 +98,7 @@ services:
         container_name: spotify-to-plex-tidal-downloader
         restart: unless-stopped
         volumes:
-            - '/path/to/spotify-to-plex/config:/app/config'
+            - '/path/to/playlists-to-plex/config:/app/config'
             - '/path/to/music/library:/app/download'
             - '/path/to/tiddl-config:/root/.tiddl'
         environment:
