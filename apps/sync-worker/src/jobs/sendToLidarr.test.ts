@@ -160,10 +160,14 @@ describe('syncLidarr with albums that are new to Lidarr', () => {
             { spotify_album_id: ids[i], musicbrainz_release_group_id: groupOf(item), musicbrainz_artist_id: artistOf(item), musicbrainz_release_id: item.release ?? null, musicbrainz_release_required: !!item.required, cached_at: Date.now() }
         ))));
 
-        const start = Date.now();
         const state = { done: false };
+        const asked = vi.mocked(axios.get).mock.calls.length;
         const ended = syncLidarr().finally(() => { state.done = true });
-        // In steps: one long jump can pass while the run reads a file, before it sets its next timer
+        // The settings are read from disk first, in real time: the clock must not run past a refresh meanwhile
+        await vi.waitFor(() => { expect(vi.mocked(axios.get).mock.calls.length).toBeGreaterThan(asked) });
+
+        const start = Date.now();
+        // In steps: one long jump can pass before the run sets its next timer
         while (!state.done)
             await vi.advanceTimersByTimeAsync(3 * SECOND);
 
