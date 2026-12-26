@@ -43,10 +43,12 @@ During synchronization, the app performs the same steps you would do manually:
 1. Open the playlist
 2. Try to match all tracks with Plex
 3. Log any missing tracks
-4. Update the existing playlist (or create a new one)
+4. Update its playlist in Plex (or create one)
 
 {: .important }
 The sync uses the songs you picked or matched by hand on the playlist's page. For every other song it takes the best match.
+
+You can move a playlist to another source: remove it on the **Playlists** page and add its new link. When both have the same name and go to the same [Plex user](spotify/users#plex-home-user), the sync carries on in the Plex playlist or collection it made before. To keep that one as it is, rename it in Plex first. A playlist you made in Plex yourself is never changed: one with the same name is made beside it.
 
 ---
 

@@ -28,6 +28,9 @@ vi.mock('@spotify-to-plex/http-client/AxiosRequest', () => ({
                 throw unauthorized();
 
             const { pathname } = new URL(url);
+            if (pathname.endsWith('/posters'))
+                return { data: { MediaContainer: { size: 1 } } };
+
             const items = /^\/playlists\/(\d+)\/items$/.exec(pathname);
             if (items) return { data: { MediaContainer: { Metadata: (server.playlists.get(items[1]!)?.items ?? []).map(uri => ({ key: keyOf(uri) })) } } };
 
@@ -44,6 +47,9 @@ vi.mock('@spotify-to-plex/http-client/AxiosRequest', () => ({
                 throw unauthorized();
 
             const u = new URL(url);
+            if (u.pathname.endsWith('/posters'))
+                return { data: {} };
+
             const ratingKey = String(server.nextKey++);
             server.playlists.set(ratingKey, { token, title: u.searchParams.get('title')!, items: [u.searchParams.get('uri')!] });
 
@@ -120,7 +126,7 @@ const routes = {
     'spotify/users': () => import('../../../web/pages/api/spotify/users'),
 };
 
-async function callRoute(method: string, body: unknown, route: keyof typeof routes = 'playlists/index') {
+async function callRoute(method: string, body: unknown, route: keyof typeof routes = 'playlists/index', query = {}) {
     const { default: handler } = await routes[route]();
     let status = 200; let json: unknown;
     const res = { status(n: number) { status = n;
@@ -128,7 +134,7 @@ async function callRoute(method: string, body: unknown, route: keyof typeof rout
         return res }, json(b: unknown) { json = b;
 
         return res }, setHeader() { return res }, end() { return res } };
-    await handler({ method, url: '/api/playlists', headers: {}, query: {}, body } as never, res as never);
+    await handler({ method, url: '/api/playlists', headers: {}, query, body } as never, res as never);
 
     return { status, json };
 }
@@ -177,6 +183,72 @@ describe('playlist sync for a Home user, through the real putPlexPlaylist', () =
         expect(playlistItems('900')).toEqual(['/library/metadata/0', '/library/metadata/1', '/library/metadata/2', '/library/metadata/3']);
         expect(playlistItems('800')).toEqual(['/library/metadata/0']);
         expect(JSON.parse(readFileSync(join(dir, 'playlists.json'), 'utf8')).data).toEqual([{ type: 'playlist', id: 'p1', plex: '900' }]);
+    });
+});
+
+describe('an item added again from another source', () => {
+    const saved = (id: string) => ({ type: 'spotify-playlist', id, title: 'P1', uri: `spotify:playlist:${id}`, sync: true, sync_interval: '0' });
+    const records = () => JSON.parse(readFileSync(join(dir, 'playlists.json'), 'utf8')).data;
+    beforeEach(() => {
+        server.playlists.set('800', { token: 'owner-server', title: 'P1', items: ['server://machine/com.plexapp.plugins.library/library/metadata/0'] });
+        write('playlists.json', { data: [{ type: 'playlist', id: 'old', plex: '800' }] });
+        write('spotify_saved_items.json', [saved('new')]);
+        loadSpotifyData.mockReset().mockResolvedValue({ title: 'P1', image: '', tracks: [0, 1, 2, 3].map(n => ({ id: `t${n}`, title: `T${n}`, album: 'B', album_id: 'b', artists: ['A'] })) });
+    });
+
+    it("syncs into the removed item's playlist, and the removed item makes its own when it comes back", async () => {
+        const { syncPlaylists } = await import('../jobs/playlists');
+
+        await syncPlaylists(true);
+
+        expect([...server.playlists.keys()]).toEqual(['800']);
+        expect(playlistItems('800')).toHaveLength(4);
+        expect(records()).toEqual([{ type: 'playlist', id: 'new', plex: '800' }]);
+
+        write('spotify_saved_items.json', [saved('new'), saved('old')]);
+        await syncPlaylists(true);
+
+        expect(records()).toEqual([{ type: 'playlist', id: 'new', plex: '800' }, { type: 'playlist', id: 'old', plex: '900' }]);
+    });
+
+    it('leaves out the removed item when a sync that began before the move reaches it', async () => {
+        write('spotify_saved_items.json', [saved('first'), saved('old')]);
+        loadSpotifyData.mockImplementationOnce(async () => {
+            write('spotify_saved_items.json', [saved('first'), saved('new')]);
+            await callRoute('PUT', { id: 'new', name: 'P1', items: [track(1)] }, 'playlists/[id]');
+
+            return null;
+        });
+        const { syncPlaylists } = await import('../jobs/playlists');
+
+        await syncPlaylists(true);
+
+        expect([...server.playlists.keys()]).toEqual(['800']);
+        expect(playlistItems('800')).toEqual(['/library/metadata/1']);
+        expect(records()).toEqual([{ type: 'playlist', id: 'new', plex: '800' }]);
+    });
+
+    it('makes its own playlist beside one of the same name that this app did not make', async () => {
+        write('playlists.json', { data: [] });
+        const { syncPlaylists } = await import('../jobs/playlists');
+
+        await syncPlaylists(true);
+
+        expect(playlistItems('800')).toEqual(['/library/metadata/0']);
+        expect(playlistItems('900')).toHaveLength(4);
+    });
+
+    it('the page finds that playlist without changing anything, and saves into it', async () => {
+        const before = records();
+
+        expect(await callRoute('GET', undefined, 'playlists/[id]', { id: 'new' })).toMatchObject({ status: 200, json: { id: '800' } });
+        expect(records()).toEqual(before);
+
+        const { json } = await callRoute('PUT', { id: 'new', name: 'P1', items: [track(1), track(2)] }, 'playlists/[id]');
+
+        expect(json).toMatchObject({ id: '800', refused: [] });
+        expect(playlistItems('800')).toEqual(['/library/metadata/1', '/library/metadata/2']);
+        expect(records()).toEqual([{ type: 'playlist', id: 'new', plex: '800' }]);
     });
 });
 

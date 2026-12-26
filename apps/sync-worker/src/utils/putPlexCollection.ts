@@ -8,12 +8,15 @@ import { storeCollection } from "@spotify-to-plex/plex-helpers/collection/storeC
 import { putPlaylistPoster } from "@spotify-to-plex/plex-helpers/playlist/putPlaylistPoster";
 import { getLibraryItems, LibraryItem } from "@spotify-to-plex/plex-helpers/utils/getLibraryItems";
 import { ratingKeyOf } from "@spotify-to-plex/plex-helpers/utils/ratingKeyOf";
+import { sameTitle } from "@spotify-to-plex/plex-helpers/utils/sameTitle";
 import { PlexConnection } from "@spotify-to-plex/plex-helpers/utils/plexSettingsFor";
 import { addCollection } from "@spotify-to-plex/plex-config/functions/addCollection";
 import { getCollections } from "@spotify-to-plex/plex-config/functions/getCollections";
 import { keepCollections } from "@spotify-to-plex/plex-config/functions/keepCollections";
+import { leftByRemoved } from "@spotify-to-plex/plex-config/functions/leftByRemoved";
 
-type Target = { id: string, title: string, thumb: string, records: readonly { id: string, plex: string }[] };
+type Records = readonly { id: string, plex: string }[];
+type Target = { id: string, title: string, thumb: string, records: Records, left: Records, takesOver: boolean };
 
 /** Brings the playlist's Plex collections in line with its matched tracks and title: one per music library it has tracks in. */
 export async function putPlexCollection(settings: PlexConnection, id: string, trackKeys: string[], title: string, thumb: string) {
@@ -30,7 +33,7 @@ export async function putPlexCollection(settings: PlexConnection, id: string, tr
     if (owned.length < recorded.length)
         await keepCollections(id, owned.map(item => item.ratingKey));
 
-    const target = { id, title, thumb, records };
+    const target = { id, title, thumb, records, ...await leftByRemoved(id, records) };
     // A clash or failure in one library is no reason to leave the others behind
     const failures: unknown[] = [];
     const attempt = (step: Promise<void>) => step.catch((error: unknown) => { failures.push(error) });
@@ -78,16 +81,16 @@ async function sectionsOf(settings: PlexConnection, keys: string[]) {
 }
 
 async function putSectionCollection(settings: PlexConnection, target: Target, sectionId: number, collection: LibraryItem | undefined, keys: [string, ...string[]]) {
-    const { id, title, thumb, records } = target;
+    const { id, title, thumb, records, left } = target;
     const others = await getSectionCollections(settings, sectionId);
-    const own = collection ?? await adoptMade(settings, id, others);
+    const own = collection ?? await adoptMade(settings, target, others);
     // Plex ties tracks to a collection by its title, ignoring case: two collections with one title share their tracks
     const clash = others.find(other => other.ratingKey !== own?.ratingKey && sameTitle(other.title, title));
-    if (clash && records.some(item => item.plex === clash.ratingKey))
+    if (clash && records.some(item => item.plex === clash.ratingKey && !left.includes(item)))
         throw new Error(`Another synced playlist already has a collection named "${clash.title}": give one of them another title to sync both as collections`);
 
     if (clash)
-        throw new Error(`Plex already has a collection named "${clash.title}" that Playlists to Plex has no record of: rename or delete it in Plex to sync this playlist as a collection`);
+        throw new Error(`Plex already has a collection named "${clash.title}" that no synced playlist uses: rename or delete it in Plex to sync this playlist as a collection`);
 
     const collectionId = own?.ratingKey ?? await createCollection(settings, id, sectionId, title, keys[0]);
     if (own && own.title !== title)
@@ -107,8 +110,10 @@ async function putSectionCollection(settings: PlexConnection, target: Target, se
 // Only this playlist's collection is ever made under it, so a create whose answer or record was lost is found again
 const makingTitle = (id: string) => `spotify-to-plex ${id}`;
 
-async function adoptMade(settings: PlexConnection, id: string, others: { ratingKey: string, title: string }[]) {
-    const made = others.find(other => other.title === makingTitle(id));
+// Its own, or the one with its title that this app made for a playlist since removed
+async function adoptMade(settings: PlexConnection, { id, title, left, takesOver }: Target, others: { ratingKey: string, title: string }[]) {
+    const made = others.find(other => other.title === makingTitle(id))
+        ?? others.find(other => takesOver && sameTitle(other.title, title) && left.some(item => item.plex === other.ratingKey));
     if (made)
         await claim(settings, id, made.ratingKey);
 
@@ -162,13 +167,4 @@ async function logNotAdded(settings: PlexConnection, collectionId: string, toAdd
     const notAdded = toAdd.filter(key => !now.has(key));
     if (notAdded.length > 0)
         console.log(`* Plex did not add ${notAdded.length} track(s) to the collection: ${notAdded.join(', ')}`);
-}
-
-// Folds widely on purpose: a false match only refuses the sync, a missed one would strip the other collection's tracks
-function sameTitle(a: string, b: string) {
-    const fold = (title: string) => title.normalize('NFKC').replaceAll(/\s+/g, ' ')
-        .trim()
-        .toLowerCase();
-
-    return fold(a) === fold(b);
 }

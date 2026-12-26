@@ -16,8 +16,7 @@ import { createRouter } from 'next-connect';
 import type { SavePlexPlaylistResponse } from './[id]';
 import { addPlaylist } from '@spotify-to-plex/plex-config/functions/addPlaylist';
 import { getSettings } from '@spotify-to-plex/plex-config/functions/getSettings';
-import { getPlaylists } from '@spotify-to-plex/plex-config/functions/getPlaylists';
-import { findPlaylist } from '@spotify-to-plex/plex-helpers/playlist/findPlaylist';
+import { claimItemPlaylist } from '@spotify-to-plex/plex-helpers/playlist/claimItemPlaylist';
 import { removeItemsFromPlaylist } from '@spotify-to-plex/plex-helpers/playlist/removeItemsFromPlaylist';
 import { updatePlaylist } from '@spotify-to-plex/plex-helpers/playlist/updatePlaylist';
 
@@ -39,11 +38,9 @@ export const config = {
 
 type PlaylistToWrite = { id: string, type: string, name: string, items: { key: string, source?: string }[] }
 
-// Refills the playlist recorded for this item when this account sees it, else creates one: a retry or a second Create never duplicates it
+// Refills the item's playlist when this account sees one, else creates it: a retry or a second Create never duplicates it
 async function fillPlaylist(plex: PlexConnection, playlist: PlaylistToWrite) {
-    const stored = await getPlaylists()
-    const recorded = stored.data?.find(item => item.id === playlist.id)?.plex
-    const existing = await findPlaylist(plex, recorded)
+    const existing = await claimItemPlaylist(plex, playlist.id)
     if (existing) {
         await removeItemsFromPlaylist(plex, existing.ratingKey, [])
         const refused = await addItemsToPlaylist(plex, existing.ratingKey, playlist.items)

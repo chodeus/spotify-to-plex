@@ -3,7 +3,7 @@ import { TextField } from '@mui/material';
 import { type ChangeEvent, useCallback, useEffect, useRef, useState } from 'react';
 import type { JsonEditorProps } from './MonacoJsonEditor';
 
-const STYLE = { '& textarea': { fontFamily: 'monospace', fontSize: 14 } };
+const STYLE = { '& textarea': { fontFamily: 'monospace' } };
 const SLOTS = { htmlInput: { 'aria-label': 'Settings as JSON', spellCheck: false } };
 
 /** Edits a value as JSON in a plain text field, for when the full editor cannot load. */
