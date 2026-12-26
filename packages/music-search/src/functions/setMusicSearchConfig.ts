@@ -16,10 +16,7 @@ export function setMusicSearchConfig(config: MusicSearchConfig) {
  * Compile match filters to runtime format using expression-based filtering
  */
 function compileFilters(filters: MusicSearchConfig['matchFilters'][0][]): RuntimeMatchFilter[] {
-    return filters.map((filter, index) => ({
-        reason: `Filter ${index + 1}`, // Generate simple reason since we only have expressions
-        filter: createFilterFunction(filter)
-    }));
+    return filters.map(filter => ({ filter: createFilterFunction(filter) }));
 }
 
 /**

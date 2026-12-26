@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { removeFeaturing } from './removeFeaturing';
+import { namesGuests, removeFeaturing, withoutGuests } from './removeFeaturing';
 
 describe('removeFeaturing', () => {
     it('cuts a featured-artist credit', () => {
@@ -32,4 +32,18 @@ describe('removeFeaturing', () => {
     it('still cuts at a bracket', () => {
         expect(removeFeaturing('Song (Live)')).toBe('Song');
     });
+});
+
+describe('withoutGuests', () => {
+    it('drops only the brackets that name guests', () => {
+        expect(withoutGuests('One (Your Name) (feat. Pharrell Williams) - Radio Edit')).toBe('One (Your Name) - Radio Edit');
+        expect(withoutGuests('Song [ft. Someone] (Live)')).toBe('Song (Live)');
+        expect(withoutGuests('Song (Featuring Someone)')).toBe('Song');
+        expect(withoutGuests('Song (Feather Mix) [Undefeated]')).toBe('Song (Feather Mix) [Undefeated]');
+    });
+});
+
+it('tells whether a title names guests', () => {
+    expect(['Song (feat. X)', 'Song [ft. X] (Live)', 'Song feat. X', 'Song ft. X'].filter(title => !namesGuests(title))).toEqual([]);
+    expect(['Song', 'Undefeated', 'Song (Feather Mix)', 'Ft. Worth'].filter(namesGuests)).toEqual([]);
 });

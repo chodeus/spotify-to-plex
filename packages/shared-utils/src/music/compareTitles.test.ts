@@ -49,6 +49,8 @@ describe('compareTitles', () => {
         ['アイドル (Idol)', 'アイドル（Idol）'],
         ['Idol - アイドル', 'Idol アイドル'],
         ['24/7', '247'],
+        ['Cola - Robin Schulz Remix', 'Cola (Robin Schulz remix)'],
+        ['Cola – Live', 'Cola [Live]'],
         ['ทะเล', 'ทะเล']
     ])('finds %s in %s', (a, b) => {
         expect(same(a, b)).toMatchObject({ match: true, similarity: 1 });
@@ -58,6 +60,12 @@ describe('compareTitles', () => {
         expect(same('Symphony No. 5: II. Andante', 'Symphony Nr. 5: 2. Andante').similarity).toBeGreaterThanOrEqual(0.8);
         expect(same('Another Paper Lantern', 'Another Paper Lantern, Pt. 2').contains).toBe(true);
         expect(same('Paper Lanterns (2009 Remaster)', 'Paper Lanterns (2015 Remaster)').similarity).toBeGreaterThanOrEqual(0.8);
+    });
+
+    it('finds a short name with a sign in a longer title, and not in other words', () => {
+        expect(same('Me & U (Radio Edit)', 'Me & U').contains).toBe(true);
+        expect(same('Show Me Up', 'Me & U').contains).toBe(false);
+        expect(same('Show Me Up', 'Me - U').contains).toBe(false);
     });
 
     // A tag often holds the name in two scripts
