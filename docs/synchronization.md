@@ -78,7 +78,7 @@ The synchronization scheduler is automatically enabled when you start the contai
 
 ## Manual Synchronization
 
-Click **Sync now** at the top of any page to run the syncs above now, one after another, whatever each playlist's interval. Lidarr and SLSKD take part only when their automatic synchronization is on. The **Sync** page shows how each of them last went, and can run just one. Each playlist and album on automatic sync also shows how many of its songs the last sync found in Plex.
+Click **Sync now** at the top of any page to run the syncs above now, one after another, whatever each playlist's interval. Lidarr and SLSKD take part only when their automatic synchronization is on. The **Sync** page shows how each of them last went, and can run just one. Each playlist and album on automatic sync also shows how many of its songs the last sync found in Plex. After an update from a version without these counts, they appear with the next sync.
 
 From a script, send a POST request to one of these API endpoints:
 
