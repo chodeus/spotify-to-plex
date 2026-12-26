@@ -16,10 +16,10 @@ These parts stay licensed under the Apache License, Version 2.0. A copy is in li
 
 - What comes from the original. Its LICENSE file is that license; its README and four package.json
   files say MIT.
-- What anyone other than chodeus contributed to this version up to commit
-  b82808a6e9b707fed3adc49702dead6f1cd40067.
+- What anyone other than chodeus contributed to this version before it changed to the AGPL in
+  https://github.com/chodeus/spotify-to-plex/pull/184.
 
-Up to that commit, and in every release before 2.0.0, the LICENSE file of this version was that
+Before that change, and in every release before 2.0.0, the LICENSE file of this version was that
 license too. Copies of those stay under it.
 
 The names and logos of other products belong to their owners. Neither license covers them.
