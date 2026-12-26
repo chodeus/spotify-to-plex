@@ -29,7 +29,7 @@ export function search(find: Track, options: Track[], analyze: boolean = false) 
                 artist: compareTitles(item.artist, find.artist, true),
                 alternativeArtist: compareTitles(removeFeaturing(item.artist), find.artist, true),
                 version: compareVersions(item.title, find.originalTitle ?? find.title, find.artists ?? [find.artist]),
-                duration: { similarity, available: hasBothDurations },
+                duration: { similarity, available: hasBothDurations, wantedKnown: !!find.duration_ms },
             };
 
             return {

@@ -45,7 +45,7 @@ Open `http://[your-ip]:9030`. Compose, Unraid and the other settings are in the 
 > The Spotify account that owns your Spotify app needs an active **Premium** subscription. Spotify [added this in 2026](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security), with a limit of one app per account and 5 connected users. ListenBrainz and Apple Music playlists need none of the Spotify settings.
 
 > [!TIP]
-> Apply the [recommended matching configuration](https://chodeus.github.io/spotify-to-plex/matching#recommended-matching-configuration) after your first sync. It is what makes matching stricter about length and version, and it is off until you apply it.
+> If Lidarr or slskd downloads your missing songs, click **Use Strict** under **Settings → Matching**. It also compares each song's length and version. [What it does](https://chodeus.github.io/spotify-to-plex/matching#standard-or-strict).
 
 | Tag | What it is |
 |---|---|

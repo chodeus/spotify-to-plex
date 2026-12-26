@@ -30,7 +30,7 @@ export function parseExpression(expression: string): (item: Track) => boolean {
     try {
         const parsed = parseExpressionString(expression);
 
-        return (item: Track) => evaluateExpression(item, parsed);
+        return (item: Track) => evaluateExpression(item, withoutUnknownLength(item, parsed));
     } catch (error) {
         // Return a filter that never matches on parse error
         console.warn(`Failed to parse expression: ${expression}`, String(error));
@@ -124,6 +124,22 @@ function parseCondition(conditionStr: string): ParsedCondition {
     }
 
     throw new Error(`Invalid operation: ${operation}`);
+}
+
+/** The rule without its length checks when the wanted song has no length, if it still asks for the artist and the exact title. */
+function withoutUnknownLength(item: Track, parsed: ParsedExpression): ParsedExpression {
+    const { conditions, operators } = parsed;
+    if (item.matching?.duration?.wantedKnown !== false || operators.includes('OR'))
+        return parsed;
+
+    const left = conditions.filter(({ field }) => field !== 'duration');
+    const asksArtist = left.some(({ field, operation }) => field === 'artist' && operation !== 'not');
+    // "Other Paper Lanterns" contains "Paper Lanterns" and is 83% similar: only a length tells them apart
+    const asksExactTitle = left.some(({ field, operation }) => field === 'title' && (operation === 'match' || operation === 'is'));
+    if (!asksArtist || !asksExactTitle)
+        return parsed;
+
+    return { conditions: left, operators: operators.slice(0, left.length - 1) };
 }
 
 /**
@@ -220,9 +236,8 @@ function getMatchingField(item: Track, field: string) {
         case 'version':
             return item.matching.version ?? null;
         case 'duration': {
-            // Only :similarity is meaningful here. A missing duration on either
-            // side scores 0, so a duration-guarded row fails closed and the
-            // later rows still get their turn
+            // Only :similarity is meaningful here. A result without a duration scores 0, so
+            // a duration-guarded row fails closed; see withoutUnknownLength for a wanted song without one
             const { duration } = item.matching;
 
             return duration ? { match: false, contains: false, similarity: duration.similarity } : null;

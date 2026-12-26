@@ -33,6 +33,18 @@ export const DEFAULT_MATCH_FILTERS: MatchFilterConfig[] = [
     'artist:similarity>=0.7 AND album:match AND title:similarity>=0.85'
 ];
 
+// Also compares length and version. The first rule that fits wins, unless a later one finds the wanted edit
+export const STRICT_MATCH_FILTERS: MatchFilterConfig[] = [
+    'artist:match AND title:match AND duration:similarity>=0.65 AND version:match',
+    'artist:contains AND title:match AND duration:similarity>=0.65 AND version:match',
+    'artist:similarity>=0.85 AND title:similarity>=0.85 AND duration:similarity>=0.65 AND version:match',
+    'artist:match AND title:similarity>=0.8 AND duration:similarity>=0.65 AND version:match',
+    'artist:match AND title:contains AND duration:similarity>=0.65 AND version:match',
+    'artistWithTitle:similarity>=0.9 AND duration:similarity>=0.65 AND version:match',
+    'artist:contains AND title:contains AND album:contains AND duration:similarity>=0.65 AND version:match',
+    'artist:similarity>=0.7 AND album:match AND title:similarity>=0.85 AND duration:similarity>=0.65 AND version:match'
+];
+
 
 // Default text processing - exact copy of current hardcoded arrays
 export const DEFAULT_TEXT_PROCESSING: TextProcessingConfig = {
