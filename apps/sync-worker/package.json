@@ -42,8 +42,8 @@
         "@spotify-to-plex/tidal-music-search": "workspace:*",
         "@spotify/web-api-ts-sdk": "^1.2.0",
         "axios": "^1.22.0",
-        "mqtt": "^5.18.0",
-        "node-cron": "^4.6.0",
+        "mqtt": "^5.18.1",
+        "node-cron": "^4.6.2",
         "tsx": "^4.23.16"
     },
     "devDependencies": {
@@ -51,7 +51,7 @@
         "dotenv-cli": "^11.1.0",
         "eslint": "^10.17.0",
         "typescript": "~6.0.3",
-        "vite": "^8.4.4",
+        "vite": "^8.4.6",
         "vitest": "^5.1.2"
     },
     "engines": {
