@@ -235,7 +235,7 @@ describe('POST /api/tidal', () => {
         expect(long?.[1]?.[0]).toBe('long');
     });
 
-    it.each([[undefined, 'NL'], [' au ', 'AU'], ['YOUR_TWO_LETTER_COUNTRY_CODE', 'NL']])('asks for the songs of the country in TIDAL_API_COUNTRY_CODE: %s gives %s', async (setting, country) => {
+    it.each([[undefined, undefined], [' au ', 'AU'], ['YOUR_TWO_LETTER_COUNTRY_CODE', undefined]])('asks for the songs of the country in TIDAL_API_COUNTRY_CODE: %s gives %s', async (setting, country) => {
         if (setting)
             process.env.TIDAL_API_COUNTRY_CODE = setting;
 
@@ -248,6 +248,35 @@ describe('POST /api/tidal', () => {
         await lookUp({ items: [song('a', 'Found')] });
 
         expect([...countries]).toEqual([country]);
+    });
+
+    it('looks up a song again once the country is another one, and gives the old link nowhere', async () => {
+        const missing = [song('a', 'Found', { duration_ms: 200_000 })] as never[];
+        const { findMissingTidalTracks } = await import('./findMissingTidalTracks');
+        const { default: download } = await import('../../../web/pages/api/download/index');
+        const { default: cached } = await import('../../../web/pages/api/tidal/cached');
+        const call = async (handler: typeof cached, body: unknown) => {
+            const res = { status: vi.fn().mockReturnThis(), json: vi.fn().mockReturnThis(), send: vi.fn(), setHeader: vi.fn() };
+            await handler({ method: 'POST', url: '/', headers: {}, query: {}, body } as never, res as never);
+
+            return (res.json.mock.calls[0] ?? res.send.mock.calls[0])?.[0] as unknown;
+        };
+        const shown = async () => [await call(cached, { items: missing }), await call(download, { type: 'tidal', tracks: 'a' })];
+
+        hasSongs(trackData('anywhere', 'Found', { duration: 'PT3M20S' }));
+        expect(await findMissingTidalTracks(missing)).toEqual([{ id: 'a', tidal_id: 'anywhere' }]);
+        hasSongs(trackData('australian', 'Found', { duration: 'PT3M20S' }));
+        expect(await findMissingTidalTracks(missing)).toEqual([{ id: 'a', tidal_id: 'anywhere' }]);
+        expect(await shown()).toEqual([[expect.objectContaining({ tidal_ids: ['anywhere'] })], 'https://tidal.com/browse/track/anywhere']);
+
+        process.env.TIDAL_API_COUNTRY_CODE = 'AU';
+        expect(await shown()).toEqual([[], '']);
+        expect(await findMissingTidalTracks(missing)).toEqual([{ id: 'a', tidal_id: 'australian' }]);
+        expect(await shown()).toEqual([[expect.objectContaining({ tidal_ids: ['australian'] })], 'https://tidal.com/browse/track/australian']);
+
+        hasSongs(trackData('anywhere', 'Found', { duration: 'PT3M20S' }));
+        delete process.env.TIDAL_API_COUNTRY_CODE;
+        expect(await findMissingTidalTracks(missing)).toEqual([{ id: 'a', tidal_id: 'anywhere' }]);
     });
 
     describe('for an album', () => {

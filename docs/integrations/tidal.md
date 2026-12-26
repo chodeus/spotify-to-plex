@@ -27,6 +27,7 @@ Add the environment variables to your Docker configuration:
 ```sh
 -e TIDAL_API_CLIENT_ID=YOUR_TIDAL_CLIENT_ID
 -e TIDAL_API_CLIENT_SECRET=YOUR_TIDAL_CLIENT_SECRET
+-e TIDAL_API_COUNTRY_CODE=YOUR_TWO_LETTER_COUNTRY_CODE
 ```
 
 **Docker Compose / Portainer:**
@@ -34,9 +35,14 @@ Add the environment variables to your Docker configuration:
 environment:
     - TIDAL_API_CLIENT_ID=YOUR_TIDAL_CLIENT_ID
     - TIDAL_API_CLIENT_SECRET=YOUR_TIDAL_CLIENT_SECRET
+    - TIDAL_API_COUNTRY_CODE=YOUR_TWO_LETTER_COUNTRY_CODE
 ```
 
-Tidal does not have the same songs in every country. Set `TIDAL_API_COUNTRY_CODE` to the two letters of yours, such as `US` or `AU`. Without it, or with anything else than two letters, the app searches Tidal in the Netherlands (`NL`).
+### Your country
+
+Set `TIDAL_API_COUNTRY_CODE` to the two letters of your own country, such as `US` or `AU`. Tidal does not have the same songs in every country, so a link found for another one may not play in yours. Tidal has no worldwide setting: when you leave this one out, it picks a country itself, with about the same songs as `US`.
+
+Links that were saved for another country are looked up again.
 
 ---
 

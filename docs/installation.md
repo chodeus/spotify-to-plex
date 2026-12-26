@@ -27,6 +27,7 @@ Get them from the [Spotify Developer site](https://developer.spotify.com/). See 
 
 For matching missing songs with Tidal:
 - Register at the [Tidal Developer Portal](https://developer.tidal.com/)
+- [Set your country](integrations/tidal#your-country) too: Tidal does not have the same songs in every one
 - Only client credentials (Client ID and Secret) are needed - no OAuth flow required
 
 ### 4. Lidarr API Key (optional)

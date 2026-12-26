@@ -2,7 +2,9 @@ import { existsSync, readFileSync } from "node:fs"
 import { join } from "node:path"
 import { filterUnique } from "../array/filterUnique"
 import { getStorageDir } from "../utils/getStorageDir"
+import { getTidalCountry } from "../utils/getTidalCountry"
 import { writeJsonFileAtomic } from "../utils/writeJsonFileAtomic"
+import { tidalIdsOf } from "./tidalIdsOf"
 
 import type { TrackLink } from "@spotify-to-plex/shared-types/common/track";
 
@@ -70,7 +72,7 @@ export function getCachedTrackLinks(
                 break;
 
             case "tidal":
-                if (trackLink.tidal_id && trackLink.tidal_id.length > 0)
+                if (tidalIdsOf(trackLink).length > 0)
                     found.push(trackLink)
 
                 break;
@@ -153,6 +155,7 @@ export function getCachedTrackLinks(
                     case "tidal":
                         trackLink.tidal_id = item.result
                             .map(item => item.id)
+                        trackLink.tidal_country = getTidalCountry()
                         break;
 
                     case "slskd":
@@ -191,6 +194,7 @@ export function getCachedTrackLinks(
 
                 case "tidal":
                     albumLink.tidal_id = albumIds
+                    albumLink.tidal_country = getTidalCountry()
                     break;
             }
         }
