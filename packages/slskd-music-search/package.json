@@ -43,7 +43,7 @@
     },
     "dependencies": {
         "@spotify-to-plex/music-search": "workspace:*",
-        "axios": "^1.22.0"
+        "axios": "^1.23.0"
     },
     "devDependencies": {
         "@types/node": "^26.6.12",

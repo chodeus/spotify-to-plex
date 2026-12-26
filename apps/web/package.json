@@ -27,7 +27,7 @@
     "@spotify-to-plex/slskd-music-search": "workspace:*",
     "@spotify-to-plex/tidal-music-search": "workspace:*",
     "@spotify/web-api-ts-sdk": "^1.2.0",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "moment": "^2.31.0",
     "next": "^16.5.3",
     "next-connect": "^1.0.0",
