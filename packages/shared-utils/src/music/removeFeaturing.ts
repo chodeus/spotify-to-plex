@@ -19,8 +19,8 @@ export const withoutGuests = (title: string) => TITLE_CREDITS.reduce(
     title
 );
 
-/** Whether a title or an artist names guests, in brackets or not. */
-export const namesGuests = (name: string) => [BRACKETED_CREDIT, CREDIT, SHORT_CREDIT].some(credit => credit.test(name));
+/** Whether a title names guests that withoutGuests drops. */
+export const namesGuests = (title: string) => withoutGuests(title) !== title;
 
 export function removeFeaturing(result = "") {
     let trimmed = result.replace(BRACKETED_CREDIT, '')

@@ -60,5 +60,5 @@ describe('withoutGuests', () => {
 
 it('tells whether a title names guests', () => {
     expect(['Song (feat. X)', 'Song [ft. X] (Live)', 'Song feat. X', 'Song ft. X'].filter(title => !namesGuests(title))).toEqual([]);
-    expect(['Song', 'Undefeated', 'Song (Feather Mix)', 'Ft. Worth'].filter(namesGuests)).toEqual([]);
+    expect(['Song', 'Undefeated', 'Song (Feather Mix)', 'Ft. Worth', 'Low (feat. T-Pain Remix)'].filter(namesGuests)).toEqual([]);
 });
